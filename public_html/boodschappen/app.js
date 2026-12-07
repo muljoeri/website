@@ -1022,3 +1022,8 @@ document.addEventListener("change", async (ev) => {
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
+
+// Offline gebruik en installeren als app
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* geen offline-modus, app werkt verder gewoon */ });
+}

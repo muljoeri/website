@@ -82,10 +82,14 @@ npx firebase-tools deploy --only hosting,firestore:rules
 ```
 De app staat dan op `https://<project-id>.web.app` (dat domein is automatisch toegestaan).
 
-### Op de telefoon
-Open het adres in Safari (iPhone) of Chrome (Android) en kies **Delen > Zet op beginscherm**
-of **Toevoegen aan startscherm**. Log op de iPhone bij voorkeur eerst in via Safari zelf;
-inloggen vanuit de beginscherm-app kan daar soms haperen.
+### Op de telefoon installeren
+- **Android (Chrome):** open het adres, tik op de drie puntjes en kies **App installeren**.
+  De app komt dan met het voorraadkast-pictogram tussen je andere apps.
+- **iPhone (Safari):** tik op **Delen > Zet op beginscherm**. Log bij voorkeur eerst in via
+  Safari zelf; inloggen vanuit de beginscherm-app kan daar soms haperen.
+
+De app werkt daarna ook zonder internet (bijvoorbeeld in de winkel). Wijzigingen worden
+gesynchroniseerd zodra er weer verbinding is. Updates komen automatisch binnen.
 
 ---
 
@@ -134,4 +138,6 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
 - `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)
 - `firestore.rules` - beveiligingsregels voor de database
+- `sw.js` - zorgt dat de app ook zonder internet opent
+- `icon.svg` en `icon-*.png` - het pictogram (geïnspireerd op de voorraadkast)
 - `../../firebase.json` - instellingen voor Firebase Hosting en de emulators

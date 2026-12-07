@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Geinspireerd op de voorraadkast: boogdeur met rondjespatroon -->
+  <defs>
+    <!-- Deurvorm: rechthoek met halfronde bovenkant -->
+    <clipPath id="panel">
+      <path d="M176 400 V214 a80 80 0 0 1 160 0 V400 Z"/>
+    </clipPath>
+    <!-- Patroon: raster van cirkels met een kruis erdoor; de openingen worden halve maantjes en sterretjes -->
+    <pattern id="lattice" width="44" height="44" patternUnits="userSpaceOnUse" x="234" y="192">
+      <rect width="44" height="44" fill="#5b4660"/>
+      <g fill="none" stroke="#f5c3ab" stroke-width="8">
+        <circle cx="22" cy="22" r="19.5"/>
+        <line x1="22" y1="0" x2="22" y2="44"/>
+        <line x1="0" y1="22" x2="44" y2="22"/>
+      </g>
+    </pattern>
+  </defs>
+
+  <!-- Achtergrond (vult het hele vlak, zodat ook ronde en druppelvormige iconen mooi zijn) -->
+  <rect width="512" height="512" fill="#fbe9df"/>
+  <circle cx="256" cy="256" r="204" fill="#f7d9ca"/>
+
+  <g transform="translate(256 256) scale(1.1) translate(-256 -263)">
+  <!-- Deurkozijn -->
+  <path d="M152 416 V214 a104 104 0 0 1 208 0 V416 Z" fill="#eaa98c"/>
+  <path d="M164 408 V214 a92 92 0 0 1 184 0 V408 Z" fill="#f5c3ab"/>
+
+  <!-- Paneel met patroon -->
+  <g clip-path="url(#panel)">
+    <rect x="160" y="120" width="192" height="300" fill="url(#lattice)"/>
+  </g>
+  <path d="M176 400 V214 a80 80 0 0 1 160 0 V400 Z" fill="none" stroke="#eaa98c" stroke-width="6"/>
+  </g>
+</svg>
