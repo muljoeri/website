@@ -470,3 +470,7 @@ details.add-own summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .add-row input { flex: 1; min-width: 0; }
 .add-col { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .add-col .btn { align-self: flex-start; }
+
+/* Claude in Chrome */
+.agent-card summary { cursor: pointer; }
+.agent-card[open] summary { margin-bottom: 8px; }

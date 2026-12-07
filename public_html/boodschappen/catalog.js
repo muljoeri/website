@@ -263,6 +263,19 @@ export const STORES = [
     search: (q) => `https://www.plus.nl/zoekresultaten?SearchTerm=${encodeURIComponent(q)}`,
     hosts: ["plus.nl"],
   },
+  {
+    id: "hoogvliet", name: "Hoogvliet", factor: 0.95, fee: 4.95, minOrder: 50,
+    feeNote: "Bezorgen of afhalen; kosten verschillen per tijdvak",
+    // Via Google binnen hoogvliet.com: werkt ook als de zoekpagina van de winkel verandert.
+    search: (q) => `https://www.google.com/search?q=${encodeURIComponent(`site:hoogvliet.com ${q}`)}`,
+    hosts: ["hoogvliet.com"],
+  },
+  {
+    id: "lidl", name: "Lidl", factor: 0.86, fee: 0, minOrder: 0, inStore: true,
+    feeNote: "Lidl bezorgt in Nederland geen boodschappen: je haalt ze in de winkel",
+    search: null,
+    appNote: "Lidl bezorgt in Nederland geen boodschappen. Neem deze lijst mee naar de winkel en vink af wat je in je karretje legt.",
+  },
 ];
 
 // Een winkel die de gebruiker zelf toevoegt: { id, name, site }. Geen prijsschatting;
