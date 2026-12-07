@@ -89,7 +89,10 @@ if (!items.length) fail("De lijst is leeg.");
 
 const ADD = /toevoegen aan (je |de )?(winkel)?(mand|mandje|lijst)|in (je |de )?(winkel)?mand(je)?|leg in (je )?mand|^(product )?toevoegen$|^voeg toe$/i;
 const MORE = /verhoog|aantal verhogen|meer|^\+$|plus|één meer|1 meer/i;
-const BLOCKED = /captcha|ben je een robot|bent u een robot|toegang (is )?geweigerd|access denied|unusual traffic|verify you are human/i;
+// Een controle die jij kunt oplossen (captcha) en een harde blokkade door AH.
+const CHALLENGE = /captcha|ben je een robot|bent u een robot|unusual traffic|verify you are human/i;
+const HARD_BLOCK = /verzoek is geblokkeerd|toegang geblokkeerd|toegang (is )?geweigerd|access denied/i;
+class Blocked extends Error {}
 
 // Wacht tot de site het mandje heeft bijgewerkt, en dan nog even rustig aan.
 async function settle(page) {
@@ -113,8 +116,10 @@ async function acceptCookies(page) {
 
 // Stopt bij een controle (captcha e.d.): die los je zelf op in het venster. De bot omzeilt niets.
 async function checkBlocked(page) {
-  const text = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
-  if (!BLOCKED.test(text)) return false;
+  const text = `${await page.title().catch(() => "")}\n${await page.locator("body").innerText({ timeout: 5000 }).catch(() => "")}`;
+  // Bij een blokkade stopt de bot helemaal: doorgaan of het omzeilen is niet de bedoeling.
+  if (HARD_BLOCK.test(text)) throw new Blocked("AH heeft de bot geblokkeerd");
+  if (!CHALLENGE.test(text)) return false;
   console.log("\n  AH vraagt om een controle (bijvoorbeeld een captcha). Los die zelf op in het browservenster.");
   await ask("  Druk daarna hier op Enter om verder te gaan...");
   return true;
@@ -215,6 +220,7 @@ try {
       else if (r.added > 0) { report.push({ item, status: "deels", note: `${r.added} van ${item.qty}, ${r.via}` }); console.log(`~ ${label}: ${r.added} van ${item.qty} toegevoegd`); }
       else { const f = await shot(page, item.name); report.push({ item, status: "mislukt", note: `geen toevoegknop gevonden (schermafdruk: ${f})` }); console.log(`! ${label}: geen toevoegknop gevonden`); }
     } catch (e) {
+      if (e instanceof Blocked) { report.push({ item, status: "geblokkeerd", note: "AH blokkeerde de bot" }); throw Object.assign(e, { report }); }
       const f = await shot(page, item.name);
       report.push({ item, status: "mislukt", note: `${e.message.split("\n")[0]} (schermafdruk: ${f})` });
       console.log(`! ${label}: mislukt (${e.message.split("\n")[0]})`);
@@ -227,7 +233,15 @@ try {
   console.log("\nControleer je winkelmandje in het venster en rond de bestelling zelf af op ah.nl of in de AH-app.");
   if (!HEADLESS) await ask("Druk op Enter om de browser te sluiten (je blijft ingelogd voor de volgende keer)...");
 } catch (e) {
-  if (e.message !== "gestopt") console.error(`\nEr ging iets mis: ${e.message}`);
+  if (e instanceof Blocked) {
+    const done = (e.report || []).filter((r) => r.status === "toegevoegd");
+    console.log("\nAH heeft de bot geblokkeerd. De bot is gestopt en probeert het niet opnieuw.");
+    if (done.length) console.log(`Wel gelukt voor de blokkade: ${done.map((r) => r.item.name).join(", ")}.`);
+    console.log("Wacht een tijdje voordat je ah.nl weer gewoon bezoekt, en start de bot niet steeds opnieuw:");
+    console.log("herhaald proberen kan een langere blokkade opleveren. Vul de rest van je mandje zelf");
+    console.log("(in Mulkuik met de knop 'Volgende product') of met Claude in Chrome.");
+    if (!HEADLESS) await ask("\nDruk op Enter om de browser te sluiten...");
+  } else if (e.message !== "gestopt") console.error(`\nEr ging iets mis: ${e.message}`);
 } finally {
   await context.close();
   rl.close();

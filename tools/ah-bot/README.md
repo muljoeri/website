@@ -67,7 +67,11 @@ Je kunt ook een bestand meegeven: `node bot.mjs pad/naar/mulkuik-ah.json`.
   precies die productpagina en pakt hij nooit iets verkeerds.
 - **Begin met een leeg mandje.** Ligt een product al in je mandje, dan laat de bot het aantal staan
   en meldt hij dat.
-- Vraagt AH om een controle (captcha), dan stopt de bot. Los hem zelf op in het venster en druk
+- **Blokkeert AH de bot** ("Oeps, je verzoek is geblokkeerd"), dan stopt de bot helemaal en
+  probeert hij het niet opnieuw. Wacht dan een tijdje en start hem niet steeds opnieuw. Vul de rest
+  zelf aan met de knop *Volgende product* in Mulkuik of met Claude in Chrome. De bot probeert zo'n
+  blokkade niet te omzeilen.
+- Vraagt AH om een controle (captcha), dan pauzeert de bot. Los hem zelf op in het venster en druk
   op Enter in de terminal. De bot omzeilt zulke controles niet.
 - De bot werkt rustig, met een paar seconden tussen de klikken, zoals een mens.
 - Wil je uitloggen of opnieuw beginnen? Verwijder de map `profiel` in deze map.
