@@ -1,10 +1,11 @@
 import {
   CATEGORIES, PRODUCTS, PRODUCT_BY_ID, STORES, DIETS, STARTER_IDS,
-  estimatePrice, dietConflicts, preferredAlternative,
+  estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
 } from "./catalog.js";
+import { parseShoppingText } from "./textlist.js";
 import { fileToJpegBase64, recognizeProducts, extractRecipe } from "./vision.js";
 import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
-import { dueItems, suggestForUsual, adaptUsual, itemStats } from "./learn.js";
+import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
   createHousehold, joinHousehold, leaveHousehold, pushFields, inviteLink,
@@ -28,6 +29,7 @@ const defaultState = () => ({
   proposals: [],    // [{ id, qty, reason }]
   cart: {},         // id -> aantal
   chosenStore: null,
+  health: { ...DEFAULT_HEALTH }, // ongezond-check: grenzen per 100 g
   checked: {},      // id -> true (tijdens bestellen)
   history: [],      // [{ date, store, items: { id: qty } }]
   pantry: {},       // id -> { level, date, source }: wat er (vermoedelijk) in huis is
@@ -52,7 +54,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -165,6 +167,7 @@ const ui = {
   scanning: false,
   scanError: "",
   refocus: null,
+  parseReport: null, // resultaat van een geplakt lijstje
   section: "shop",  // shop | recipes
   recipeMode: "list", // list | detail | edit | import
   recipeId: null,
@@ -264,7 +267,7 @@ function renderSuggestions(ctx, q) {
     return `
       <button type="button" data-action="pick" data-ctx="${ctx}" data-id="${p.id}">
         <strong>${esc(p.name)}</strong> <span class="muted small">${esc(p.unit)}</span>
-        ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}
+        ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}${healthBadges(p.id)}
       </button>
       ${alt ? `<button type="button" data-action="pick" data-ctx="${ctx}" data-id="${alt.id}" class="small">
         <span class="badge good">past bij je wensen</span> ${esc(alt.name)}</button>` : ""}`;
@@ -299,6 +302,10 @@ function qtyCtl(scope, id, qty) {
     </div>`;
 }
 
+function healthBadges(id) {
+  return healthFlags(id, state.health).map((f) => `<span class="badge rose">${esc(f)}</span>`).join("");
+}
+
 function productRow(scope, id, qty, meta = "", extraClass = "") {
   const it = item(id);
   const issues = PRODUCT_BY_ID[id] ? dietConflicts(it, state.diets) : [];
@@ -307,7 +314,7 @@ function productRow(scope, id, qty, meta = "", extraClass = "") {
       <div class="info">
         <div class="name">${esc(it.name)}</div>
         <div class="meta">${esc(it.unit)}${meta ? (it.unit ? " · " : "") + meta : ""}
-          ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}</div>
+          ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}${healthBadges(id)}</div>
       </div>
       ${qtyCtl(scope, id, qty)}
     </div>`;
@@ -345,9 +352,36 @@ function starterSuggestions() {
   return out;
 }
 
+function parseReportCard() {
+  const r = ui.parseReport;
+  if (!r) return "";
+  return `
+    <div class="card tint-mint">
+      <h3>${r.length} ${r.length === 1 ? "product" : "producten"} herkend</h3>
+      <p class="small muted">Klopt iets niet? Pas het hieronder aan met plus en min, of zoek het juiste product.</p>
+      <div class="rows">${r.map((x) => `
+        <div class="row"><div class="info">
+          <div class="meta">${esc(x.line)}</div>
+          <div class="name">${x.qty}x ${esc(item(x.id).name)}</div>
+          ${x.custom ? `<span class="badge">eigen product</span>` : ""}
+        </div></div>`).join("")}</div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small" data-action="close-report">Sluiten</button>
+    </div>`;
+}
+
 function usualEditor() {
   const sugg = starterSuggestions();
   return `
+    <details class="paste" ${Object.keys(state.usual).length ? "" : "open"}>
+      <summary>Lijstje als tekst plakken of typen</summary>
+      <p class="small muted">Eén product per regel, of met komma's. Aantallen mogen erbij, bijvoorbeeld "2x melk" of "kaas 2".</p>
+      <textarea data-input="usual-text" rows="6" placeholder="2x melk&#10;brood&#10;jonge kaas 35+&#10;bananen, appels"></textarea>
+      <div class="spacer"></div>
+      <button type="button" class="btn primary small" data-action="parse-usual">Lijstje verwerken</button>
+    </details>
+    ${parseReportCard()}
+    <div class="spacer"></div>
     ${searchBox("usual", "Zoek, bijv. 'volkoren pasta' of 'jonge kaas 35+'")}
     ${sugg.length ? `
       <div class="spacer"></div>
@@ -361,6 +395,19 @@ function usualEditor() {
 }
 
 /* ---------- Onboarding ---------- */
+
+function learnedCard() {
+  if (state.history.length < 2) return "";
+  const learned = learnedUsual(state.history);
+  const n = Object.keys(learned).length;
+  if (!n) return "";
+  return `
+    <div class="card tint-lavender">
+      <h3>Wat jullie meestal bestellen</h3>
+      <p class="small muted">Op basis van jullie laatste ${Math.min(6, state.history.length)} bestellingen: ${n} producten, met de gebruikelijke hoeveelheden.</p>
+      <button type="button" class="btn primary small" data-action="use-learned">Gebruik dit als vaste lijst</button>
+    </div>`;
+}
 
 function renderOnboarding() {
   const s = ui.obStep;
@@ -380,7 +427,8 @@ function renderOnboarding() {
           ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}
         </div>` : ""}
       <div class="card tint-lavender">
-        <h1>Welkom</h1>
+        <h1>${state.history.length ? "Welkom terug" : "Welkom"}</h1>
+        ${state.history.length ? `<p>Je loopt de vragen opnieuw door. Jullie vaste boodschappen, recepten en bestelgeschiedenis blijven bewaard.</p>` : ""}
         <p>Deze app helpt je om sneller boodschappen te doen:</p>
         <div class="rows">
           ${["Maak foto's van koelkast en voorraad", "Vul aan wat je normaal koopt maar niet meer hebt", "Controleer en vul je lijstje aan", "Vergelijk prijzen tussen Picnic, Albert Heijn en anderen", "Zet alles in het winkelmandje van de winkel die jij kiest"]
@@ -407,8 +455,9 @@ function renderOnboarding() {
     body = `
       <div class="card tint-butter">
         <h2>Gebruikelijke boodschappen</h2>
-        <p class="muted">Wat halen jullie bijna elke week? Gebruik plus en min voor de normale hoeveelheid.</p>
+        <p class="muted">Wat halen jullie bijna elke week? Plak of typ je vaste lijstje, of kies producten. Gebruik plus en min voor de normale hoeveelheid.</p>
       </div>
+      ${learnedCard()}
       <div class="card">${usualEditor()}</div>`;
   } else if (s === 4) {
     body = `
@@ -467,7 +516,16 @@ function renderScan() {
     return `<div class="seg">${opt("none", "Niet gezien")}${opt("weinig", "Weinig")}${opt("ruim", "Genoeg")}</div>`;
   };
   const seenCount = Object.keys(seen).length;
+  const inCart = Object.keys(state.cart).length;
   return `
+    ${inCart ? `
+      <div class="card tint-butter">
+        <p style="margin:0 0 10px">Er staat nog een lijst klaar met <strong>${inCart}</strong> ${inCart === 1 ? "product" : "producten"}.</p>
+        <div class="btn-row">
+          <button type="button" class="btn small primary" data-action="goto" data-id="lijst">Verder met die lijst</button>
+          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde beginnen</button>
+        </div>
+      </div>` : ""}
     <div class="card tint-lavender">
       <h2>Foto's van koelkast en voorraad</h2>
       <p class="muted">Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.</p>
@@ -521,6 +579,7 @@ function computeProposals() {
 function renderAanvullen() {
   const props = state.proposals;
   const forUsual = suggestForUsual(state.history, state.usual);
+  const notBought = suggestRemoveFromUsual(state.history, state.usual);
   return `
     <div class="card tint-peach">
       <h2>Aanvullen</h2>
@@ -548,6 +607,12 @@ function renderAanvullen() {
         <p class="small muted">Deze producten zaten in bijna elke bestelling. Wil je ze bij je vaste boodschappen zetten?</p>
         <div class="chips">${forUsual.map((id) => `<button type="button" class="chip" data-action="make-usual" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
       </div>` : ""}
+    ${notBought.length ? `
+      <div class="card tint-sky">
+        <h3>Niet meer besteld</h3>
+        <p class="small muted">Deze vaste boodschappen zaten in geen van jullie laatste 4 bestellingen. Tik om ze van de vaste lijst te halen.</p>
+        <div class="chips">${notBought.map((id) => `<button type="button" class="chip" data-action="drop-usual" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
+      </div>` : ""}
     ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="scan">Terug</button>
       <button type="button" class="btn primary" data-action="props-to-cart">Zet op boodschappenlijst</button>`)}`;
 }
@@ -571,6 +636,26 @@ function storeTotals() {
   }).sort((a, b) => a.total - b.total);
 }
 
+function healthSummary(ids) {
+  if (!state.health?.on) return "";
+  const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health) })).filter((x) => x.flags.length);
+  const h = state.health;
+  const limits = `koolhydraten ${String(h.carbs).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
+  if (!flagged.length) {
+    return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">Alles op je lijst blijft binnen je grenzen (${limits}).</p></div>`;
+  }
+  return `
+    <div class="card tint-rose">
+      <h3>Gezondheidscheck</h3>
+      <p class="small muted">${flagged.length} van ${ids.length} producten gaan over je grenzen (${limits}). Waarden zijn gemiddelden; het etiket kan afwijken.</p>
+      <div class="rows">${flagged.map((x) => `
+        <div class="row"><div class="info">
+          <div class="name">${esc(item(x.id).name)}</div>
+          <div class="meta">${x.flags.map((f) => esc(f)).join(" · ")}</div>
+        </div></div>`).join("")}</div>
+    </div>`;
+}
+
 function renderLijst() {
   const ids = Object.keys(state.cart);
   const count = Object.values(state.cart).reduce((a, b) => a + b, 0);
@@ -592,6 +677,7 @@ function renderLijst() {
           ${totals.length ? `<span class="muted">vanaf ca. <strong>${euro(totals[0].subtotal)}</strong></span>` : ""}</div>
         <button type="button" class="btn small ghost" data-action="clear-cart">Lijst leegmaken</button>` : ""}
     </div>
+    ${ids.length ? healthSummary(ids) : ""}
     ${bottomBar(`<button type="button" class="btn primary" data-action="goto" data-id="vergelijk" ${ids.length ? "" : "disabled"}>Akkoord, vergelijk prijzen</button>`)}`;
 }
 
@@ -735,8 +821,40 @@ function renderSettings() {
         <button type="button" class="btn small" data-action="export">Exporteren</button>
         <label class="btn small" style="display:inline-grid;place-items:center">Importeren<input type="file" accept="application/json,.json" data-input="import" hidden></label>
       </div>
+    </div>
+    <div class="card tint-rose">
+      <h3>Gezondheidscheck</h3>
+      <div class="toggle-row">
+        <span class="small">Producten markeren die over je grenzen gaan</span>
+        <div class="seg">
+          <button type="button" class="${state.health.on ? "on" : ""}" data-action="health-toggle" data-id="on">Aan</button>
+          <button type="button" class="${state.health.on ? "" : "on"}" data-action="health-toggle" data-id="off">Uit</button>
+        </div>
+      </div>
+      <p class="small muted">Grenzen per 100 gram. Een product wordt gemarkeerd als het er bóven zit.</p>
+      ${[["carbs", "Koolhydraten (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
+        <div class="toggle-row">
+          <label for="limit-${key}">${label}</label>
+          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key]}" style="width:110px">
+        </div>`).join("")}
+      <p class="small muted">De voedingswaarden zijn gemiddelden voor een standaardproduct; het echte etiket kan afwijken.</p>
+    </div>
+    <div class="card">
+      <h3>Opnieuw beginnen</h3>
+      <div class="rows">
+        <div class="row" style="flex-wrap:wrap">
+          <div class="info"><div class="name">Nieuwe boodschappenronde</div>
+            <div class="meta">Wist de huidige lijst en foto-resultaten en begint bij stap 1. Al het andere blijft.</div></div>
+          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde</button>
+        </div>
+        <div class="row" style="flex-wrap:wrap">
+          <div class="info"><div class="name">Vragen opnieuw doorlopen</div>
+            <div class="meta">Huishouden, wensen, vaste boodschappen en winkels opnieuw instellen. Het geheugen van jullie bestellingen blijft bewaard en wordt als vaste lijst voorgesteld.</div></div>
+          <button type="button" class="btn small" data-action="restart-setup">Opnieuw instellen</button>
+        </div>
+      </div>
       <hr>
-      <button type="button" class="btn small ghost" data-action="reset-all">Alles wissen en opnieuw beginnen</button>
+      <button type="button" class="btn small ghost" data-action="reset-all">Alles wissen, ook het geheugen</button>
     </div>`;
 }
 
@@ -846,6 +964,7 @@ function renderRecipeDetail(r) {
         <div class="info">
           <div class="name">${esc(item(ing.id).name)}</div>
           <div class="meta">${esc(ing.amount || "")}${swapped}</div>
+          ${healthBadges(ing.id) ? `<div>${healthBadges(ing.id)}</div>` : ""}
           <div style="margin-top:4px">${badge}</div>
         </div>
         ${st.status === "huis"
@@ -1200,6 +1319,45 @@ document.addEventListener("click", async (ev) => {
         await leaveHousehold();
       }
       break;
+    case "parse-usual": {
+      const text = app.querySelector('[data-input="usual-text"]')?.value || "";
+      if (!text.trim()) { toast("Typ of plak eerst je lijstje"); return; }
+      const results = parseShoppingText(text, state.diets);
+      const merged = {};
+      const report = [];
+      for (const r of results) {
+        const id = r.id || addCustom(r.name);
+        merged[id] = (merged[id] || 0) + r.qty;
+        report.push({ line: r.line, id, qty: r.qty, custom: !r.id });
+      }
+      Object.assign(state.usual, merged);
+      ui.parseReport = report;
+      toast(`${Object.keys(merged).length} producten op je vaste lijst gezet`);
+      break;
+    }
+    case "close-report": ui.parseReport = null; break;
+    case "use-learned": {
+      const learned = learnedUsual(state.history);
+      state.usual = { ...learned };
+      toast(`Vaste lijst: ${Object.keys(learned).length} producten uit jullie bestellingen`);
+      break;
+    }
+    case "drop-usual":
+      delete state.usual[id];
+      toast(`${item(id).name} staat niet meer op de vaste lijst`);
+      break;
+    case "new-round":
+      if (Object.keys(state.cart).length && !confirm("De huidige lijst wissen en een nieuwe ronde beginnen? Vaste boodschappen, recepten en geschiedenis blijven bewaard.")) return;
+      state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
+      state.chosenStore = null; state.step = "scan"; ui.photos = []; ui.view = "main"; ui.section = "shop";
+      toast("Nieuwe ronde. Begin met foto's van je voorraad.");
+      window.scrollTo(0, 0);
+      break;
+    case "restart-setup":
+      state.onboarded = false; ui.obStep = 0; ui.view = "main"; ui.parseReport = null;
+      window.scrollTo(0, 0);
+      break;
+    case "health-toggle": state.health = { ...state.health, on: id === "on" }; break;
     case "section":
       ui.section = id; ui.recipeMode = "list"; window.scrollTo(0, 0);
       break;
@@ -1307,6 +1465,13 @@ document.addEventListener("keydown", (ev) => {
 document.addEventListener("change", async (ev) => {
   const kind = ev.target.dataset.input;
   if (kind === "photos" && ev.target.files?.length) handlePhotos([...ev.target.files]);
+  if (kind === "health-limit") {
+    const v = Number(String(ev.target.value).replace(",", "."));
+    if (Number.isFinite(v) && v >= 0) {
+      state.health = { ...state.health, [ev.target.dataset.id]: v };
+      save(); render();
+    }
+  }
   if (kind === "import-photos" && ev.target.files?.length) {
     for (const f of ev.target.files) {
       try { ui.importPhotos.push(await fileToJpegBase64(f)); } catch (e) { toast(e.message); }

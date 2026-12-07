@@ -14,6 +14,21 @@ Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
 Er is een pastel-modus en een zwart-wit modus.
 
+**Vaste lijst als tekst:** bij de eerste keer (en later bij Instellingen) kun je je vaste
+boodschappenlijstje gewoon plakken of typen, bijvoorbeeld "2x melk, brood, jonge kaas 35+".
+De app zoekt bij elke regel het passende product (rekening houdend met je voedingswensen).
+Daarna past de lijst zich aan op wat jullie echt bestellen: hoeveelheden schuiven mee,
+producten die je bijna altijd koopt worden voorgesteld, en producten die je de laatste
+4 keer niet bestelde kun je met één tik weghalen.
+
+**Opnieuw beginnen** (Instellingen): "Nieuwe ronde" wist alleen de huidige lijst.
+"Opnieuw instellen" loopt de vragen opnieuw door en stelt als vaste lijst voor wat jullie in de
+laatste bestellingen meestal kochten; geschiedenis, recepten en voorraad blijven bewaard.
+
+**Gezondheidscheck:** producten boven je grenzen worden gemarkeerd (standaard per 100 g:
+koolhydraten > 20 g, zout > 1 g, verzadigd vet > 5 g; aan te passen bij Instellingen).
+Op de lijst staat een overzicht. De voedingswaarden zijn gemiddelden; het etiket kan afwijken.
+
 **Recepten:** kies een recept en de app laat per ingrediënt zien of het in huis is, al op de
 lijst staat of nog nodig is. Met één tik gaan de ontbrekende producten op de boodschappenlijst.
 Er zitten een paar standaardrecepten in (aangepast aan je voedingswensen); je kunt eigen
@@ -141,9 +156,10 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 
 - `index.html`, `style.css` - pagina en vormgeving (ronde vormen, pastel / zwart-wit)
 - `app.js` - schermen en logica
-- `catalog.js` - generieke productcatalogus, voedingslabels, winkels en prijsschattingen
+- `catalog.js` - generieke productcatalogus, voedingslabels, voedingswaarden, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
 - `recipes.js` - standaardrecepten en de controle of ingrediënten in huis zijn
+- `textlist.js` - een getypt of geplakt lijstje omzetten naar producten
 - `vision.js` - fotoherkenning en recepten uitlezen met Claude
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
 - `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)

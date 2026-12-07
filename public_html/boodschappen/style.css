@@ -425,3 +425,8 @@ textarea {
 }
 input.amount { margin-top: 6px; padding: 8px 12px; font-size: 14px; border-radius: 14px; }
 .row .btn { background: var(--card); box-shadow: var(--shadow); flex: 0 0 auto; }
+
+/* Lijstje plakken */
+details.paste { background: var(--soft); border-radius: 22px; padding: 6px 16px 14px; border: var(--border-w) solid var(--line); }
+details.paste summary { padding: 8px 0; }
+.badge { white-space: nowrap; margin-top: 3px; }
