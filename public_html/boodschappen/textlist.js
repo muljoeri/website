@@ -75,6 +75,11 @@ function candidates(name) {
   return [...new Set(out)];
 }
 
+// Exacte treffer (naam, id of synoniem), zonder te gokken. Voor het opnieuw koppelen van eigen producten.
+export function matchCatalogExact(name) {
+  return exactMatch(String(name || "").trim());
+}
+
 function exactMatch(name) {
   for (const c of candidates(name)) {
     if (SYNONYMS[c]) return PRODUCT_BY_ID[SYNONYMS[c]];

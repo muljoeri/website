@@ -3,8 +3,8 @@ import {
   estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
   storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
-import { parseShoppingText } from "./textlist.js";
-import { fileToJpegBase64, recognizeProducts, extractRecipe } from "./vision.js";
+import { parseShoppingText, matchCatalogExact } from "./textlist.js";
+import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition } from "./vision.js";
 import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
@@ -45,9 +45,20 @@ const defaultState = () => ({
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return mergeBuiltinStores(repairCustom({ ...defaultState(), ...JSON.parse(raw) }));
+    if (raw) return mergeBuiltinDiets(mergeBuiltinStores(repairCustom({ ...defaultState(), ...JSON.parse(raw) })));
   } catch (e) { /* kapotte opslag: begin opnieuw */ }
   return defaultState();
+}
+
+// Een zelf toegevoegde voedingswens die nu standaard in de app zit (bijv. Eiwitrijk): vervang door de vaste.
+function mergeBuiltinDiets(st) {
+  for (const own of [...(st.customDiets || [])]) {
+    const builtin = DIETS.find((d) => d.label.toLowerCase() === String(own.label || "").trim().toLowerCase());
+    if (!builtin) continue;
+    st.customDiets = st.customDiets.filter((d) => d.id !== own.id);
+    st.diets = [...new Set((st.diets || []).map((d) => (d === own.id ? builtin.id : d)))];
+  }
+  return st;
 }
 
 // Een zelf toegevoegde winkel die nu standaard in de app zit (bijv. Lidl): vervang door de vaste.
@@ -91,6 +102,9 @@ function repairCustom(st) {
   const fixed = {};
   for (const [id, c] of Object.entries(custom)) {
     let name = String(c?.name || id.replace(/^eigen:/, "")).trim();
+    // Staat dit product inmiddels in de catalogus (bijv. "Amandelmelk")? Gebruik dan dat product.
+    const known = name.length <= MAX_CUSTOM_NAME ? matchCatalogExact(name) : null;
+    if (known) { rename[id] = known.id; continue; }
     if (name.length > MAX_CUSTOM_NAME) name = name.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
     const newId = id.length > MAX_SLUG + 20 ? customId(name) : id;
     if (newId !== id) rename[id] = newId;
@@ -272,9 +286,88 @@ function item(id) {
 function addCustom(name) {
   let clean = name.trim().replace(/\s+/g, " ");
   if (clean.length > MAX_CUSTOM_NAME) clean = clean.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
+  const known = matchCatalogExact(clean);
+  if (known) return (preferredAlternative(known, state.diets) || known).id;
   const id = customId(clean);
-  state.custom[id] = { name: clean.charAt(0).toUpperCase() + clean.slice(1) };
+  state.custom[id] = { ...(state.custom[id] || {}), name: clean.charAt(0).toUpperCase() + clean.slice(1) };
+  queueNutrition();
   return id;
+}
+
+/* ---------- Voedingswaarden van eigen producten ---------- */
+
+// [koolhydraten, zout, verzadigd vet] per 100 g van een eigen product, of null.
+const customNutrition = (id) => state.custom?.[id]?.nutrition || null;
+
+// Eigen producten (in deze lijst) waarvan de voedingswaarden nog onbekend zijn.
+function nutritionUnknown(ids) {
+  return ids.filter((id) => state.custom?.[id] && !state.custom[id].nutrition && state.custom[id].food !== false);
+}
+
+const nutri = { timer: null, busy: false, tried: new Set(), error: "" };
+
+// Zoekt (met API-sleutel) automatisch de voedingswaarden van nieuwe eigen producten op.
+function queueNutrition() {
+  if (!state.apiKey) return;
+  clearTimeout(nutri.timer);
+  nutri.timer = setTimeout(() => lookupNutrition(false), 1500);
+}
+
+async function lookupNutrition(manual) {
+  if (nutri.busy || !state.apiKey) return;
+  const ids = nutritionUnknown(Object.keys(state.custom || {})).filter((id) => manual || !nutri.tried.has(id)).slice(0, 40);
+  if (!ids.length) { if (manual) toast("Alles heeft al voedingswaarden"); return; }
+  ids.forEach((id) => nutri.tried.add(id));
+  nutri.busy = true; nutri.error = ""; renderSoon();
+  try {
+    const found = await estimateNutrition(state.apiKey, ids.map((id) => state.custom[id].name));
+    const byName = new Map(found.map((f) => [String(f.name).trim().toLowerCase(), f]));
+    let n = 0;
+    for (const id of ids) {
+      const f = byName.get(state.custom[id].name.trim().toLowerCase());
+      if (!f) continue;
+      const round = (x) => Math.max(0, Math.round(Number(x) * 10) / 10) || 0;
+      state.custom[id] = f.is_food
+        ? { ...state.custom[id], nutrition: [round(f.carbs), round(f.salt), round(f.satfat)], food: true, source: "claude" }
+        : { ...state.custom[id], food: false };
+      n++;
+    }
+    save();
+    if (manual || n) toast(`Voedingswaarden gevonden voor ${n} ${n === 1 ? "product" : "producten"}`);
+  } catch (e) {
+    nutri.error = e?.status === 401 ? "De API-sleutel klopt niet." : "Opzoeken lukte niet. Probeer het later nog eens.";
+  }
+  nutri.busy = false;
+  renderSoon();
+}
+
+// Kaartje met eigen producten zonder voedingswaarden: laten opzoeken of zelf invullen.
+function nutritionCard(ids) {
+  const unknown = nutritionUnknown(ids);
+  if (!unknown.length || !state.health?.on) return "";
+  return `
+    <div class="card tint-butter">
+      <h3>Voedingswaarden onbekend</h3>
+      <p class="small muted">Van ${unknown.length === 1 ? "dit eigen product" : `deze ${unknown.length} eigen producten`} kent de app de voedingswaarden nog niet, dus de gezondheidscheck slaat ${unknown.length === 1 ? "het" : "ze"} over.
+        ${state.apiKey ? "Claude kan ze schatten (gemiddelden, geen etiket)." : "Vul ze zelf in van het etiket, of zet bij Instellingen een API-sleutel zodat Claude ze schat."}</p>
+      ${state.apiKey ? `<button type="button" class="btn small primary" data-action="nutrition-lookup" ${nutri.busy ? "disabled" : ""}>
+        ${nutri.busy ? `<span class="spinner"></span> Bezig met opzoeken...` : "Opzoeken met Claude"}</button>` : ""}
+      ${nutri.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(nutri.error)}</p>` : ""}
+      <div class="rows" style="margin-top:10px">${unknown.map((id) => `
+        <details class="row nutri-row">
+          <summary><span class="name">${esc(item(id).name)}</span> <span class="small muted">zelf invullen</span></summary>
+          <div class="nutri-fields">
+            <label>Koolhydraten (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="0"></label>
+            <label>Zout (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="1"></label>
+            <label>Verzadigd vet (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="2"></label>
+          </div>
+          <p class="small muted" style="margin:4px 0">Per 100 gram, zoals op het etiket.</p>
+          <div class="btn-row">
+            <button type="button" class="btn small primary" data-action="nutrition-save" data-id="${esc(id)}">Opslaan</button>
+            <button type="button" class="btn small" data-action="nutrition-nonfood" data-id="${esc(id)}">Geen voedsel</button>
+          </div>
+        </details>`).join("")}</div>
+    </div>`;
 }
 
 function defaultQty(id) {
@@ -397,17 +490,28 @@ function renderSuggestions(ctx, q) {
   const box = app.querySelector(`[data-suggest="${ctx}"]`);
   if (!box) return;
   if (!q.trim()) { box.hidden = true; box.innerHTML = ""; return; }
-  const results = searchProducts(q);
-  let html = results.map((p) => {
-    const issues = dietConflicts(p, state.diets);
+  // Je voedingswensen gaan voor: "pasta" geeft eerst Volkoren pasta, "brood" eerst Eiwitrijk brood.
+  // Het oorspronkelijke product blijft er klein onder staan voor als je dat toch wilt.
+  const entries = [];
+  const seen = new Set();
+  for (const p of searchProducts(q)) {
     const alt = preferredAlternative(p, state.diets);
+    const main = alt || p;
+    if (!seen.has(main.id)) { seen.add(main.id); entries.push({ p: main, preferred: !!alt, others: [] }); }
+    if (alt && !seen.has(p.id)) { seen.add(p.id); entries.find((e) => e.p.id === main.id).others.push(p); }
+  }
+  // Producten die al passen bij je wensen eerst.
+  entries.sort((a, b) => (dietConflicts(a.p, state.diets).length - dietConflicts(b.p, state.diets).length) || (b.preferred - a.preferred));
+  let html = entries.map(({ p, preferred, others }) => {
+    const issues = dietConflicts(p, state.diets);
     return `
       <button type="button" data-action="pick" data-ctx="${ctx}" data-id="${p.id}">
         <strong>${esc(p.name)}</strong> <span class="muted small">${esc(p.unit)}</span>
+        ${preferred ? `<span class="badge good">past bij je wensen</span>` : ""}
         ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}${healthBadges(p.id)}
       </button>
-      ${alt ? `<button type="button" data-action="pick" data-ctx="${ctx}" data-id="${alt.id}" class="small">
-        <span class="badge good">past bij je wensen</span> ${esc(alt.name)}</button>` : ""}`;
+      ${others.map((o) => `<button type="button" data-action="pick" data-ctx="${ctx}" data-id="${o.id}" class="small sub-option">
+        <span class="muted">of toch:</span> ${esc(o.name)}</button>`).join("")}`;
   }).join("");
   html += `<button type="button" data-action="pick-custom" data-ctx="${ctx}" data-q="${esc(q.trim())}">
       <span class="muted">Eigen product toevoegen:</span> <strong>${esc(q.trim())}</strong></button>`;
@@ -440,7 +544,7 @@ function qtyCtl(scope, id, qty) {
 }
 
 function healthBadges(id) {
-  return healthFlags(id, state.health).map((f) => `<span class="badge rose">${esc(f)}</span>`).join("");
+  return healthFlags(id, state.health, customNutrition(id)).map((f) => `<span class="badge rose">${esc(f)}</span>`).join("");
 }
 
 function productRow(scope, id, qty, meta = "", extraClass = "") {
@@ -480,7 +584,8 @@ function allStores() {
 const findStore = (id) => allStores().find((s) => s.id === id) || null;
 
 function allDiets() {
-  return [...DIETS, ...(state.customDiets || [])];
+  const builtin = new Set(DIETS.map((d) => d.label.toLowerCase()));
+  return [...DIETS, ...(state.customDiets || []).filter((d) => !builtin.has(String(d.label).toLowerCase()))];
 }
 
 // Labels van de gekozen wensen, voor Claude (recepten uitlezen).
@@ -583,6 +688,7 @@ function usualEditor() {
       <button type="button" class="btn small" data-action="add-all-starters">Alle suggesties toevoegen</button>` : ""}
     ${Object.keys(state.usual).length
       ? `${groupedRows("usual", state.usual)}
+        ${nutritionCard(Object.keys(state.usual))}
         <div class="spacer"></div>
         <button type="button" class="btn small" data-action="clear-usual">Vaste lijst leegmaken</button>`
       : `<div class="empty">Nog geen vaste boodschappen. Zoek hierboven of kies een suggestie.</div>`}`;
@@ -830,11 +936,14 @@ function storeTotals() {
 
 function healthSummary(ids) {
   if (!state.health?.on) return "";
-  const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health) })).filter((x) => x.flags.length);
+  const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health, customNutrition(id)) })).filter((x) => x.flags.length);
   const h = state.health;
   const limits = `koolhydraten ${String(h.carbs).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
   if (!flagged.length) {
-    return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">Alles op je lijst blijft binnen je grenzen (${limits}).</p></div>`;
+    const unknown = nutritionUnknown(ids).length;
+    return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">${unknown
+      ? `Wat de app kan controleren, blijft binnen je grenzen (${limits}). Van ${unknown} eigen ${unknown === 1 ? "product" : "producten"} zijn de voedingswaarden nog onbekend.`
+      : `Alles op je lijst blijft binnen je grenzen (${limits}).`}</p></div>`;
   }
   return `
     <div class="card tint-rose">
@@ -870,6 +979,7 @@ function renderLijst() {
         <button type="button" class="btn small ghost" data-action="clear-cart">Lijst leegmaken</button>` : ""}
     </div>
     ${ids.length ? healthSummary(ids) : ""}
+    ${ids.length ? nutritionCard(ids) : ""}
     ${bottomBar(`<button type="button" class="btn primary" data-action="goto" data-id="vergelijk" ${ids.length ? "" : "disabled"}>Akkoord, vergelijk prijzen</button>`)}`;
 }
 
@@ -1884,6 +1994,20 @@ document.addEventListener("click", async (ev) => {
       toast("Later kan het nog via Instellingen");
       render();
       return;
+    case "nutrition-lookup": lookupNutrition(true); return;
+    case "nutrition-save": {
+      const vals = [0, 1, 2].map((f) => {
+        const raw = app.querySelector(`[data-nutri="${CSS.escape(id)}"][data-field="${f}"]`)?.value ?? "";
+        return raw === "" ? NaN : Number(String(raw).replace(",", "."));
+      });
+      if (vals.some((v) => !Number.isFinite(v) || v < 0 || v > 100)) { toast("Vul alle drie de waarden in (0 tot 100 gram)"); return; }
+      state.custom[id] = { ...state.custom[id], nutrition: vals, food: true, source: "zelf" };
+      toast("Voedingswaarden opgeslagen");
+      break;
+    }
+    case "nutrition-nonfood":
+      state.custom[id] = { ...state.custom[id], food: false };
+      break;
     case "clear-usual":
       if (!confirm("Alle vaste boodschappen weghalen? Je bestelgeschiedenis blijft bewaard.")) return;
       state.usual = {};
@@ -2079,6 +2203,7 @@ document.addEventListener("change", async (ev) => {
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
+queueNutrition(); // voedingswaarden van eigen producten die nog ontbreken
 
 // Offline gebruik en installeren als app
 if ("serviceWorker" in navigator) {

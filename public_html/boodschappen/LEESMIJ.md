@@ -18,6 +18,14 @@ met een website) zet "Kopieer voor Claude" een opdracht op het klembord met de n
 producten en de links van gekoppelde producten. Plak die op een computer in Claude in Chrome; die
 vult het mandje in je eigen browser. Afrekenen doe je zelf.
 
+**Voedingswensen bij zoeken:** typ je "pasta" of "brood", dan staat het product dat bij je wensen
+past bovenaan (bijv. volkoren pasta, eiwitrijk brood); het gewone product staat er klein onder.
+"Eiwitrijk" is een vaste wens (brood -> eiwitrijk brood, yoghurt -> skyr).
+
+**Voedingswaarden van eigen producten:** met een API-sleutel schat Claude ze automatisch zodra je
+een eigen product toevoegt; zonder sleutel vul je ze zelf in. Een eigen product dat inmiddels in de
+catalogus staat, wordt automatisch dat catalogusproduct.
+
 **Eigen voedingswensen en winkels:** in Instellingen kun je zelf wensen (bijv. eiwitrijk) en
 winkels (naam en eventueel website) toevoegen. Eigen wensen gebruikt Claude bij het uitlezen
 van recepten. Van eigen winkels kent de app geen prijzen; met een website zoek je producten

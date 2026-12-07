@@ -474,3 +474,12 @@ details.add-own summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 /* Claude in Chrome */
 .agent-card summary { cursor: pointer; }
 .agent-card[open] summary { margin-bottom: 8px; }
+
+/* Voedingswaarden van eigen producten */
+.nutri-row { display: block; padding: 12px 16px; }
+.nutri-row summary { cursor: pointer; }
+.nutri-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.nutri-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+.nutri-fields input { padding: 10px 12px; }
+.suggest .sub-option { padding-left: 28px; }
+.nutri-row summary .name { display: inline; -webkit-line-clamp: unset; }
