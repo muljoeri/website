@@ -80,3 +80,23 @@ export function adaptUsual(usual, boughtItems) {
   }
   return next;
 }
+
+// Vaste boodschappen die je niet meer koopt: in geen van de laatste 4 bestellingen gezeten.
+export function suggestRemoveFromUsual(history, usual) {
+  const recent = [...history].sort((a, b) => b.date - a.date).slice(0, 4);
+  if (recent.length < 4) return [];
+  return Object.keys(usual).filter((id) => !recent.some((o) => (o.items[id] || 0) > 0));
+}
+
+// "Wat bestellen we meestal?": producten die in minstens de helft van de laatste 6 bestellingen
+// zaten, met de gebruikelijke hoeveelheid. Gebruikt bij opnieuw beginnen.
+export function learnedUsual(history, lastN = 6, minShare = 0.5) {
+  const recent = [...history].sort((a, b) => b.date - a.date).slice(0, lastN);
+  if (!recent.length) return {};
+  const stats = itemStats(recent);
+  const out = {};
+  for (const [id, s] of Object.entries(stats)) {
+    if (s.count / recent.length >= minShare) out[id] = s.typicalQty;
+  }
+  return out;
+}

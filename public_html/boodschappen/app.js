@@ -1,9 +1,11 @@
 import {
   CATEGORIES, PRODUCTS, PRODUCT_BY_ID, STORES, DIETS, STARTER_IDS,
-  estimatePrice, dietConflicts, preferredAlternative,
+  estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
 } from "./catalog.js";
-import { fileToJpegBase64, recognizeProducts } from "./vision.js";
-import { dueItems, suggestForUsual, adaptUsual, itemStats } from "./learn.js";
+import { parseShoppingText } from "./textlist.js";
+import { fileToJpegBase64, recognizeProducts, extractRecipe } from "./vision.js";
+import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
+import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
   createHousehold, joinHousehold, leaveHousehold, pushFields, inviteLink,
@@ -27,8 +29,12 @@ const defaultState = () => ({
   proposals: [],    // [{ id, qty, reason }]
   cart: {},         // id -> aantal
   chosenStore: null,
+  health: { ...DEFAULT_HEALTH }, // ongezond-check: grenzen per 100 g
   checked: {},      // id -> true (tijdens bestellen)
   history: [],      // [{ date, store, items: { id: qty } }]
+  pantry: {},       // id -> { level, date, source }: wat er (vermoedelijk) in huis is
+  recipes: [],      // eigen recepten
+  hiddenRecipes: [], // verborgen standaardrecepten
 });
 
 function load() {
@@ -48,7 +54,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -161,6 +167,14 @@ const ui = {
   scanning: false,
   scanError: "",
   refocus: null,
+  parseReport: null, // resultaat van een geplakt lijstje
+  section: "shop",  // shop | recipes
+  recipeMode: "list", // list | detail | edit | import
+  recipeId: null,
+  draft: null,
+  importPhotos: [],
+  importing: false,
+  importError: "",
 };
 
 /* ---------- Hulpjes ---------- */
@@ -253,7 +267,7 @@ function renderSuggestions(ctx, q) {
     return `
       <button type="button" data-action="pick" data-ctx="${ctx}" data-id="${p.id}">
         <strong>${esc(p.name)}</strong> <span class="muted small">${esc(p.unit)}</span>
-        ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}
+        ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}${healthBadges(p.id)}
       </button>
       ${alt ? `<button type="button" data-action="pick" data-ctx="${ctx}" data-id="${alt.id}" class="small">
         <span class="badge good">past bij je wensen</span> ${esc(alt.name)}</button>` : ""}`;
@@ -267,6 +281,10 @@ function renderSuggestions(ctx, q) {
 function pick(ctx, id) {
   if (ctx === "usual") state.usual[id] = (state.usual[id] || 0) + (state.usual[id] ? 1 : defaultQty(id));
   if (ctx === "cart") state.cart[id] = (state.cart[id] || 0) + (state.cart[id] ? 1 : (state.usual[id] || 1));
+  if (ctx === "recipe" && ui.draft) {
+    const ing = ui.draft.ingredients.find((x) => x.id === id);
+    if (ing) ing.qty++; else ui.draft.ingredients.push({ id, qty: 1, amount: "" });
+  }
   save();
   toast(`${item(id).name} toegevoegd`);
   ui.refocus = ctx;
@@ -284,6 +302,10 @@ function qtyCtl(scope, id, qty) {
     </div>`;
 }
 
+function healthBadges(id) {
+  return healthFlags(id, state.health).map((f) => `<span class="badge rose">${esc(f)}</span>`).join("");
+}
+
 function productRow(scope, id, qty, meta = "", extraClass = "") {
   const it = item(id);
   const issues = PRODUCT_BY_ID[id] ? dietConflicts(it, state.diets) : [];
@@ -292,7 +314,7 @@ function productRow(scope, id, qty, meta = "", extraClass = "") {
       <div class="info">
         <div class="name">${esc(it.name)}</div>
         <div class="meta">${esc(it.unit)}${meta ? (it.unit ? " · " : "") + meta : ""}
-          ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}</div>
+          ${issues.map((i) => `<span class="badge warn">${esc(i)}</span>`).join("")}${healthBadges(id)}</div>
       </div>
       ${qtyCtl(scope, id, qty)}
     </div>`;
@@ -330,9 +352,36 @@ function starterSuggestions() {
   return out;
 }
 
+function parseReportCard() {
+  const r = ui.parseReport;
+  if (!r) return "";
+  return `
+    <div class="card tint-mint">
+      <h3>${r.length} ${r.length === 1 ? "product" : "producten"} herkend</h3>
+      <p class="small muted">Klopt iets niet? Pas het hieronder aan met plus en min, of zoek het juiste product.</p>
+      <div class="rows">${r.map((x) => `
+        <div class="row"><div class="info">
+          <div class="meta">${esc(x.line)}</div>
+          <div class="name">${x.qty}x ${esc(item(x.id).name)}</div>
+          ${x.custom ? `<span class="badge">eigen product</span>` : ""}
+        </div></div>`).join("")}</div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small" data-action="close-report">Sluiten</button>
+    </div>`;
+}
+
 function usualEditor() {
   const sugg = starterSuggestions();
   return `
+    <details class="paste" ${Object.keys(state.usual).length ? "" : "open"}>
+      <summary>Lijstje als tekst plakken of typen</summary>
+      <p class="small muted">Eén product per regel, of met komma's. Aantallen mogen erbij, bijvoorbeeld "2x melk" of "kaas 2". Een afvinklijstje met hokjes en kopjes kan ook.</p>
+      <textarea data-input="usual-text" rows="6" placeholder="2x melk&#10;brood&#10;jonge kaas 35+&#10;bananen, appels"></textarea>
+      <div class="spacer"></div>
+      <button type="button" class="btn primary small" data-action="parse-usual">Lijstje verwerken</button>
+    </details>
+    ${parseReportCard()}
+    <div class="spacer"></div>
     ${searchBox("usual", "Zoek, bijv. 'volkoren pasta' of 'jonge kaas 35+'")}
     ${sugg.length ? `
       <div class="spacer"></div>
@@ -341,11 +390,26 @@ function usualEditor() {
       <div class="spacer"></div>
       <button type="button" class="btn small" data-action="add-all-starters">Alle suggesties toevoegen</button>` : ""}
     ${Object.keys(state.usual).length
-      ? groupedRows("usual", state.usual)
+      ? `${groupedRows("usual", state.usual)}
+        <div class="spacer"></div>
+        <button type="button" class="btn small" data-action="clear-usual">Vaste lijst leegmaken</button>`
       : `<div class="empty">Nog geen vaste boodschappen. Zoek hierboven of kies een suggestie.</div>`}`;
 }
 
 /* ---------- Onboarding ---------- */
+
+function learnedCard() {
+  if (state.history.length < 2) return "";
+  const learned = learnedUsual(state.history);
+  const n = Object.keys(learned).length;
+  if (!n) return "";
+  return `
+    <div class="card tint-lavender">
+      <h3>Wat jullie meestal bestellen</h3>
+      <p class="small muted">Op basis van jullie laatste ${Math.min(6, state.history.length)} bestellingen: ${n} producten, met de gebruikelijke hoeveelheden.</p>
+      <button type="button" class="btn primary small" data-action="use-learned">Gebruik dit als vaste lijst</button>
+    </div>`;
+}
 
 function renderOnboarding() {
   const s = ui.obStep;
@@ -365,7 +429,8 @@ function renderOnboarding() {
           ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}
         </div>` : ""}
       <div class="card tint-lavender">
-        <h1>Welkom</h1>
+        <h1>${state.history.length ? "Welkom terug" : "Welkom"}</h1>
+        ${state.history.length ? `<p>Je loopt de vragen opnieuw door. Jullie vaste boodschappen, recepten en bestelgeschiedenis blijven bewaard.</p>` : ""}
         <p>Deze app helpt je om sneller boodschappen te doen:</p>
         <div class="rows">
           ${["Maak foto's van koelkast en voorraad", "Vul aan wat je normaal koopt maar niet meer hebt", "Controleer en vul je lijstje aan", "Vergelijk prijzen tussen Picnic, Albert Heijn en anderen", "Zet alles in het winkelmandje van de winkel die jij kiest"]
@@ -392,8 +457,9 @@ function renderOnboarding() {
     body = `
       <div class="card tint-butter">
         <h2>Gebruikelijke boodschappen</h2>
-        <p class="muted">Wat halen jullie bijna elke week? Gebruik plus en min voor de normale hoeveelheid.</p>
+        <p class="muted">Wat halen jullie bijna elke week? Plak of typ je vaste lijstje, of kies producten. Gebruik plus en min voor de normale hoeveelheid.</p>
       </div>
+      ${learnedCard()}
       <div class="card">${usualEditor()}</div>`;
   } else if (s === 4) {
     body = `
@@ -408,7 +474,7 @@ function renderOnboarding() {
       </div>`;
   }
   return `
-    <div class="topbar"><div class="brand">Boodschappen</div><span class="muted small">Stap ${s + 1} van ${total}</span></div>
+    <div class="topbar"><div class="brand">Mulkuik</div><span class="muted small">Stap ${s + 1} van ${total}</span></div>
     ${bar}${body}
     ${bottomBar(`
       ${s > 0 ? `<button type="button" class="btn" data-action="ob-back">Terug</button>` : ""}
@@ -452,7 +518,16 @@ function renderScan() {
     return `<div class="seg">${opt("none", "Niet gezien")}${opt("weinig", "Weinig")}${opt("ruim", "Genoeg")}</div>`;
   };
   const seenCount = Object.keys(seen).length;
+  const inCart = Object.keys(state.cart).length;
   return `
+    ${inCart ? `
+      <div class="card tint-butter">
+        <p style="margin:0 0 10px">Er staat nog een lijst klaar met <strong>${inCart}</strong> ${inCart === 1 ? "product" : "producten"}.</p>
+        <div class="btn-row">
+          <button type="button" class="btn small primary" data-action="goto" data-id="lijst">Verder met die lijst</button>
+          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde beginnen</button>
+        </div>
+      </div>` : ""}
     <div class="card tint-lavender">
       <h2>Foto's van koelkast en voorraad</h2>
       <p class="muted">Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.</p>
@@ -474,7 +549,7 @@ function renderScan() {
       <h3>Wat is er nog van je vaste boodschappen?</h3>
       <p class="small muted">${state.apiKey ? "Na het herkennen staat dit al ingevuld. Klopt iets niet? Pas het aan." : "Tik per product aan wat je ziet."}</p>
       ${usualIds.length ? `<div class="rows">${usualIds.sort((a, b) => item(a).name.localeCompare(item(b).name)).map((id) => `
-          <div class="row ${seen[id] === "ruim" ? "off" : ""}" style="flex-wrap: wrap">
+          <div class="row wrap ${seen[id] === "ruim" ? "off" : ""}">
             <div class="info"><div class="name">${esc(item(id).name)}</div></div>
             ${levelSeg(id)}
           </div>`).join("")}</div>`
@@ -506,6 +581,7 @@ function computeProposals() {
 function renderAanvullen() {
   const props = state.proposals;
   const forUsual = suggestForUsual(state.history, state.usual);
+  const notBought = suggestRemoveFromUsual(state.history, state.usual);
   return `
     <div class="card tint-peach">
       <h2>Aanvullen</h2>
@@ -533,6 +609,12 @@ function renderAanvullen() {
         <p class="small muted">Deze producten zaten in bijna elke bestelling. Wil je ze bij je vaste boodschappen zetten?</p>
         <div class="chips">${forUsual.map((id) => `<button type="button" class="chip" data-action="make-usual" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
       </div>` : ""}
+    ${notBought.length ? `
+      <div class="card tint-sky">
+        <h3>Niet meer besteld</h3>
+        <p class="small muted">Deze vaste boodschappen zaten in geen van jullie laatste 4 bestellingen. Tik om ze van de vaste lijst te halen.</p>
+        <div class="chips">${notBought.map((id) => `<button type="button" class="chip" data-action="drop-usual" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
+      </div>` : ""}
     ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="scan">Terug</button>
       <button type="button" class="btn primary" data-action="props-to-cart">Zet op boodschappenlijst</button>`)}`;
 }
@@ -556,6 +638,26 @@ function storeTotals() {
   }).sort((a, b) => a.total - b.total);
 }
 
+function healthSummary(ids) {
+  if (!state.health?.on) return "";
+  const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health) })).filter((x) => x.flags.length);
+  const h = state.health;
+  const limits = `koolhydraten ${String(h.carbs).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
+  if (!flagged.length) {
+    return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">Alles op je lijst blijft binnen je grenzen (${limits}).</p></div>`;
+  }
+  return `
+    <div class="card tint-rose">
+      <h3>Gezondheidscheck</h3>
+      <p class="small muted">${flagged.length} van ${ids.length} producten gaan over je grenzen (${limits}). Waarden zijn gemiddelden; het etiket kan afwijken.</p>
+      <div class="rows">${flagged.map((x) => `
+        <div class="row"><div class="info">
+          <div class="name">${esc(item(x.id).name)}</div>
+          <div class="meta">${x.flags.map((f) => esc(f)).join(" · ")}</div>
+        </div></div>`).join("")}</div>
+    </div>`;
+}
+
 function renderLijst() {
   const ids = Object.keys(state.cart);
   const count = Object.values(state.cart).reduce((a, b) => a + b, 0);
@@ -565,6 +667,8 @@ function renderLijst() {
       <h2>Boodschappenlijst</h2>
       <p class="muted">Controleer je lijst en voeg toe wat je nog mist.</p>
       ${searchBox("cart", "Product toevoegen, bijv. 'volkoren pasta'")}
+      <div class="spacer"></div>
+      <button type="button" class="btn small" data-action="section" data-id="recipes">Ingrediënten uit een recept toevoegen</button>
     </div>
     <div class="card">
       ${ids.length ? groupedRows("cart", state.cart, (id) => (state.usual[id] ? "vast" : ""))
@@ -575,6 +679,7 @@ function renderLijst() {
           ${totals.length ? `<span class="muted">vanaf ca. <strong>${euro(totals[0].subtotal)}</strong></span>` : ""}</div>
         <button type="button" class="btn small ghost" data-action="clear-cart">Lijst leegmaken</button>` : ""}
     </div>
+    ${ids.length ? healthSummary(ids) : ""}
     ${bottomBar(`<button type="button" class="btn primary" data-action="goto" data-id="vergelijk" ${ids.length ? "" : "disabled"}>Akkoord, vergelijk prijzen</button>`)}`;
 }
 
@@ -718,8 +823,40 @@ function renderSettings() {
         <button type="button" class="btn small" data-action="export">Exporteren</button>
         <label class="btn small" style="display:inline-grid;place-items:center">Importeren<input type="file" accept="application/json,.json" data-input="import" hidden></label>
       </div>
+    </div>
+    <div class="card tint-rose">
+      <h3>Gezondheidscheck</h3>
+      <div class="toggle-row">
+        <span class="small">Producten markeren die over je grenzen gaan</span>
+        <div class="seg">
+          <button type="button" class="${state.health.on ? "on" : ""}" data-action="health-toggle" data-id="on">Aan</button>
+          <button type="button" class="${state.health.on ? "" : "on"}" data-action="health-toggle" data-id="off">Uit</button>
+        </div>
+      </div>
+      <p class="small muted">Grenzen per 100 gram. Een product wordt gemarkeerd als het er bóven zit.</p>
+      ${[["carbs", "Koolhydraten (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
+        <div class="toggle-row">
+          <label for="limit-${key}">${label}</label>
+          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key]}" style="width:110px">
+        </div>`).join("")}
+      <p class="small muted">De voedingswaarden zijn gemiddelden voor een standaardproduct; het echte etiket kan afwijken.</p>
+    </div>
+    <div class="card">
+      <h3>Opnieuw beginnen</h3>
+      <div class="rows">
+        <div class="row" style="flex-wrap:wrap">
+          <div class="info"><div class="name">Nieuwe boodschappenronde</div>
+            <div class="meta">Wist de huidige lijst en foto-resultaten en begint bij stap 1. Al het andere blijft.</div></div>
+          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde</button>
+        </div>
+        <div class="row" style="flex-wrap:wrap">
+          <div class="info"><div class="name">Vragen opnieuw doorlopen</div>
+            <div class="meta">Huishouden, wensen, vaste boodschappen en winkels opnieuw instellen. Het geheugen van jullie bestellingen blijft bewaard en wordt als vaste lijst voorgesteld.</div></div>
+          <button type="button" class="btn small" data-action="restart-setup">Opnieuw instellen</button>
+        </div>
+      </div>
       <hr>
-      <button type="button" class="btn small ghost" data-action="reset-all">Alles wissen en opnieuw beginnen</button>
+      <button type="button" class="btn small ghost" data-action="reset-all">Alles wissen, ook het geheugen</button>
     </div>`;
 }
 
@@ -760,6 +897,195 @@ function sharingCard() {
     </div>`;
 }
 
+/* ---------- Recepten ---------- */
+
+function allRecipes() {
+  const std = STANDARD_RECIPES.filter((r) => !state.hiddenRecipes.includes(r.id)).map((r) => adaptRecipe(r, state.diets));
+  return [...std, ...state.recipes.map((r) => ({ ...r, own: true }))];
+}
+
+function currentRecipe() {
+  return allRecipes().find((r) => r.id === ui.recipeId) || null;
+}
+
+function ageText(entry) {
+  const days = Math.floor((Date.now() - entry.date) / (24 * 60 * 60 * 1000));
+  const when = days <= 0 ? "vandaag" : days === 1 ? "gisteren" : `${days} dagen geleden`;
+  const how = { foto: "gezien", gekocht: "gekocht", handmatig: "aangevinkt" }[entry.source] || "gezien";
+  return `${how} ${when}`;
+}
+
+function renderRecipesSection() {
+  if (ui.recipeMode === "detail" && currentRecipe()) return renderRecipeDetail(currentRecipe());
+  if (ui.recipeMode === "edit" && ui.draft) return renderRecipeEdit();
+  if (ui.recipeMode === "import") return renderRecipeImport();
+  return renderRecipeList();
+}
+
+function renderRecipeList() {
+  const list = allRecipes()
+    .map((r) => ({ r, s: recipeSummary(r, state.pantry, state.cart) }))
+    .sort((a, b) => (b.s.have / b.s.total) - (a.s.have / a.s.total) || a.r.name.localeCompare(b.r.name));
+  const pantryEmpty = !Object.keys(state.pantry).length;
+  return `
+    <div class="card tint-butter">
+      <h2>Recepten</h2>
+      <p class="muted">De app kijkt wat jullie al in huis hebben. Wat ontbreekt, zet je met één tik op de boodschappenlijst.</p>
+      ${pantryEmpty ? `<p class="small"><span class="badge">Tip</span> Maak eerst foto's bij Boodschappen, stap 1. Of tik in een recept aan wat jullie al hebben.</p>` : ""}
+      <div class="btn-row">
+        <button type="button" class="btn primary" data-action="recipe-new">Nieuw recept</button>
+        ${state.apiKey ? `<button type="button" class="btn" data-action="recipe-import">Uit foto of tekst</button>` : ""}
+      </div>
+    </div>
+    ${list.map(({ r, s }) => {
+      const ready = s.missing === 0 && s.onList === 0;
+      return `
+      <button type="button" class="card recipe-card" data-action="recipe-open" data-id="${esc(r.id)}">
+        <div class="toggle-row">
+          <h3 style="margin:0">${esc(r.name)}</h3>
+          ${ready ? `<span class="badge good">Alles in huis</span>` : ""}
+        </div>
+        <div class="small muted">${r.servings} personen${r.own ? " · eigen recept" : ""}</div>
+        <div class="spacer"></div>
+        <div class="progress"><div style="width:${(s.have / s.total) * 100}%"></div></div>
+        <div class="small" style="margin-top:6px">${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}${s.missing ? ` · ${s.missing} nodig` : ""}</div>
+      </button>`;
+    }).join("")}
+    ${state.hiddenRecipes.length ? `<button type="button" class="btn small ghost" data-action="recipes-unhide">Verborgen recepten terugzetten (${state.hiddenRecipes.length})</button>` : ""}`;
+}
+
+function renderRecipeDetail(r) {
+  const rows = r.ingredients.map((ing) => {
+    const st = ingredientStatus(ing.id, state.pantry, state.cart);
+    const badge = st.status === "huis"
+      ? `<span class="badge good">in huis</span> <span class="small muted">${esc(ageText(st.entry))}</span>`
+      : st.status === "lijst" ? `<span class="badge sky">op de lijst</span>` : `<span class="badge warn">nodig</span>`;
+    const swapped = ing.swappedFrom ? ` · in plaats van ${esc(item(ing.swappedFrom).name.toLowerCase())}` : "";
+    return `
+      <div class="row ${st.status === "huis" ? "" : ""}">
+        <div class="info">
+          <div class="name">${esc(item(ing.id).name)}</div>
+          <div class="meta">${esc(ing.amount || "")}${swapped}</div>
+          ${healthBadges(ing.id) ? `<div>${healthBadges(ing.id)}</div>` : ""}
+          <div style="margin-top:4px">${badge}</div>
+        </div>
+        ${st.status === "huis"
+          ? `<button type="button" class="btn small ghost" data-action="pantry-off" data-id="${esc(st.pantryId)}">Is op</button>`
+          : `<button type="button" class="btn small" data-action="pantry-on" data-id="${esc(ing.id)}">Hebben we</button>`}
+      </div>`;
+  }).join("");
+  const s = recipeSummary(r, state.pantry, state.cart);
+  return `
+    <button type="button" class="btn small" data-action="recipe-back">Alle recepten</button>
+    <div class="spacer"></div>
+    <div class="card tint-butter">
+      <h2>${esc(r.name)}</h2>
+      <p class="small muted">${r.servings} personen · ${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}</p>
+      <div class="progress"><div style="width:${(s.have / s.total) * 100}%"></div></div>
+    </div>
+    <div class="card">
+      <h3>Ingrediënten</h3>
+      <p class="small muted">Klopt iets niet? Tik op "Hebben we" of "Is op".</p>
+      <div class="rows">${rows}</div>
+    </div>
+    ${r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
+    ${r.url ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
+    <div class="btn-row">
+      <button type="button" class="btn small" data-action="recipe-cooked">Gekookt</button>
+      ${r.own
+        ? `<button type="button" class="btn small" data-action="recipe-edit">Bewerken</button>
+           <button type="button" class="btn small ghost" data-action="recipe-delete">Verwijderen</button>`
+        : `<button type="button" class="btn small ghost" data-action="recipe-hide">Verbergen</button>`}
+    </div>
+    ${bottomBar(`<button type="button" class="btn primary" data-action="add-missing" ${s.missing ? "" : "disabled"}>
+      ${s.missing ? `Zet ${s.missing} ontbrekende op de lijst` : "Niets meer nodig"}</button>`)}`;
+}
+
+function renderRecipeEdit() {
+  const d = ui.draft;
+  return `
+    <button type="button" class="btn small" data-action="recipe-back">Annuleren</button>
+    <div class="spacer"></div>
+    <div class="card tint-butter">
+      <h2>${d.id ? "Recept bewerken" : "Nieuw recept"}</h2>
+      <input type="text" data-input="draft-name" placeholder="Naam, bijv. Lasagne" value="${esc(d.name)}">
+      <div class="spacer"></div>
+      <div class="row"><div class="info"><div class="name">Personen</div></div>${qtyCtl("servings", "servings", d.servings)}</div>
+    </div>
+    <div class="card">
+      <h3>Ingrediënten</h3>
+      ${searchBox("recipe", "Ingrediënt zoeken, bijv. 'tomatenblokjes'")}
+      <div class="spacer"></div>
+      ${d.ingredients.length ? `<div class="rows">${d.ingredients.map((ing) => `
+        <div class="row" style="flex-wrap:wrap">
+          <div class="info">
+            <div class="name">${esc(item(ing.id).name)}</div>
+            <input type="text" class="amount" data-input="draft-amount" data-id="${esc(ing.id)}" placeholder="hoeveelheid, bijv. 400 g" value="${esc(ing.amount || "")}">
+          </div>
+          ${qtyCtl("draft", ing.id, ing.qty)}
+        </div>`).join("")}</div>
+        <p class="small muted">Plus en min = aantal verpakkingen om te kopen.</p>`
+        : `<div class="empty">Nog geen ingrediënten.</div>`}
+    </div>
+    <div class="card">
+      <h3>Bereiding (optioneel)</h3>
+      <textarea data-input="draft-instructions" rows="5" placeholder="Hoe maak je het?">${esc(d.instructions || "")}</textarea>
+      <div class="spacer"></div>
+      <input type="text" data-input="draft-url" placeholder="Link naar het recept (optioneel)" value="${esc(d.url || "")}">
+    </div>
+    ${bottomBar(`<button type="button" class="btn primary" data-action="recipe-save">Recept opslaan</button>`)}`;
+}
+
+function renderRecipeImport() {
+  return `
+    <button type="button" class="btn small" data-action="recipe-back">Annuleren</button>
+    <div class="spacer"></div>
+    <div class="card tint-lavender">
+      <h2>Recept uit foto of tekst</h2>
+      <p class="muted">Maak een foto van een kookboekpagina, of plak de tekst van een recept van een website. Claude haalt de ingrediënten eruit; daarna kun je alles nog aanpassen.</p>
+      <label class="photo-drop" style="min-height:110px">
+        <input type="file" accept="image/*" capture="environment" multiple data-input="import-photos">
+        <span>Foto maken of kiezen</span>
+      </label>
+      ${ui.importPhotos.length ? `<div class="thumbs">${ui.importPhotos.map((p, i) => `
+        <div class="thumb"><img src="${p.dataUrl}" alt="Foto ${i + 1}"><button type="button" data-action="remove-import-photo" data-id="${i}" aria-label="Verwijder foto">×</button></div>`).join("")}</div>` : ""}
+      <div class="spacer"></div>
+      <textarea data-input="import-text" rows="6" placeholder="Of plak hier de recepttekst">${esc(ui.importText || "")}</textarea>
+      <div class="spacer"></div>
+      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing ? "disabled" : ""}>
+        ${ui.importing ? `<span class="spinner"></span> Bezig met lezen...` : "Recept ophalen"}</button>
+      ${ui.importError ? `<p class="small"><span class="badge rose">Let op</span> ${esc(ui.importError)}</p>` : ""}
+    </div>`;
+}
+
+async function importRecipe() {
+  const text = (app.querySelector('[data-input="import-text"]')?.value || "").trim();
+  ui.importText = text;
+  if (!text && !ui.importPhotos.length) { toast("Kies een foto of plak een recept"); return; }
+  ui.importing = true; ui.importError = ""; render();
+  try {
+    const r = await extractRecipe(state.apiKey, { text, images: ui.importPhotos });
+    const ingredients = [];
+    for (const ing of r.ingredients) {
+      let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
+      // Pas aan op de voedingswensen (bijv. gehakt -> vegetarisch gehakt); daarna is alles nog aan te passen.
+      const alt = PRODUCT_BY_ID[id] ? preferredAlternative(PRODUCT_BY_ID[id], state.diets) : null;
+      if (alt) id = alt.id;
+      const existing = ingredients.find((x) => x.id === id);
+      if (existing) existing.amount = [existing.amount, ing.amount].filter(Boolean).join(" + ");
+      else ingredients.push({ id, qty: Math.max(1, ing.packages || 1), amount: ing.amount || "" });
+    }
+    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url: "" };
+    ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = "";
+    toast("Recept gelezen. Controleer het even.");
+  } catch (e) {
+    ui.importError = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Lezen mislukt.");
+  }
+  ui.importing = false;
+  save();
+  render();
+}
+
 /* ---------- Render ---------- */
 
 function render() {
@@ -772,11 +1098,14 @@ function render() {
     const views = { scan: renderScan, aanvullen: renderAanvullen, lijst: renderLijst, vergelijk: renderVergelijk, bestellen: renderBestellen };
     html = `
       <div class="topbar">
-        <div class="brand">Boodschappen ${syncState.householdId ? `<span class="badge good">Gedeeld</span>` : ""}</div>
+        <div class="brand">Mulkuik ${syncState.householdId ? `<span class="badge good">Gedeeld</span>` : ""}</div>
         <button type="button" class="btn small" data-action="open-settings">Instellingen</button>
       </div>
-      ${renderStepper()}
-      ${(views[state.step] || renderScan)()}`;
+      <div class="seg sections" role="tablist">
+        <button type="button" class="${ui.section === "shop" ? "on" : ""}" data-action="section" data-id="shop">Boodschappen</button>
+        <button type="button" class="${ui.section === "recipes" ? "on" : ""}" data-action="section" data-id="recipes">Recepten</button>
+      </div>
+      ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${(views[state.step] || renderScan)()}`}`;
   }
   app.innerHTML = html;
   if (ui.refocus) {
@@ -797,6 +1126,14 @@ function changeQty(scope, id, delta) {
   } else if (scope === "cart") {
     const n = (state.cart[id] || 0) + delta;
     if (n <= 0) { delete state.cart[id]; delete state.checked[id]; } else state.cart[id] = n;
+  } else if (scope === "servings" && ui.draft) {
+    ui.draft.servings = Math.max(1, Math.min(20, ui.draft.servings + delta));
+  } else if (scope === "draft" && ui.draft) {
+    const ing = ui.draft.ingredients.find((x) => x.id === id);
+    if (ing) {
+      ing.qty += delta;
+      if (ing.qty <= 0) ui.draft.ingredients = ui.draft.ingredients.filter((x) => x !== ing);
+    }
   } else if (scope === "prop") {
     const p = state.proposals.find((x) => x.id === id);
     if (p) p.qty = Math.max(0, p.qty + delta);
@@ -830,6 +1167,11 @@ async function recognize() {
       }
     }
     state.scan = { seen: newSeen, extra: [...new Set(extra)] };
+    for (const s of seen) {
+      if (s.product_id && PRODUCT_BY_ID[s.product_id]) {
+        state.pantry[s.product_id] = { level: s.level === "ruim" ? "ruim" : "weinig", date: Date.now(), source: "foto" };
+      }
+    }
     save();
     toast(`${seen.length} producten herkend`);
   } catch (e) {
@@ -895,7 +1237,11 @@ document.addEventListener("click", async (ev) => {
     case "remove-photo": ui.photos.splice(Number(id), 1); break;
     case "recognize": recognize(); return;
     case "seen":
-      if (el.dataset.level === "none") delete state.scan.seen[id]; else state.scan.seen[id] = el.dataset.level;
+      if (el.dataset.level === "none") { delete state.scan.seen[id]; delete state.pantry[id]; }
+      else {
+        state.scan.seen[id] = el.dataset.level;
+        state.pantry[id] = { level: el.dataset.level, date: Date.now(), source: "foto" };
+      }
       break;
     case "reset-scan": state.scan = { seen: {}, extra: [] }; break;
     case "to-aanvullen": computeProposals(); state.step = "aanvullen"; window.scrollTo(0, 0); break;
@@ -930,6 +1276,7 @@ document.addEventListener("click", async (ev) => {
       if (!Object.keys(items).length) { toast("Je lijst is leeg"); return; }
       state.history.push({ date: Date.now(), store: state.chosenStore, items });
       state.usual = adaptUsual(state.usual, items);
+      for (const bought of Object.keys(items)) state.pantry[bought] = { level: "ruim", date: Date.now(), source: "gekocht" };
       state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
       state.step = "scan"; ui.photos = [];
       toast("Opgeslagen. De app leert van deze bestelling.");
@@ -959,9 +1306,9 @@ document.addEventListener("click", async (ev) => {
       break;
     case "share-invite": {
       const link = inviteLink();
-      const text = "Doe je mee met onze boodschappenlijst? Open deze link en log in met Google:";
+      const text = "Doe je mee met onze boodschappenlijst in Mulkuik? Open deze link en log in met Google:";
       if (navigator.share) {
-        try { await navigator.share({ title: "Boodschappenlijst", text, url: link }); } catch { /* geannuleerd */ }
+        try { await navigator.share({ title: "Mulkuik", text, url: link }); } catch { /* geannuleerd */ }
       } else {
         try { await navigator.clipboard.writeText(`${text} ${link}`); toast("Link gekopieerd"); }
         catch { prompt("Kopieer deze link:", link); }
@@ -974,6 +1321,113 @@ document.addEventListener("click", async (ev) => {
         await leaveHousehold();
       }
       break;
+    case "parse-usual": {
+      const text = app.querySelector('[data-input="usual-text"]')?.value || "";
+      if (!text.trim()) { toast("Typ of plak eerst je lijstje"); return; }
+      const results = parseShoppingText(text, state.diets);
+      const merged = {};
+      const report = [];
+      for (const r of results) {
+        const id = r.id || addCustom(r.name);
+        merged[id] = (merged[id] || 0) + r.qty;
+        report.push({ line: r.line, id, qty: r.qty, custom: !r.id });
+      }
+      Object.assign(state.usual, merged);
+      ui.parseReport = report;
+      toast(`${Object.keys(merged).length} producten op je vaste lijst gezet`);
+      break;
+    }
+    case "close-report": ui.parseReport = null; break;
+    case "clear-usual":
+      if (!confirm("Alle vaste boodschappen weghalen? Je bestelgeschiedenis blijft bewaard.")) return;
+      state.usual = {};
+      ui.parseReport = null;
+      toast("Vaste lijst is leeg. Plak of zoek opnieuw.");
+      break;
+    case "use-learned": {
+      const learned = learnedUsual(state.history);
+      state.usual = { ...learned };
+      toast(`Vaste lijst: ${Object.keys(learned).length} producten uit jullie bestellingen`);
+      break;
+    }
+    case "drop-usual":
+      delete state.usual[id];
+      toast(`${item(id).name} staat niet meer op de vaste lijst`);
+      break;
+    case "new-round":
+      if (Object.keys(state.cart).length && !confirm("De huidige lijst wissen en een nieuwe ronde beginnen? Vaste boodschappen, recepten en geschiedenis blijven bewaard.")) return;
+      state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
+      state.chosenStore = null; state.step = "scan"; ui.photos = []; ui.view = "main"; ui.section = "shop";
+      toast("Nieuwe ronde. Begin met foto's van je voorraad.");
+      window.scrollTo(0, 0);
+      break;
+    case "restart-setup":
+      state.onboarded = false; ui.obStep = 0; ui.view = "main"; ui.parseReport = null;
+      window.scrollTo(0, 0);
+      break;
+    case "health-toggle": state.health = { ...state.health, on: id === "on" }; break;
+    case "section":
+      ui.section = id; ui.recipeMode = "list"; window.scrollTo(0, 0);
+      break;
+    case "recipe-open": ui.recipeId = id; ui.recipeMode = "detail"; window.scrollTo(0, 0); break;
+    case "recipe-back": ui.recipeMode = "list"; ui.draft = null; window.scrollTo(0, 0); break;
+    case "recipe-new":
+      ui.draft = { id: null, name: "", servings: state.household, ingredients: [], instructions: "", url: "" };
+      ui.recipeMode = "edit"; window.scrollTo(0, 0);
+      break;
+    case "recipe-edit": {
+      const r = state.recipes.find((x) => x.id === ui.recipeId);
+      if (r) { ui.draft = JSON.parse(JSON.stringify(r)); ui.recipeMode = "edit"; window.scrollTo(0, 0); }
+      break;
+    }
+    case "recipe-save": {
+      const d = ui.draft;
+      if (!d.name.trim()) { toast("Geef het recept een naam"); return; }
+      if (!d.ingredients.length) { toast("Voeg minstens één ingrediënt toe"); return; }
+      const rec = { ...d, name: d.name.trim(), id: d.id || "eigen-recept:" + Date.now() };
+      const idx = state.recipes.findIndex((x) => x.id === rec.id);
+      if (idx >= 0) state.recipes[idx] = rec; else state.recipes.push(rec);
+      ui.recipeId = rec.id; ui.recipeMode = "detail"; ui.draft = null;
+      toast("Recept opgeslagen"); window.scrollTo(0, 0);
+      break;
+    }
+    case "recipe-delete":
+      if (!confirm("Dit recept verwijderen?")) return;
+      state.recipes = state.recipes.filter((x) => x.id !== ui.recipeId);
+      ui.recipeMode = "list";
+      break;
+    case "recipe-hide":
+      state.hiddenRecipes = [...new Set([...state.hiddenRecipes, ui.recipeId])];
+      ui.recipeMode = "list"; toast("Recept verborgen");
+      break;
+    case "recipes-unhide": state.hiddenRecipes = []; break;
+    case "recipe-import":
+      ui.recipeMode = "import"; ui.importPhotos = []; ui.importError = ""; window.scrollTo(0, 0);
+      break;
+    case "remove-import-photo": ui.importPhotos.splice(Number(id), 1); break;
+    case "recipe-extract": importRecipe(); return;
+    case "pantry-on": state.pantry[id] = { level: "ruim", date: Date.now(), source: "handmatig" }; break;
+    case "pantry-off": delete state.pantry[id]; break;
+    case "add-missing": {
+      const r = currentRecipe();
+      let n = 0;
+      for (const ing of r.ingredients) {
+        if (ingredientStatus(ing.id, state.pantry, state.cart).status === "nodig") {
+          state.cart[ing.id] = Math.max(state.cart[ing.id] || 0, ing.qty || 1); n++;
+        }
+      }
+      toast(n ? `${n} ${n === 1 ? "product" : "producten"} op de boodschappenlijst gezet` : "Alles is al in huis of staat op de lijst");
+      break;
+    }
+    case "recipe-cooked": {
+      const r = currentRecipe();
+      for (const ing of r.ingredients) {
+        const st = ingredientStatus(ing.id, state.pantry, state.cart);
+        if (st.status === "huis" && item(st.pantryId).cat !== "Voorraad") delete state.pantry[st.pantryId];
+      }
+      toast("Eet smakelijk. Gebruikte producten zijn uit de voorraad gehaald.");
+      break;
+    }
     case "reset-all":
       if (confirm(syncState.householdId
         ? "Alles wissen op dit apparaat? Je wordt uitgelogd; de gedeelde lijst online blijft bestaan."
@@ -991,6 +1445,14 @@ document.addEventListener("click", async (ev) => {
 });
 
 document.addEventListener("input", (ev) => {
+  const kind = ev.target.dataset.input;
+  if (ui.draft && kind === "draft-name") ui.draft.name = ev.target.value;
+  if (ui.draft && kind === "draft-instructions") ui.draft.instructions = ev.target.value;
+  if (ui.draft && kind === "draft-url") ui.draft.url = ev.target.value;
+  if (ui.draft && kind === "draft-amount") {
+    const ing = ui.draft.ingredients.find((x) => x.id === ev.target.dataset.id);
+    if (ing) ing.amount = ev.target.value;
+  }
   const ctx = ev.target.dataset.search;
   if (ctx) renderSuggestions(ctx, ev.target.value);
 });
@@ -1011,6 +1473,19 @@ document.addEventListener("keydown", (ev) => {
 document.addEventListener("change", async (ev) => {
   const kind = ev.target.dataset.input;
   if (kind === "photos" && ev.target.files?.length) handlePhotos([...ev.target.files]);
+  if (kind === "health-limit") {
+    const v = Number(String(ev.target.value).replace(",", "."));
+    if (Number.isFinite(v) && v >= 0) {
+      state.health = { ...state.health, [ev.target.dataset.id]: v };
+      save(); render();
+    }
+  }
+  if (kind === "import-photos" && ev.target.files?.length) {
+    for (const f of ev.target.files) {
+      try { ui.importPhotos.push(await fileToJpegBase64(f)); } catch (e) { toast(e.message); }
+    }
+    render();
+  }
   if (kind === "import" && ev.target.files?.[0]) {
     try {
       const data = JSON.parse(await ev.target.files[0].text());
@@ -1022,3 +1497,8 @@ document.addEventListener("change", async (ev) => {
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
+
+// Offline gebruik en installeren als app
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* geen offline-modus, app werkt verder gewoon */ });
+}

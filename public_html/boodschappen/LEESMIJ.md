@@ -1,4 +1,4 @@
-# Boodschappen-app
+# Mulkuik (boodschappen-app)
 
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 
@@ -13,6 +13,29 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
 Er is een pastel-modus en een zwart-wit modus.
+
+**Vaste lijst als tekst:** bij de eerste keer (en later bij Instellingen) kun je je vaste
+boodschappenlijstje gewoon plakken of typen, bijvoorbeeld "2x melk, brood, jonge kaas 35+".
+De app zoekt bij elke regel het passende product (rekening houdend met je voedingswensen).
+Daarna past de lijst zich aan op wat jullie echt bestellen: hoeveelheden schuiven mee,
+producten die je bijna altijd koopt worden voorgesteld, en producten die je de laatste
+4 keer niet bestelde kun je met één tik weghalen.
+
+**Opnieuw beginnen** (Instellingen): "Nieuwe ronde" wist alleen de huidige lijst.
+"Opnieuw instellen" loopt de vragen opnieuw door en stelt als vaste lijst voor wat jullie in de
+laatste bestellingen meestal kochten; geschiedenis, recepten en voorraad blijven bewaard.
+
+**Gezondheidscheck:** producten boven je grenzen worden gemarkeerd (standaard per 100 g:
+koolhydraten > 20 g, zout > 1 g, verzadigd vet > 5 g; aan te passen bij Instellingen).
+Op de lijst staat een overzicht. De voedingswaarden zijn gemiddelden; het etiket kan afwijken.
+
+**Recepten:** kies een recept en de app laat per ingrediënt zien of het in huis is, al op de
+lijst staat of nog nodig is. Met één tik gaan de ontbrekende producten op de boodschappenlijst.
+Er zitten een paar standaardrecepten in (aangepast aan je voedingswensen); je kunt eigen
+recepten toevoegen, of met de fotoherkenning een kookboekpagina of geplakte recepttekst laten
+uitlezen. "In huis" komt van de foto's van je voorraad, van wat je laatst bestelde, en van wat
+je zelf aanvinkt. Na "Gekookt" worden de gebruikte producten uit de voorraad gehaald
+(olie, kruiden en sauzen blijven staan).
 
 **Samen gebruiken:** log in met Google, zet de lijst online en stuur je partner de
 uitnodigingslink. Jullie zien dan op beide telefoons direct dezelfde lijst, vaste boodschappen
@@ -82,10 +105,14 @@ npx firebase-tools deploy --only hosting,firestore:rules
 ```
 De app staat dan op `https://<project-id>.web.app` (dat domein is automatisch toegestaan).
 
-### Op de telefoon
-Open het adres in Safari (iPhone) of Chrome (Android) en kies **Delen > Zet op beginscherm**
-of **Toevoegen aan startscherm**. Log op de iPhone bij voorkeur eerst in via Safari zelf;
-inloggen vanuit de beginscherm-app kan daar soms haperen.
+### Op de telefoon installeren
+- **Android (Chrome):** open het adres, tik op de drie puntjes en kies **App installeren**.
+  De app komt dan met het voorraadkast-pictogram tussen je andere apps.
+- **iPhone (Safari):** tik op **Delen > Zet op beginscherm**. Log bij voorkeur eerst in via
+  Safari zelf; inloggen vanuit de beginscherm-app kan daar soms haperen.
+
+De app werkt daarna ook zonder internet (bijvoorbeeld in de winkel). Wijzigingen worden
+gesynchroniseerd zodra er weer verbinding is. Updates komen automatisch binnen.
 
 ---
 
@@ -112,6 +139,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
+| Recepten met "hebben we dit al?" | Werkt; recept uitlezen van foto/tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
 | Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |
@@ -128,10 +156,14 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 
 - `index.html`, `style.css` - pagina en vormgeving (ronde vormen, pastel / zwart-wit)
 - `app.js` - schermen en logica
-- `catalog.js` - generieke productcatalogus, voedingslabels, winkels en prijsschattingen
+- `catalog.js` - generieke productcatalogus, voedingslabels, voedingswaarden, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
-- `vision.js` - fotoherkenning met Claude
+- `recipes.js` - standaardrecepten en de controle of ingrediënten in huis zijn
+- `textlist.js` - een getypt of geplakt lijstje omzetten naar producten
+- `vision.js` - fotoherkenning en recepten uitlezen met Claude
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
 - `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)
 - `firestore.rules` - beveiligingsregels voor de database
+- `sw.js` - zorgt dat de app ook zonder internet opent
+- `icon.svg` en `icon-*.png` - het pictogram: een mandje met MULKUIK
 - `../../firebase.json` - instellingen voor Firebase Hosting en de emulators
