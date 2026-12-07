@@ -6,6 +6,7 @@ import {
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
 import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems } from "./vision.js";
 import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
+import { icon } from "./icons.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
@@ -15,7 +16,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "26";
+const APP_VERSION = "27";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -282,7 +283,6 @@ const ui = {
 /* ---------- Hulpjes ---------- */
 
 const app = document.getElementById("app");
-const TINTS = ["mint", "lavender", "peach", "butter", "sky", "rose"];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const euro = (n) => "€ " + n.toFixed(2).replace(".", ",");
@@ -573,32 +573,32 @@ function productRow(scope, id, qty, meta = "", extraClass = "") {
 }
 
 const CAT_ICON = {
-  "Groente & fruit": "🥦", "Zuivel & eieren": "🥛", "Kaas": "🧀", "Brood & ontbijt": "🍞",
-  "Pasta, rijst & wereld": "🍝", "Vlees, vis & vega": "🍳", "Voorraad": "🫙", "Diepvries": "🧊",
-  "Dranken": "🧃", "Snacks": "🍫", "Huishouden": "🧻", "Verzorging": "🧴", "Overig": "🛍️",
+  "Groente & fruit": "apple", "Zuivel & eieren": "milk", "Kaas": "cheese", "Brood & ontbijt": "croissant",
+  "Pasta, rijst & wereld": "wheat", "Vlees, vis & vega": "salad", "Voorraad": "package", "Diepvries": "snowflake",
+  "Dranken": "cup-soda", "Snacks": "cookie", "Huishouden": "spray-can", "Verzorging": "droplets", "Overig": "shopping-bag",
 };
-const catIcon = (cat) => CAT_ICON[cat] || "🛍️";
+const catIcon = (cat) => icon(CAT_ICON[cat] || "shopping-bag");
 
 function groupedRows(scope, map, metaFn = () => "") {
   const ids = Object.keys(map);
   if (!ids.length) return "";
-  return groupByCategory(ids).map(([cat, list], i) => `
-      <div class="group-title" style="background: var(--${TINTS[i % TINTS.length]})"><span class="cat-icon" aria-hidden="true">${catIcon(cat)}</span>${esc(cat)}</div>
+  return groupByCategory(ids).map(([cat, list]) => `
+      <div class="group-title">${catIcon(cat)}${esc(cat)}</div>
       <div class="rows">${list.map((id) => productRow(scope, id, map[id], metaFn(id))).join("")}</div>`).join("");
 }
 
-// Kop van een stap: titel, korte uitleg en een groot plaatje.
-function hero(icon, title, text, tint) {
+// Kop van een stap: titel, korte uitleg en een icoon, in de kleur van de stap.
+function hero(name, title, text) {
   return `
-    <div class="card hero tint-${tint}">
+    <div class="card hero step-card">
       <div class="hero-text"><h2>${title}</h2>${text ? `<p class="muted">${text}</p>` : ""}</div>
-      <div class="hero-icon" aria-hidden="true">${icon}</div>
+      <div class="hero-icon">${icon(name)}</div>
     </div>`;
 }
 
 function stats(tiles) {
-  return `<div class="stats">${tiles.map(([value, label, tint]) => `
-      <div class="stat tint-${tint}"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div>`).join("")}</div>`;
+  return `<div class="stats">${tiles.map(([value, label, cls]) => `
+      <div class="stat ${cls || ""}"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div>`).join("")}</div>`;
 }
 
 /* ---------- Vaste lijst: vaak of af en toe ---------- */
@@ -622,7 +622,7 @@ function usualGroups() {
     const move = (id) => `<button type="button" class="mini" data-action="usual-kind" data-id="${esc(id)}">${occasional ? "→ vaak" : "→ af en toe"}</button>`;
     return `
       <div class="usual-part ${occasional ? "occasional" : "frequent"}">
-        <div class="usual-head"><span class="usual-icon" aria-hidden="true">${occasional ? "🫙" : "🔁"}</span>
+        <div class="usual-head"><span class="usual-icon">${icon(occasional ? "package" : "repeat")}</span>
           <div><strong>${occasional ? "Af en toe" : "Vaak"}</strong> <span class="badge">${ids.length}</span>
           <div class="small muted">${occasional ? "Bijvullen als het op is: olie, kruiden, sauzen, bakpapier..." : "Koop je bijna elke keer"}</div></div></div>
         ${ids.length ? groupedRows("usual", pickKeys(state.usual, ids), move) : `<p class="small muted">Nog niets. Verplaats producten hierheen met de knop bij een product.</p>`}
@@ -802,8 +802,8 @@ function renderOnboarding() {
         ${state.history.length ? `<p>Je loopt de vragen opnieuw door. Jullie vaste boodschappen, recepten en bestelgeschiedenis blijven bewaard.</p>` : ""}
         <p>Deze app helpt je om sneller boodschappen te doen:</p>
         <div class="rows">
-          ${[["📸", "Maak foto's van koelkast en voorraad"], ["🧺", "Vul aan wat je normaal koopt maar niet meer hebt"], ["📝", "Controleer en vul je lijstje aan"], ["🤖", "Claude legt alles in je winkelmandje"]]
-            .map(([icon, t]) => `<div class="row"><span class="row-icon" aria-hidden="true">${icon}</span><div class="info">${t}</div></div>`).join("")}
+          ${[["camera", "Maak foto's van koelkast en voorraad"], ["shopping-basket", "Vul aan wat je normaal koopt maar niet meer hebt"], ["clipboard-list", "Controleer en vul je lijstje aan"], ["sparkles", "Claude legt alles in je winkelmandje"]]
+            .map(([name, t]) => `<div class="row"><span class="row-icon">${icon(name)}</span><div class="info">${t}</div></div>`).join("")}
         </div>
         <div class="spacer"></div>
         <p class="small muted">Eerst een paar vragen, zodat de app weet wat jullie gebruikelijk in huis halen.</p>
@@ -864,21 +864,21 @@ function themeSwitch() {
 /* ---------- Hoofdscherm ---------- */
 
 const STEPS = [
-  ["scan", "Scannen", "📸"],
-  ["aanvullen", "Aanvullen", "🧺"],
-  ["lijst", "Lijst", "📝"],
-  ["bestellen", "Bestellen", "🤖"],
+  ["scan", "Scannen", "camera"],
+  ["aanvullen", "Aanvullen", "shopping-basket"],
+  ["lijst", "Lijst", "clipboard-list"],
+  ["bestellen", "Bestellen", "shopping-cart"],
 ];
 
 function brand() {
-  return `<div class="brand"><img src="icon.svg" alt="" class="logo"><span>Mul<span class="accent">schappen</span></span></div>`;
+  return `<div class="brand"><span class="logo">${icon("shopping-basket")}</span><span>Mul<span class="accent">schappen</span></span></div>`;
 }
 
 function renderStepper() {
   const idx = Math.max(0, STEPS.findIndex(([k]) => k === state.step));
-  return `<nav class="stepper" aria-label="Stappen" style="--progress:${(idx / (STEPS.length - 1)) * 100}%">${STEPS.map(([k, label, icon], i) => `
+  return `<nav class="stepper" aria-label="Stappen" style="--progress:${(idx / (STEPS.length - 1)) * 100}%">${STEPS.map(([k, label, name], i) => `
       <button type="button" class="step ${i === idx ? "active" : ""} ${i < idx ? "done" : ""}" data-action="goto" data-id="${k}" ${i === idx ? 'aria-current="step"' : ""}>
-        <span class="dot" aria-hidden="true">${i < idx ? "✓" : icon}</span><span class="lbl">${label}</span></button>`).join("")}</nav>`;
+        <span class="dot">${icon(i < idx ? "check" : name)}</span><span class="lbl">${label}</span></button>`).join("")}</nav>`;
 }
 
 function renderScan() {
@@ -892,7 +892,7 @@ function renderScan() {
   };
   const levelRows = (ids) => `<div class="rows">${ids.sort((a, b) => item(a).name.localeCompare(item(b).name)).map((id) => `
           <div class="row wrap ${seen[id] === "ruim" ? "off" : ""}">
-            <span class="row-icon" aria-hidden="true">${catIcon(item(id).cat)}</span>
+            <span class="row-icon">${catIcon(item(id).cat)}</span>
             <div class="info"><div class="name">${esc(item(id).name)}</div></div>
             ${levelSeg(id)}
           </div>`).join("")}</div>`;
@@ -909,7 +909,7 @@ function renderScan() {
           <button type="button" class="btn small" data-action="new-round">Nieuwe ronde beginnen</button>
         </div>
       </div>` : ""}
-    ${hero("📸", "Wat is er nog in huis?", "Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.", "lavender")}
+    ${hero("camera", "Wat is er nog in huis?", "Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.")}
     <div class="card">
       ${photoPicker("photos", ui.photos.length)}
       ${ui.photos.length ? `<div class="thumbs">${ui.photos.map((p, i) => `
@@ -931,7 +931,7 @@ function renderScan() {
         : Object.keys(state.usual).length ? "" : `<div class="empty">Je hebt nog geen vaste boodschappen. <button type="button" class="btn small" data-action="open-settings">Toevoegen</button></div>`}
       ${occasional.length ? `
         <details class="occasional-scan">
-          <summary>🫙 Af en toe (${occasional.length}) <span class="small muted">· vraagt de app straks</span></summary>
+          <summary>${icon("package")} Af en toe (${occasional.length}) <span class="small muted">· vraagt de app straks</span></summary>
           ${levelRows(occasional)}
         </details>` : ""}
       ${state.scan.extra.length ? `
@@ -984,11 +984,11 @@ function refillPopup() {
   return `
     <div class="popup-backdrop">
       <div class="popup card" role="dialog" aria-modal="true" aria-labelledby="refill-title">
-        <div class="popup-icon" aria-hidden="true">🫙</div>
+        <div class="popup-icon lemon">${icon("package-plus")}</div>
         <h2 id="refill-title">Mis je nog bijvulproducten?</h2>
         <p class="small muted">Dingen die je af en toe koopt. Tik aan wat (bijna) op is.${list.some((x) => x.due) ? " Met een stip: waarschijnlijk bijna op." : ""}</p>
         <div class="chips refill-chips">${list.map(({ id, due }) => `
-          <button type="button" class="chip ${r.sel.includes(id) ? "on" : ""}" data-action="refill-toggle" data-id="${esc(id)}" aria-pressed="${r.sel.includes(id)}">${due ? `<span class="due-dot" aria-label="waarschijnlijk bijna op"></span>` : ""}${catIcon(item(id).cat)} ${esc(item(id).name)}</button>`).join("")}</div>
+          <button type="button" class="chip ${r.sel.includes(id) ? "on" : ""}" data-action="refill-toggle" data-id="${esc(id)}" aria-pressed="${r.sel.includes(id)}">${due ? `<span class="due-dot" aria-label="waarschijnlijk bijna op"></span>` : ""}${esc(item(id).name)}</button>`).join("")}</div>
         <div class="spacer"></div>
         <div class="btn-row">
           <button type="button" class="btn" data-action="refill-skip">Niets nodig</button>
@@ -1028,12 +1028,12 @@ function renderAanvullen() {
   const forUsual = suggestForUsual(state.history, state.usual);
   const notBought = suggestRemoveFromUsual(state.history, state.usual);
   return `
-    ${hero("🧺", "Aanvullen", "Deze producten koop je normaal, maar ze zijn (bijna) op of niet gezien. Hoeveel wil je? Zet op 0 als het niet nodig is.", "peach")}
+    ${hero("shopping-basket", "Aanvullen", "Deze producten koop je normaal, maar ze zijn (bijna) op of niet gezien. Hoeveel wil je? Zet op 0 als het niet nodig is.")}
     ${scanNotes()}
     <div class="card">
       ${props.length ? `<div class="rows">${props.map((p) => `
           <div class="row ${p.qty === 0 ? "off" : ""}">
-            <span class="row-icon" aria-hidden="true">${catIcon(item(p.id).cat)}</span>
+            <span class="row-icon">${catIcon(item(p.id).cat)}</span>
             <div class="info">
               <div class="name">${esc(item(p.id).name)}</div>
               <div class="meta"><span class="badge ${p.reason === "Bijna op" ? "warn" : p.reason === "Niet gezien" ? "sky" : "good"}">${esc(p.reason)}</span> ${esc(item(p.id).unit)}</div>
@@ -1104,11 +1104,11 @@ function renderLijst() {
   const estimate = ids.length ? listEstimate() : null;
   const flagged = state.health?.on ? ids.filter((id) => healthFlags(id, state.health, customNutrition(id)).length).length : 0;
   return `
-    ${hero("📝", "Boodschappenlijst", "Controleer je lijst en voeg toe wat je nog mist.", "mint")}
+    ${hero("clipboard-list", "Boodschappenlijst", "Controleer je lijst en voeg toe wat je nog mist.")}
     ${ids.length ? stats([
-      [ids.length, ids.length === 1 ? "product" : "producten", "lavender"],
-      [estimate != null ? euro(estimate).replace(/,\d\d$/, "") : count, estimate != null ? `ca. bij ${esc(orderStore().name)}` : "stuks", "butter"],
-      [state.health?.on ? (flagged ? `${flagged} ⚠️` : "✓") : "–", state.health?.on ? (flagged ? "boven je grenzen" : "gezond binnen grenzen") : "gezondheidscheck uit", flagged ? "rose" : "sky"],
+      [ids.length, ids.length === 1 ? "product" : "producten"],
+      [estimate != null ? euro(estimate).replace(/,\d\d$/, "") : count, estimate != null ? `ca. bij ${esc(orderStore().name)}` : "stuks"],
+      [state.health?.on ? (flagged ? `${icon("triangle-alert")}${flagged}` : icon("heart-pulse")) : "–", state.health?.on ? (flagged ? "boven je grenzen" : "binnen je grenzen") : "gezondheidscheck uit", flagged ? "alert" : ""],
     ]) : ""}
     <div class="card">
       ${searchBox("cart", "Product toevoegen, bijv. 'volkoren pasta'")}
@@ -1264,7 +1264,7 @@ function agentPopup() {
   return `
     <div class="popup-backdrop">
       <div class="popup card" role="dialog" aria-modal="true" aria-labelledby="popup-title">
-        <div class="popup-icon" aria-hidden="true">${d.stopped ? "✋" : "🎉"}</div>
+        <div class="popup-icon ${d.stopped ? "apricot" : "pear"}">${icon(d.stopped ? "hand" : "circle-check")}</div>
         <h2 id="popup-title">${d.stopped ? "Claude moest stoppen" : "Claude is klaar"}</h2>
         <p>${esc(agentDoneText(d))}</p>
         <p class="small muted">${reading
@@ -1292,7 +1292,7 @@ function extensionCard(store) {
   if (store.id !== "ah" || canReadCart()) return "";
   return `
     <details class="card agent-card">
-      <summary>🧩 <strong>Mandje automatisch inlezen</strong> <span class="small muted">(eenmalig instellen)</span></summary>
+      <summary>${icon("puzzle")} <strong>Mandje automatisch inlezen</strong> <span class="small muted">(eenmalig instellen)</span></summary>
       <p class="small">Met de Chrome-extensie Mulschappen koppeling op je computer leest de app je AH-mandje in zodra Claude klaar is. Wat Claude koos of wat jij vervangt, wordt je vaste keuze.</p>
       <ol class="steps small">
         <li>Installeer de extensie in Chrome op je computer: <a href="mulkuik-extensie.zip" download>download</a> en volg de <a href="${EXT_HELP}" target="_blank" rel="noopener">uitleg</a>.</li>
@@ -1356,8 +1356,8 @@ function orderPhase() {
 }
 
 function timeline(nodes) {
-  return `<ol class="timeline">${nodes.map(([icon, title, sub, st]) => `
-      <li class="tl ${st}"><span class="tl-dot" aria-hidden="true">${st === "done" ? "✓" : icon}</span>
+  return `<ol class="timeline">${nodes.map(([name, title, sub, st]) => `
+      <li class="tl ${st}"><span class="tl-dot">${icon(st === "done" ? "check" : name)}</span>
         <div><div class="tl-title">${title}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div></li>`).join("")}</ol>`;
 }
 
@@ -1365,7 +1365,7 @@ function renderBestellen() {
   const store = orderStore();
   const ids = orderIds();
   if (!ids.length) {
-    return `${hero("🤖", "Bestellen", "Je lijst is nog leeg.", "rose")}
+    return `${hero("shopping-cart", "Bestellen", "Je lijst is nog leeg.")}
       ${bottomBar(`<button type="button" class="btn primary" data-action="goto" data-id="lijst">Naar je lijst</button>`)}`;
   }
   const open = ids.filter((id) => !state.checked[id]);
@@ -1376,9 +1376,9 @@ function renderBestellen() {
   const finishLabel = canRead ? "Mandje inlezen en afronden" : "Bestelling afronden";
   const st = (n) => (phase > n ? "done" : phase === n ? "active" : "todo");
   const nodes = [
-    ["📋", "Opdracht naar Claude", sent ? `Verstuurd om ${time(sent)}` : `${open.length} producten, in Chrome op je computer`, st(1)],
-    ["🤖", `Claude vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done)) : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
-    ["🧺", canRead ? "Mandje inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? "Je ziet wat erin ligt en wat je vervangt" : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
+    ["send", "Opdracht naar Claude", sent ? `Verstuurd om ${time(sent)}` : `${open.length} producten, in Chrome op je computer`, st(1)],
+    ["sparkles", `Claude vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done)) : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
+    ["shopping-basket", canRead ? "Mandje inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? "Je ziet wat erin ligt en wat je vervangt" : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
   ];
   const openBtn = (cls, label) => `<a class="btn ${cls}" href="${esc(link || "https://claude.ai/new")}" target="_blank" rel="noopener" data-action="open-claude">${label}</a>`;
   let bar;
@@ -1388,7 +1388,7 @@ function renderBestellen() {
   } else if (ui.cartRead) {
     bar = "";
   } else if (phase === 1) {
-    bar = bottomBar(openBtn("primary", "✨ Open in Claude"));
+    bar = bottomBar(openBtn("primary", `${icon("sparkles")} Open in Claude`));
   } else if (phase === 2) {
     bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">Claude is klaar</button>${openBtn("", "Naar Claude")}`);
   } else {
@@ -1396,11 +1396,11 @@ function renderBestellen() {
   }
   return `
     ${store.id === "ah" ? cartReadCard() : ""}
-    <div class="card order-hero tint-rose">
+    <div class="card order-hero step-card">
       <div class="hero">
         <div class="hero-text"><h2>Bestellen met Claude</h2>
           <p class="muted small">Claude legt je boodschappen in je mandje bij ${esc(store.name)}. Afrekenen en betalen doe je zelf.</p></div>
-        <div class="hero-icon" aria-hidden="true">🤖</div>
+        <div class="hero-icon">${icon("shopping-cart")}</div>
       </div>
       ${timeline(nodes)}
       ${phase === 1 ? `
@@ -1428,14 +1428,14 @@ function renderBestellen() {
         const l = storeLink(store.id, id);
         return `
         <div class="row ${state.checked[id] ? "checked" : ""}">
-          <span class="row-icon" aria-hidden="true">${state.checked[id] ? "✅" : catIcon(item(id).cat)}</span>
+          <span class="row-icon ${state.checked[id] ? "ok" : ""}">${state.checked[id] ? icon("circle-check") : catIcon(item(id).cat)}</span>
           <div class="info">
             <div class="name">${state.cart[id]}x ${esc(item(id).name)}</div>
-            <div class="meta">${l ? `🔗 ${esc(l.name || "vast product")}` : esc(item(id).unit)}</div>
+            <div class="meta">${l ? `${icon("link", "inline")} ${esc(l.name || "vast product")}` : esc(item(id).unit)}</div>
           </div>
         </div>`;
       }).join("")}</div>
-      ${ids.some((id) => storeLink(store.id, id)) ? `<p class="small muted" style="margin:10px 0 0">🔗 = vast product bij ${esc(store.name)}: Claude pakt precies dat product.</p>` : ""}
+      ${ids.some((id) => storeLink(store.id, id)) ? `<p class="small muted" style="margin:10px 0 0">${icon("link", "inline")} = vast product bij ${esc(store.name)}: Claude pakt precies dat product.</p>` : ""}
     </div>
     ${bar}`;
 }
@@ -1688,7 +1688,7 @@ function cartReadCard() {
         <div class="btn-row">${plain}<button type="button" class="btn small" data-action="cart-read-cancel">Sluiten</button></div>
       </div>`;
   }
-  const toggle = (scope, i, on) => `<button type="button" class="check ${on ? "on" : ""}" data-action="cart-toggle" data-scope="${scope}" data-id="${i}" aria-label="Aan of uit">${on ? "✓" : ""}</button>`;
+  const toggle = (scope, i, on) => `<button type="button" class="check ${on ? "on" : ""}" data-action="cart-toggle" data-scope="${scope}" data-id="${i}" aria-label="Aan of uit">${on ? icon("check") : ""}</button>`;
   return `
     <div class="card tint-mint cart-read">
       <h2>Je AH-mandje</h2>
@@ -1742,7 +1742,7 @@ function renderSettings() {
       ${dietEditor()}
     </div>
     <div class="card tint-sky">
-      <h3>🛒 Bestellen bij</h3>
+      <h3>Bestellen bij</h3>
       ${storeEditor()}
     </div>
     <div class="card">
@@ -2060,6 +2060,7 @@ async function importRecipe() {
 function render() {
   ui.deferRender = false;
   applyTheme();
+  document.documentElement.dataset.step = !state.onboarded ? "start" : ui.view === "settings" ? "instellingen" : ui.section === "recipes" ? "recepten" : state.step;
   let html;
   if (!state.onboarded) html = renderOnboarding();
   else if (ui.view === "settings") html = renderSettings();
@@ -2068,12 +2069,12 @@ function render() {
     html = `
       <div class="topbar">
         ${brand()}
-        <div class="topbar-right">${syncState.householdId ? `<span class="badge good" title="Gedeelde lijst">👥 Gedeeld</span>` : ""}
-          <button type="button" class="btn small icon-btn" data-action="open-settings" aria-label="Instellingen">⚙️</button></div>
+        <div class="topbar-right">${syncState.householdId ? `<span class="badge good" title="Gedeelde lijst">${icon("users", "inline")} Gedeeld</span>` : ""}
+          <button type="button" class="btn small icon-btn" data-action="open-settings" aria-label="Instellingen">${icon("settings")}</button></div>
       </div>
       <div class="seg sections" role="tablist">
-        <button type="button" class="${ui.section === "shop" ? "on" : ""}" data-action="section" data-id="shop">🛒 Boodschappen</button>
-        <button type="button" class="${ui.section === "recipes" ? "on" : ""}" data-action="section" data-id="recipes">📖 Recepten</button>
+        <button type="button" class="${ui.section === "shop" ? "on" : ""}" data-action="section" data-id="shop">${icon("shopping-cart", "inline")} Boodschappen</button>
+        <button type="button" class="${ui.section === "recipes" ? "on" : ""}" data-action="section" data-id="recipes">${icon("book-open", "inline")} Recepten</button>
       </div>
       ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderScan)()}`}`;
   }
@@ -2124,11 +2125,11 @@ function photoPicker(kind, current) {
     <div class="photo-pick">
       <label class="photo-drop ${full || busy ? "disabled" : ""}">
         <input type="file" accept="image/*" capture="environment" data-input="${kind}" ${full || busy ? "disabled" : ""}>
-        <span>Foto maken<br><span class="small muted">met de camera</span></span>
+        ${icon("camera", "big")}<span>Foto maken<br><span class="small muted">met de camera</span></span>
       </label>
       <label class="photo-drop ${full || busy ? "disabled" : ""}">
         <input type="file" accept="image/*" multiple data-input="${kind}" ${full || busy ? "disabled" : ""}>
-        <span>Uit je fotobibliotheek<br><span class="small muted">meerdere tegelijk</span></span>
+        ${icon("images", "big")}<span>Uit je fotobibliotheek<br><span class="small muted">meerdere tegelijk</span></span>
       </label>
     </div>
     <p class="small muted" style="margin:8px 0 0">${busy

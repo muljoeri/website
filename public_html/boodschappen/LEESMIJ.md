@@ -197,3 +197,9 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `sw.js` - zorgt dat de app ook zonder internet opent
 - `icon.svg` en `icon-*.png` - het pictogram: een mandje met MULKUIK
 - `../../firebase.json` - instellingen voor Firebase Hosting en de emulators
+
+## Vormgeving
+
+Rustige, ronde vormen in pastelkleuren van een fruitschaal. Elke stap heeft zijn eigen kleur: Scannen
+druif, Aanvullen abrikoos, Lijst peer, Bestellen framboos; Recepten citroen en Instellingen bosbes.
+De icoontjes komen uit [Lucide](https://lucide.dev) (ISC-licentie, zie `icons.js`).
