@@ -1,0 +1,292 @@
+// Generieke productcatalogus.
+// Prijzen zijn SCHATTINGEN (indicatieve basisprijs in euro's), geen live winkelprijzen.
+// tags: vlees, vis, zuivel, ei, gluten, volkoren, vega, vegan, glutenvrij, lactosevrij, bio
+// alt: generiek alternatief dat beter past bij een voedingswens.
+
+export const CATEGORIES = [
+  "Groente & fruit",
+  "Zuivel & eieren",
+  "Kaas",
+  "Brood & ontbijt",
+  "Pasta, rijst & wereld",
+  "Vlees, vis & vega",
+  "Voorraad",
+  "Diepvries",
+  "Dranken",
+  "Snacks",
+  "Huishouden",
+  "Verzorging",
+];
+
+const P = (id, name, cat, price, unit, tags = [], alt = {}) => ({ id, name, cat, price, unit, tags, alt });
+
+export const PRODUCTS = [
+  // Groente & fruit
+  P("bananen", "Bananen", "Groente & fruit", 1.69, "tros", ["vegan", "glutenvrij"]),
+  P("appels", "Appels", "Groente & fruit", 2.29, "zak 1 kg", ["vegan", "glutenvrij"]),
+  P("peren", "Peren", "Groente & fruit", 2.49, "zak 1 kg", ["vegan", "glutenvrij"]),
+  P("mandarijnen", "Mandarijnen", "Groente & fruit", 2.49, "net 1 kg", ["vegan", "glutenvrij"]),
+  P("sinaasappels", "Sinaasappels", "Groente & fruit", 2.99, "net 1,5 kg", ["vegan", "glutenvrij"]),
+  P("citroenen", "Citroenen", "Groente & fruit", 1.29, "net 3 st", ["vegan", "glutenvrij"]),
+  P("aardbeien", "Aardbeien", "Groente & fruit", 2.99, "bakje 400 g", ["vegan", "glutenvrij"]),
+  P("blauwe-bessen", "Blauwe bessen", "Groente & fruit", 2.79, "bakje 125 g", ["vegan", "glutenvrij"]),
+  P("druiven", "Pitloze druiven", "Groente & fruit", 2.69, "bakje 500 g", ["vegan", "glutenvrij"]),
+  P("avocado", "Avocado", "Groente & fruit", 1.39, "st", ["vegan", "glutenvrij"]),
+  P("tomaten", "Tomaten", "Groente & fruit", 1.99, "500 g", ["vegan", "glutenvrij"]),
+  P("cherrytomaten", "Cherrytomaten", "Groente & fruit", 1.89, "250 g", ["vegan", "glutenvrij"]),
+  P("komkommer", "Komkommer", "Groente & fruit", 0.89, "st", ["vegan", "glutenvrij"]),
+  P("paprika", "Paprika mix", "Groente & fruit", 2.29, "3 st", ["vegan", "glutenvrij"]),
+  P("uien", "Uien", "Groente & fruit", 1.19, "net 1 kg", ["vegan", "glutenvrij"]),
+  P("rode-uien", "Rode uien", "Groente & fruit", 1.39, "net 500 g", ["vegan", "glutenvrij"]),
+  P("knoflook", "Knoflook", "Groente & fruit", 0.99, "net 3 bollen", ["vegan", "glutenvrij"]),
+  P("aardappelen", "Kruimige aardappelen", "Groente & fruit", 2.79, "zak 2,5 kg", ["vegan", "glutenvrij"]),
+  P("zoete-aardappel", "Zoete aardappel", "Groente & fruit", 2.29, "1 kg", ["vegan", "glutenvrij"]),
+  P("wortels", "Winterpeen", "Groente & fruit", 1.19, "1 kg", ["vegan", "glutenvrij"]),
+  P("broccoli", "Broccoli", "Groente & fruit", 1.49, "st", ["vegan", "glutenvrij"]),
+  P("bloemkool", "Bloemkool", "Groente & fruit", 1.99, "st", ["vegan", "glutenvrij"]),
+  P("courgette", "Courgette", "Groente & fruit", 0.99, "st", ["vegan", "glutenvrij"]),
+  P("champignons", "Champignons", "Groente & fruit", 1.49, "250 g", ["vegan", "glutenvrij"]),
+  P("spinazie", "Spinazie", "Groente & fruit", 1.99, "zak 300 g", ["vegan", "glutenvrij"]),
+  P("sla", "IJsbergsla", "Groente & fruit", 1.09, "krop", ["vegan", "glutenvrij"]),
+  P("rucola", "Rucola", "Groente & fruit", 1.29, "zak 75 g", ["vegan", "glutenvrij"]),
+  P("prei", "Prei", "Groente & fruit", 1.29, "st", ["vegan", "glutenvrij"]),
+  P("sperziebonen", "Sperziebonen", "Groente & fruit", 1.99, "400 g", ["vegan", "glutenvrij"]),
+  P("gemberwortel", "Gember", "Groente & fruit", 0.79, "stuk", ["vegan", "glutenvrij"]),
+  P("verse-kruiden", "Verse kruiden (peterselie/koriander)", "Groente & fruit", 0.99, "bosje", ["vegan", "glutenvrij"]),
+
+  // Zuivel & eieren
+  P("halfvolle-melk", "Halfvolle melk", "Zuivel & eieren", 1.25, "1 L", ["zuivel", "vega", "glutenvrij"], { vegan: "haverdrink", lactosevrij: "lactosevrije-melk" }),
+  P("volle-melk", "Volle melk", "Zuivel & eieren", 1.39, "1 L", ["zuivel", "vega", "glutenvrij"], { vegan: "haverdrink", lactosevrij: "lactosevrije-melk" }),
+  P("lactosevrije-melk", "Lactosevrije melk", "Zuivel & eieren", 1.79, "1 L", ["zuivel", "vega", "glutenvrij", "lactosevrij"], { vegan: "sojadrink" }),
+  P("haverdrink", "Haverdrink", "Zuivel & eieren", 1.99, "1 L", ["vegan", "lactosevrij"]),
+  P("sojadrink", "Sojadrink", "Zuivel & eieren", 1.79, "1 L", ["vegan", "lactosevrij", "glutenvrij"]),
+  P("yoghurt", "Halfvolle yoghurt", "Zuivel & eieren", 1.29, "1 L", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt", lactosevrij: "soja-yoghurt" }),
+  P("griekse-yoghurt", "Griekse yoghurt", "Zuivel & eieren", 2.49, "1 kg", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt" }),
+  P("kwark", "Magere kwark", "Zuivel & eieren", 1.69, "500 g", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt" }),
+  P("vla", "Vanillevla", "Zuivel & eieren", 1.39, "1 L", ["zuivel", "vega", "glutenvrij"]),
+  P("soja-yoghurt", "Plantaardige yoghurt (soja)", "Zuivel & eieren", 2.19, "500 g", ["vegan", "lactosevrij", "glutenvrij"]),
+  P("roomboter", "Roomboter", "Zuivel & eieren", 2.79, "250 g", ["zuivel", "vega", "glutenvrij"], { vegan: "plantaardige-boter" }),
+  P("plantaardige-boter", "Plantaardige margarine", "Zuivel & eieren", 1.99, "250 g", ["vegan", "lactosevrij", "glutenvrij"]),
+  P("slagroom", "Slagroom", "Zuivel & eieren", 1.49, "250 ml", ["zuivel", "vega", "glutenvrij"]),
+  P("kookroom", "Kookroom", "Zuivel & eieren", 1.29, "250 ml", ["zuivel", "vega", "glutenvrij"], { vegan: "haverroom" }),
+  P("haverroom", "Plantaardige kookroom (haver)", "Zuivel & eieren", 1.69, "250 ml", ["vegan", "lactosevrij"]),
+  P("eieren", "Vrije-uitloop eieren", "Zuivel & eieren", 3.29, "10 st", ["ei", "vega", "glutenvrij"]),
+
+  // Kaas
+  P("jonge-kaas", "Jonge kaas 48+ plakken", "Kaas", 2.79, "190 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("jonge-kaas-35", "Jonge kaas 35+ plakken", "Kaas", 2.89, "190 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("belegen-kaas", "Belegen kaas 48+ stuk", "Kaas", 5.99, "500 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("geraspte-kaas", "Geraspte kaas", "Kaas", 2.49, "175 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("mozzarella", "Mozzarella", "Kaas", 1.19, "125 g", ["zuivel", "vega", "glutenvrij"]),
+  P("feta", "Feta", "Kaas", 2.29, "200 g", ["zuivel", "vega", "glutenvrij"]),
+  P("roomkaas", "Roomkaas naturel", "Kaas", 1.59, "150 g", ["zuivel", "vega", "glutenvrij"]),
+  P("vegan-kaas", "Plantaardig kaasalternatief plakken", "Kaas", 2.99, "160 g", ["vegan", "lactosevrij", "glutenvrij"]),
+
+  // Brood & ontbijt
+  P("volkorenbrood", "Volkorenbrood heel", "Brood & ontbijt", 2.29, "800 g", ["gluten", "vegan", "volkoren"], { glutenvrij: "glutenvrij-brood" }),
+  P("tarwebrood", "Tarwebrood heel", "Brood & ontbijt", 1.99, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood" }),
+  P("witbrood", "Witbrood heel", "Brood & ontbijt", 1.79, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood" }),
+  P("glutenvrij-brood", "Glutenvrij brood", "Brood & ontbijt", 3.49, "400 g", ["glutenvrij", "vegan"]),
+  P("volkoren-wraps", "Volkoren wraps", "Brood & ontbijt", 1.79, "8 st", ["gluten", "vegan", "volkoren"]),
+  P("wraps", "Tortilla wraps", "Brood & ontbijt", 1.59, "8 st", ["gluten", "vegan"], { volkoren: "volkoren-wraps" }),
+  P("havermout", "Havermout", "Brood & ontbijt", 1.39, "500 g", ["vegan", "volkoren"]),
+  P("muesli", "Muesli naturel", "Brood & ontbijt", 2.49, "750 g", ["vegan", "volkoren", "gluten"]),
+  P("cruesli", "Cruesli", "Brood & ontbijt", 2.99, "450 g", ["vega", "gluten"]),
+  P("beschuit", "Volkoren beschuit", "Brood & ontbijt", 1.19, "13 st", ["gluten", "vegan", "volkoren"]),
+  P("crackers", "Volkoren crackers", "Brood & ontbijt", 1.49, "pak", ["gluten", "vegan", "volkoren"]),
+  P("rijstwafels", "Rijstwafels", "Brood & ontbijt", 1.29, "pak", ["vegan", "glutenvrij"]),
+  P("pindakaas", "Pindakaas", "Brood & ontbijt", 2.49, "350 g", ["vegan", "glutenvrij"]),
+  P("hagelslag", "Hagelslag puur", "Brood & ontbijt", 2.39, "400 g", ["vega", "glutenvrij"]),
+  P("jam", "Aardbeienjam", "Brood & ontbijt", 1.99, "450 g", ["vegan", "glutenvrij"]),
+  P("hummus", "Hummus", "Brood & ontbijt", 1.79, "200 g", ["vegan", "glutenvrij"]),
+  P("honing", "Honing", "Brood & ontbijt", 3.29, "350 g", ["vega", "glutenvrij"]),
+  P("koffie", "Koffiebonen", "Brood & ontbijt", 7.99, "500 g", ["vegan", "glutenvrij"]),
+  P("koffiepads", "Koffiepads", "Brood & ontbijt", 3.49, "36 st", ["vegan", "glutenvrij"]),
+  P("thee", "Thee (groene/zwarte)", "Brood & ontbijt", 1.99, "20 zakjes", ["vegan", "glutenvrij"]),
+
+  // Pasta, rijst & wereld
+  P("volkoren-pasta", "Volkoren pasta", "Pasta, rijst & wereld", 1.49, "500 g", ["gluten", "vegan", "volkoren"], { glutenvrij: "glutenvrije-pasta" }),
+  P("pasta", "Pasta penne", "Pasta, rijst & wereld", 1.19, "500 g", ["gluten", "vegan"], { volkoren: "volkoren-pasta", glutenvrij: "glutenvrije-pasta" }),
+  P("spaghetti", "Spaghetti", "Pasta, rijst & wereld", 1.19, "500 g", ["gluten", "vegan"], { volkoren: "volkoren-spaghetti", glutenvrij: "glutenvrije-pasta" }),
+  P("volkoren-spaghetti", "Volkoren spaghetti", "Pasta, rijst & wereld", 1.49, "500 g", ["gluten", "vegan", "volkoren"], { glutenvrij: "glutenvrije-pasta" }),
+  P("glutenvrije-pasta", "Glutenvrije pasta", "Pasta, rijst & wereld", 2.49, "500 g", ["glutenvrij", "vegan"]),
+  P("zilvervliesrijst", "Zilvervliesrijst", "Pasta, rijst & wereld", 1.99, "1 kg", ["vegan", "glutenvrij", "volkoren"]),
+  P("witte-rijst", "Witte rijst", "Pasta, rijst & wereld", 1.79, "1 kg", ["vegan", "glutenvrij"], { volkoren: "zilvervliesrijst" }),
+  P("basmatirijst", "Basmatirijst", "Pasta, rijst & wereld", 2.49, "1 kg", ["vegan", "glutenvrij"], { volkoren: "zilvervliesrijst" }),
+  P("couscous", "Volkoren couscous", "Pasta, rijst & wereld", 1.69, "500 g", ["gluten", "vegan", "volkoren"]),
+  P("quinoa", "Quinoa", "Pasta, rijst & wereld", 2.99, "400 g", ["vegan", "glutenvrij", "volkoren"]),
+  P("noedels", "Mie noedels", "Pasta, rijst & wereld", 1.29, "250 g", ["gluten", "vegan"]),
+  P("tomatenblokjes", "Tomatenblokjes", "Pasta, rijst & wereld", 0.79, "blik 400 g", ["vegan", "glutenvrij"]),
+  P("passata", "Passata", "Pasta, rijst & wereld", 1.19, "500 g", ["vegan", "glutenvrij"]),
+  P("pastasaus", "Pastasaus basis", "Pasta, rijst & wereld", 1.89, "pot 500 g", ["vegan", "glutenvrij"]),
+  P("pesto", "Pesto groen", "Pasta, rijst & wereld", 2.29, "pot 190 g", ["vega", "glutenvrij"]),
+  P("kokosmelk", "Kokosmelk", "Pasta, rijst & wereld", 1.49, "blik 400 ml", ["vegan", "glutenvrij", "lactosevrij"]),
+  P("currypasta", "Currypasta", "Pasta, rijst & wereld", 2.19, "pot", ["vegan", "glutenvrij"]),
+  P("kikkererwten", "Kikkererwten", "Pasta, rijst & wereld", 0.99, "blik 400 g", ["vegan", "glutenvrij"]),
+  P("kidneybonen", "Kidneybonen", "Pasta, rijst & wereld", 0.89, "blik 400 g", ["vegan", "glutenvrij"]),
+  P("linzen", "Linzen", "Pasta, rijst & wereld", 1.19, "blik 400 g", ["vegan", "glutenvrij"]),
+  P("mais", "Maïs", "Pasta, rijst & wereld", 0.99, "blik", ["vegan", "glutenvrij"]),
+
+  // Vlees, vis & vega
+  P("kipfilet", "Kipfilet", "Vlees, vis & vega", 5.49, "500 g", ["vlees", "glutenvrij"], { vega: "vega-kipstukjes", vegan: "vega-kipstukjes" }),
+  P("rundergehakt", "Rundergehakt", "Vlees, vis & vega", 4.99, "500 g", ["vlees", "glutenvrij"], { vega: "vega-gehakt", vegan: "vega-gehakt" }),
+  P("half-om-half-gehakt", "Half-om-half gehakt", "Vlees, vis & vega", 4.29, "500 g", ["vlees", "glutenvrij"], { vega: "vega-gehakt", vegan: "vega-gehakt" }),
+  P("speklapjes", "Spekreepjes", "Vlees, vis & vega", 2.29, "150 g", ["vlees", "glutenvrij"]),
+  P("rookworst", "Rookworst", "Vlees, vis & vega", 2.49, "275 g", ["vlees"], { vega: "vega-rookworst", vegan: "vega-rookworst" }),
+  P("vleeswaren", "Vleeswaren (kipfilet/ham)", "Vlees, vis & vega", 1.99, "100 g", ["vlees", "glutenvrij"], { vega: "vega-beleg", vegan: "vega-beleg" }),
+  P("zalm", "Zalmfilet", "Vlees, vis & vega", 6.49, "250 g", ["vis", "glutenvrij"], { vega: "tofu", vegan: "tofu" }),
+  P("witvis", "Witvisfilet (kabeljauw/koolvis)", "Vlees, vis & vega", 4.99, "300 g", ["vis", "glutenvrij"], { vega: "tofu", vegan: "tofu" }),
+  P("tonijn", "Tonijn in water", "Vlees, vis & vega", 1.79, "blik", ["vis", "glutenvrij"], { vega: "kikkererwten", vegan: "kikkererwten" }),
+  P("vega-gehakt", "Vegetarisch gehakt", "Vlees, vis & vega", 3.49, "300 g", ["vega", "vegan"]),
+  P("vega-kipstukjes", "Vegetarische kipstukjes", "Vlees, vis & vega", 3.29, "175 g", ["vega", "vegan"]),
+  P("vega-rookworst", "Vegetarische rookworst", "Vlees, vis & vega", 2.79, "220 g", ["vega", "vegan"]),
+  P("vega-beleg", "Vegetarisch broodbeleg", "Vlees, vis & vega", 2.19, "80 g", ["vega", "vegan"]),
+  P("tofu", "Tofu naturel", "Vlees, vis & vega", 2.29, "375 g", ["vegan", "glutenvrij"]),
+  P("tempeh", "Tempeh", "Vlees, vis & vega", 2.49, "200 g", ["vegan", "glutenvrij"]),
+  P("falafel", "Falafel", "Vlees, vis & vega", 2.49, "220 g", ["vegan"]),
+
+  // Voorraad
+  P("olijfolie", "Olijfolie extra vierge", "Voorraad", 7.49, "500 ml", ["vegan", "glutenvrij"]),
+  P("zonnebloemolie", "Zonnebloemolie", "Voorraad", 2.49, "1 L", ["vegan", "glutenvrij"]),
+  P("bloem", "Tarwebloem", "Voorraad", 0.99, "1 kg", ["gluten", "vegan"], { volkoren: "volkoren-meel" }),
+  P("volkoren-meel", "Volkoren meel", "Voorraad", 1.39, "1 kg", ["gluten", "vegan", "volkoren"]),
+  P("suiker", "Kristalsuiker", "Voorraad", 1.29, "1 kg", ["vegan", "glutenvrij"]),
+  P("zout", "Zeezout", "Voorraad", 0.89, "pot", ["vegan", "glutenvrij"]),
+  P("peper", "Zwarte peper", "Voorraad", 1.69, "molen", ["vegan", "glutenvrij"]),
+  P("bouillon", "Groentebouillon blokjes", "Voorraad", 1.29, "pak", ["vegan"]),
+  P("ketchup", "Tomatenketchup", "Voorraad", 1.99, "fles", ["vegan", "glutenvrij"]),
+  P("mayonaise", "Mayonaise", "Voorraad", 2.29, "fles", ["vega", "ei", "glutenvrij"], { vegan: "vegan-mayo" }),
+  P("vegan-mayo", "Plantaardige mayonaise", "Voorraad", 2.49, "fles", ["vegan", "glutenvrij"]),
+  P("mosterd", "Mosterd", "Voorraad", 1.19, "pot", ["vegan", "glutenvrij"]),
+  P("sojasaus", "Sojasaus", "Voorraad", 1.99, "fles", ["vegan"]),
+  P("azijn", "Azijn", "Voorraad", 0.89, "fles", ["vegan", "glutenvrij"]),
+  P("noten", "Ongezouten notenmix", "Voorraad", 3.99, "200 g", ["vegan", "glutenvrij"]),
+  P("rozijnen", "Rozijnen", "Voorraad", 1.69, "250 g", ["vegan", "glutenvrij"]),
+
+  // Diepvries
+  P("diepvries-groente", "Diepvriesgroente mix", "Diepvries", 1.89, "750 g", ["vegan", "glutenvrij"]),
+  P("diepvries-spinazie", "Diepvries spinazie", "Diepvries", 1.39, "450 g", ["vegan", "glutenvrij"]),
+  P("diepvries-fruit", "Diepvries fruitmix", "Diepvries", 2.79, "500 g", ["vegan", "glutenvrij"]),
+  P("diepvries-erwten", "Doperwten diepvries", "Diepvries", 1.49, "450 g", ["vegan", "glutenvrij"]),
+  P("pizza", "Diepvriespizza margherita", "Diepvries", 2.49, "st", ["vega", "gluten"]),
+  P("friet", "Ovenfriet", "Diepvries", 2.29, "1 kg", ["vegan", "glutenvrij"]),
+  P("ijs", "Roomijs vanille", "Diepvries", 2.99, "1 L", ["vega", "zuivel"]),
+
+  // Dranken
+  P("water", "Bronwater", "Dranken", 2.49, "6 x 1,5 L", ["vegan", "glutenvrij"]),
+  P("bruiswater", "Bruisend water", "Dranken", 0.79, "1,5 L", ["vegan", "glutenvrij"]),
+  P("sinaasappelsap", "Sinaasappelsap", "Dranken", 2.19, "1 L", ["vegan", "glutenvrij"]),
+  P("appelsap", "Appelsap", "Dranken", 1.49, "1,5 L", ["vegan", "glutenvrij"]),
+  P("frisdrank", "Frisdrank", "Dranken", 1.89, "1,5 L", ["vegan", "glutenvrij"]),
+  P("bier", "Pils", "Dranken", 7.49, "krat/6-pack", ["vegan", "gluten"]),
+  P("wijn", "Wijn (rood/wit)", "Dranken", 5.99, "fles", ["vegan", "glutenvrij"]),
+
+  // Snacks
+  P("chips", "Chips naturel", "Snacks", 1.69, "zak 225 g", ["vegan", "glutenvrij"]),
+  P("chocolade", "Pure chocolade", "Snacks", 1.99, "reep", ["vegan", "glutenvrij"]),
+  P("koekjes", "Koekjes", "Snacks", 1.79, "pak", ["vega", "gluten"]),
+  P("ontbijtkoek", "Ontbijtkoek", "Snacks", 1.69, "st", ["vegan", "gluten"]),
+  P("popcorn", "Popcorn", "Snacks", 1.49, "zak", ["vegan", "glutenvrij"]),
+  P("mueslirepen", "Mueslirepen", "Snacks", 1.99, "6 st", ["vega", "gluten", "volkoren"]),
+
+  // Huishouden
+  P("wc-papier", "Toiletpapier", "Huishouden", 4.99, "12 rollen", []),
+  P("keukenrol", "Keukenrol", "Huishouden", 2.79, "4 rollen", []),
+  P("afwasmiddel", "Afwasmiddel", "Huishouden", 1.79, "fles", []),
+  P("vaatwastabletten", "Vaatwastabletten", "Huishouden", 6.49, "40 st", []),
+  P("wasmiddel", "Wasmiddel", "Huishouden", 8.99, "fles", []),
+  P("vuilniszakken", "Vuilniszakken", "Huishouden", 2.29, "rol", []),
+  P("allesreiniger", "Allesreiniger", "Huishouden", 1.99, "fles", []),
+  P("aluminiumfolie", "Aluminiumfolie", "Huishouden", 1.99, "rol", []),
+  P("diepvrieszakjes", "Diepvrieszakjes", "Huishouden", 1.49, "doos", []),
+
+  // Verzorging
+  P("tandpasta", "Tandpasta", "Verzorging", 1.99, "tube", []),
+  P("shampoo", "Shampoo", "Verzorging", 3.49, "fles", []),
+  P("douchegel", "Douchegel", "Verzorging", 2.49, "fles", []),
+  P("deodorant", "Deodorant", "Verzorging", 3.29, "st", []),
+  P("handzeep", "Handzeep", "Verzorging", 1.69, "fles", []),
+];
+
+export const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+
+// Winkels. factor = gemiddeld prijsniveau t.o.v. de basisprijs (schatting).
+// Bezorgkosten en minimale bestelling zijn indicatief en verschillen per regio en tijdvak.
+export const STORES = [
+  {
+    id: "picnic", name: "Picnic", factor: 0.98, fee: 0, minOrder: 35,
+    feeNote: "Gratis bezorging vanaf ca. € 35",
+    search: null, // Picnic werkt via de eigen app; er is geen openbare webzoekpagina.
+    appNote: "Picnic werkt alleen via de Picnic-app. Kopieer de lijst en zoek de producten op in de app.",
+  },
+  {
+    id: "ah", name: "Albert Heijn", factor: 1.0, fee: 5.95, minOrder: 50,
+    feeNote: "Bezorgkosten ca. € 3,95 - € 7,95 afhankelijk van tijdvak",
+    search: (q) => `https://www.ah.nl/zoeken?query=${encodeURIComponent(q)}`,
+  },
+  {
+    id: "jumbo", name: "Jumbo", factor: 0.99, fee: 5.95, minOrder: 50,
+    feeNote: "Bezorgkosten ca. € 4,95 - € 7,95",
+    search: (q) => `https://www.jumbo.com/zoeken/?searchTerms=${encodeURIComponent(q)}`,
+  },
+  {
+    id: "plus", name: "PLUS", factor: 1.01, fee: 5.95, minOrder: 50,
+    feeNote: "Bezorgkosten ca. € 4,95 - € 6,95",
+    search: (q) => `https://www.plus.nl/zoekresultaten?SearchTerm=${encodeURIComponent(q)}`,
+  },
+];
+
+// Kleine, vaste variatie per product per winkel, zodat niet elke winkel overal even duur is.
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+export function estimatePrice(productId, storeId, basePrice) {
+  const store = STORES.find((s) => s.id === storeId);
+  const variation = 0.92 + hash(productId + ":" + storeId) * 0.16; // 0.92 - 1.08
+  return Math.round(basePrice * store.factor * variation * 100) / 100;
+}
+
+export const DIETS = [
+  { id: "volkoren", label: "Volkoren producten" },
+  { id: "vega", label: "Vegetarisch" },
+  { id: "vegan", label: "Veganistisch" },
+  { id: "glutenvrij", label: "Glutenvrij" },
+  { id: "lactosevrij", label: "Lactosevrij" },
+  { id: "bio", label: "Liefst biologisch" },
+];
+
+// Past een product bij de gekozen voedingswensen?
+export function dietConflicts(product, diets) {
+  const t = product.tags || [];
+  const issues = [];
+  if (diets.includes("vegan") && !t.includes("vegan") && product.cat !== "Huishouden" && product.cat !== "Verzorging") issues.push("niet vegan");
+  else if (diets.includes("vega") && (t.includes("vlees") || t.includes("vis"))) issues.push("niet vega");
+  if (diets.includes("glutenvrij") && t.includes("gluten")) issues.push("bevat gluten");
+  if (diets.includes("lactosevrij") && t.includes("zuivel") && !t.includes("lactosevrij")) issues.push("bevat lactose");
+  return issues;
+}
+
+// Geeft het beste alternatief voor een product op basis van de wensen (of null).
+export function preferredAlternative(product, diets) {
+  const order = ["vegan", "vega", "glutenvrij", "lactosevrij", "volkoren"];
+  for (const d of order) {
+    if (diets.includes(d) && product.alt && product.alt[d]) {
+      const alt = PRODUCT_BY_ID[product.alt[d]];
+      if (alt && alt.id !== product.id) return alt;
+    }
+  }
+  return null;
+}
+
+// Startsuggesties voor het lijstje met gebruikelijke boodschappen.
+export const STARTER_IDS = [
+  "halfvolle-melk", "eieren", "jonge-kaas", "volkorenbrood", "roomboter", "yoghurt",
+  "bananen", "appels", "tomaten", "komkommer", "uien", "aardappelen", "volkoren-pasta",
+  "zilvervliesrijst", "pindakaas", "koffie", "wc-papier", "kipfilet",
+];
