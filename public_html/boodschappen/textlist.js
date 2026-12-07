@@ -32,6 +32,12 @@ const SYNONYMS = {
   sla: "sla", salade: "sla", vegagehakt: "vega-gehakt", "vega gehakt": "vega-gehakt", "vegetarisch gehakt": "vega-gehakt",
   "vega kip": "vega-kipstukjes", "plantaardige melk": "haverdrink", havermelk: "haverdrink", sojamelk: "sojadrink",
   "plantaardige yoghurt": "soja-yoghurt", "parmezaanse kaas": "parmezaan", parmezaan: "parmezaan", parmigiano: "parmezaan",
+  "eiwitrijke yoghurt": "skyr", "eiwit yoghurt": "skyr", "proteine yoghurt": "skyr", zuurdesem: "zuurdesembrood",
+  pita: "pitabroodjes", pitabrood: "pitabroodjes", naanbrood: "naan", kiwi: "kiwi", limoen: "limoenen",
+  "vega smeerworst": "vega-smeerworst", smeerworst: "vega-smeerworst", "vegetarische balletjes": "vega-balletjes",
+  "vega balletjes": "vega-balletjes", "vegetarische burgers": "vega-burgers", "vega burgers": "vega-burgers",
+  tamari: "sojasaus", tahini: "tahin", bouillonblokjes: "bouillon", groentebouillonblokjes: "bouillon",
+  groentebouillon: "bouillon", cottage: "cottage-cheese", "huttenkase": "cottage-cheese", amandel: "amandeldrink", amandelmelk: "amandeldrink",
   "jong belegen": "jong-belegen-kaas", "jong belegen kaas": "jong-belegen-kaas", "griekse yoghurt": "griekse-yoghurt", water: "water", bier: "bier", wijn: "wijn", pizza: "pizza", ijs: "ijs",
 };
 
@@ -61,7 +67,7 @@ function parseQuantity(raw) {
 }
 
 function candidates(name) {
-  const n = norm(name);
+  const n = norm(name).replace(/['’]s$/, "s");
   const out = [n];
   if (n.endsWith("en")) out.push(n.slice(0, -2));
   if (n.endsWith("s")) out.push(n.slice(0, -1));
@@ -69,12 +75,39 @@ function candidates(name) {
   return [...new Set(out)];
 }
 
-function bestMatch(name, diets) {
+function exactMatch(name) {
   for (const c of candidates(name)) {
     if (SYNONYMS[c]) return PRODUCT_BY_ID[SYNONYMS[c]];
     const exact = PRODUCTS.find((p) => norm(p.name) === c || p.id === c);
     if (exact) return exact;
   }
+  return null;
+}
+
+// Vulwoorden die niets zeggen over het product: "goede olijfolie", "lekkere kaas".
+const FILLER = /^(goede|lekkere|verse|wat|een paar|beetje|evt\.?|eventueel)\s+(?=\S)/i;
+
+// "Muesli / granola", "Naan of pitabroodjes" -> eerste keuze eerst, dan de rest.
+// "Volkoren- of zuurdesembrood" -> "volkorenbrood", dan "zuurdesembrood".
+function alternatives(name) {
+  const opts = name.split(/\s+of\s+|\s*\/\s*/i).map((o) => o.replace(FILLER, "").trim()).filter(Boolean);
+  const out = [];
+  opts.forEach((o, i) => {
+    if (/-$/.test(o) && opts[i + 1]) {
+      const stem = o.slice(0, -1);
+      const next = opts[i + 1];
+      for (let k = 3; k < next.length; k++) {
+        const compound = stem + next.slice(-k);
+        if (exactMatch(compound)) { out.push(compound); break; }
+      }
+    } else out.push(o);
+  });
+  return out.length ? out : [name];
+}
+
+function bestMatch(name, diets) {
+  const exact = exactMatch(name);
+  if (exact) return exact;
   const words = norm(name).split(/\s+/).filter(Boolean);
   if (!words.length) return null;
   let best = null;
@@ -142,7 +175,11 @@ function splitItems(text) {
 export function parseShoppingText(text, diets = []) {
   return splitItems(text).map(({ line, hint }) => {
     const { name, qty } = parseQuantity(line);
-    let product = (hint && bestMatch(`${hint} ${name}`, diets)) || bestMatch(name, diets);
+    let product = null;
+    for (const opt of alternatives(name)) {
+      product = (hint && bestMatch(`${hint} ${opt}`, diets)) || bestMatch(opt, diets);
+      if (product) break;
+    }
     if (product) {
       const alt = preferredAlternative(product, diets);
       if (alt) product = alt;
