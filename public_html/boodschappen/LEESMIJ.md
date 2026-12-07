@@ -18,6 +18,10 @@ met een website) zet "Kopieer voor Claude" een opdracht op het klembord met de n
 producten en de links van gekoppelde producten. Plak die op een computer in Claude in Chrome; die
 vult het mandje in je eigen browser. Afrekenen doe je zelf.
 
+**AH-bot (proef):** bij Bestellen voor Albert Heijn kun je de lijst downloaden voor de AH-bot, een klein
+programma op je eigen computer dat de producten in je mandje op ah.nl legt (zie `tools/ah-bot`).
+De bot bestelt en betaalt niets; je logt zelf in in het browservenster.
+
 **Voedingswensen bij zoeken:** typ je "pasta" of "brood", dan staat het product dat bij je wensen
 past bovenaan (bijv. volkoren pasta, eiwitrijk brood); het gewone product staat er klein onder.
 "Eiwitrijk" is een vaste wens (brood -> eiwitrijk brood, yoghurt -> skyr).
@@ -164,7 +168,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
-| Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |
+| Winkelmandje vullen | Halfautomatisch: zoeklinks per product, Claude in Chrome, of de AH-bot op je computer (proef) |
 
 ### Waarom geen live prijzen en automatisch winkelmandje?
 
