@@ -7,8 +7,11 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 3. **Lijst** controleren en aanvullen met plus/min en een zoekbalk met generieke namen
    ("volkoren pasta", "jonge kaas 35+").
 4. **Prijzen vergelijken** tussen Picnic en Albert Heijn (Jumbo en PLUS optioneel).
-5. **Bestellen**: per product een link naar de zoekpagina van de gekozen winkel, afvinken,
-   lijst kopiëren of delen.
+5. **Bestellen**: de knop "Volgende product" opent steeds het volgende product bij de gekozen
+   winkel en vinkt het vorige af. Plak (of deel op Android) één keer de link van jullie eigen
+   product bij AH, Jumbo of PLUS; daarna opent Mulkuik dat product direct in plaats van een
+   zoekpagina. Koppelingen worden gedeeld binnen het huishouden. Winkels bieden geen openbare
+   manier om je winkelmandje te vullen, dus het in het mandje leggen doe je zelf.
 
 Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
@@ -32,8 +35,9 @@ Op de lijst staat een overzicht. De voedingswaarden zijn gemiddelden; het etiket
 **Recepten:** kies een recept en de app laat per ingrediënt zien of het in huis is, al op de
 lijst staat of nog nodig is. Met één tik gaan de ontbrekende producten op de boodschappenlijst.
 Er zitten een paar standaardrecepten in (aangepast aan je voedingswensen); je kunt eigen
-recepten toevoegen, of met de fotoherkenning een kookboekpagina of geplakte recepttekst laten
-uitlezen. "In huis" komt van de foto's van je voorraad, van wat je laatst bestelde, en van wat
+recepten toevoegen, of met de API-sleutel een recept laten uitlezen: plak een link naar een
+receptenwebsite (Claude haalt de pagina zelf op), maak een foto van een kookboekpagina of plak
+de tekst. Op Android kun je een recept ook vanuit de browser delen naar de geïnstalleerde app. "In huis" komt van de foto's van je voorraad, van wat je laatst bestelde, en van wat
 je zelf aanvinkt. Na "Gekookt" worden de gebruikte producten uit de voorraad gehaald
 (olie, kruiden en sauzen blijven staan).
 
@@ -139,7 +143,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
-| Recepten met "hebben we dit al?" | Werkt; recept uitlezen van foto/tekst met API-sleutel |
+| Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
 | Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |

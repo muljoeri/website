@@ -1,6 +1,7 @@
 import {
   CATEGORIES, PRODUCTS, PRODUCT_BY_ID, STORES, DIETS, STARTER_IDS,
   estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
+  storeForUrl, nameFromUrl, isSearchUrl,
 } from "./catalog.js";
 import { parseShoppingText } from "./textlist.js";
 import { fileToJpegBase64, recognizeProducts, extractRecipe } from "./vision.js";
@@ -35,6 +36,8 @@ const defaultState = () => ({
   pantry: {},       // id -> { level, date, source }: wat er (vermoedelijk) in huis is
   recipes: [],      // eigen recepten
   hiddenRecipes: [], // verborgen standaardrecepten
+  storeLinks: {},   // winkel -> product-id -> { url, name }: het eigen product bij die winkel
+  orderActive: null, // product dat nu open staat bij de winkel (per apparaat)
 });
 
 function load() {
@@ -54,7 +57,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -155,7 +158,8 @@ async function startSharing() {
 // Niet opnieuw tekenen terwijl iemand in een zoekveld typt.
 function renderSoon() {
   const active = document.activeElement;
-  if (active && active.dataset && active.dataset.search && active.value) { ui.deferRender = true; return; }
+  const typing = active && active.dataset && (active.dataset.search || ["store-link", "import-url"].includes(active.dataset.input));
+  if (typing && active.value) { ui.deferRender = true; return; }
   render();
 }
 
@@ -794,39 +798,148 @@ function listText() {
   return `Boodschappen${store ? ` (${store.name})` : ""}\n${lines.join("\n")}`;
 }
 
+// Volgorde waarin de producten in het bestelscherm staan (per afdeling).
+function orderIds() {
+  return groupByCategory(Object.keys(state.cart)).flatMap(([, list]) => list);
+}
+
+// Gekoppeld product bij een winkel, of null.
+function storeLink(storeId, id) {
+  return state.storeLinks?.[storeId]?.[id] || null;
+}
+
+// Link die geopend wordt: het gekoppelde product, anders een zoekopdracht.
+function productUrl(store, id) {
+  const link = storeLink(store.id, id);
+  if (link) return link.url;
+  return store.search ? store.search(item(id).name) : null;
+}
+
+// Volgende product dat nog niet in het mandje ligt, na "after" (rondgaand).
+function nextOpenId(after) {
+  const ids = orderIds();
+  const start = after ? ids.indexOf(after) + 1 : 0;
+  for (let k = 0; k < ids.length; k++) {
+    const id = ids[(start + k) % ids.length];
+    if (!state.checked[id] && id !== after) return id;
+  }
+  return null;
+}
+
+// Onthoud bij welk product een gedeelde link hoort (de deel-actie opent de app opnieuw).
+const LINK_TARGET_KEY = "mulkuik-koppel-doel";
+function rememberLinkTarget(storeId, id) {
+  localStorage.setItem(LINK_TARGET_KEY, JSON.stringify({ store: storeId, id, at: Date.now() }));
+}
+
+// Probeert een geplakte of gedeelde link aan een product te koppelen. Geeft een foutmelding terug, of "".
+function linkProduct(id, raw, storeId = state.chosenStore) {
+  const url = findUrl(raw) || (raw && !/\s/.test(raw.trim()) && /\.[a-z]{2,}\//i.test(raw) ? "https://" + raw.trim().replace(/^\/+/, "") : "");
+  const store = storeForUrl(url);
+  const chosen = STORES.find((x) => x.id === storeId);
+  if (!url || !store) return `Dit is geen link van ${chosen ? chosen.name : "de winkel"}. Kopieer de link van de productpagina.`;
+  if (chosen && store.id !== chosen.id) return `Dit is een link van ${store.name}, niet van ${chosen.name}.`;
+  if (isSearchUrl(url)) return "Dit is een zoekpagina. Open eerst het product zelf en kopieer dan die link.";
+  state.storeLinks = { ...state.storeLinks, [store.id]: { ...(state.storeLinks?.[store.id] || {}), [id]: { url, name: nameFromUrl(url) } } };
+  localStorage.removeItem(LINK_TARGET_KEY);
+  return "";
+}
+
+function linkForm(id, store) {
+  const link = storeLink(store.id, id);
+  return `
+    <div class="link-form">
+      <label class="small" for="link-${esc(id)}">Plak de link van dit product bij ${esc(store.name)}. De volgende keer opent Mulkuik dan meteen dit product.</label>
+      <input id="link-${esc(id)}" type="url" inputmode="url" autocomplete="off" data-input="store-link" data-id="${esc(id)}" placeholder="https://www.${esc(store.hosts?.[0] || "")}/..." value="${esc(link?.url || "")}">
+      ${ui.linkError ? `<p class="small"><span class="badge rose">Let op</span> ${esc(ui.linkError)}</p>` : ""}
+      <div class="btn-row">
+        <button type="button" class="btn small primary" data-action="link-save" data-id="${esc(id)}">Onthouden</button>
+        ${link ? `<button type="button" class="btn small" data-action="link-remove" data-id="${esc(id)}">Loskoppelen</button>` : ""}
+        ${ui.linkEdit === id ? `<button type="button" class="btn small" data-action="link-cancel">Annuleren</button>` : ""}
+      </div>
+      <p class="small muted">Tip: tik in de ${esc(store.name)}-app bij het product op Delen en kies Kopiëren. Op Android met Mulkuik geïnstalleerd kun je ook direct delen naar Mulkuik.</p>
+    </div>`;
+}
+
+// Een gedeelde winkellink waarvan niet duidelijk is bij welk product hij hoort.
+function pendingLinkCard() {
+  const store = ui.pendingLink && storeForUrl(ui.pendingLink);
+  if (!store) return "";
+  // Eerst producten zonder koppeling (lijst, dan vaste boodschappen), daarna de rest om te vervangen.
+  const all = [...new Set([...orderIds(), ...Object.keys(state.usual)])];
+  const pool = [...all.filter((id) => !storeLink(store.id, id)), ...all.filter((id) => storeLink(store.id, id))].slice(0, 40);
+  const name = nameFromUrl(ui.pendingLink) || "dit product";
+  return `
+    <div class="card tint-butter">
+      <h3>Bij welk product hoort ${esc(name)}?</h3>
+      <div class="chips">${pool.map((id) => `<button type="button" class="chip" data-action="link-pick" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small" data-action="link-pick-cancel">Niet koppelen</button>
+    </div>`;
+}
+
 function renderBestellen() {
   const store = STORES.find((s) => s.id === state.chosenStore);
   if (!store) {
     return `<div class="card"><p>Kies eerst een winkel bij Vergelijken.</p><button type="button" class="btn primary" data-action="goto" data-id="vergelijk">Naar vergelijken</button></div>`;
   }
-  const ids = groupByCategory(Object.keys(state.cart)).flatMap(([, list]) => list);
+  const ids = orderIds();
   const done = ids.filter((id) => state.checked[id]).length;
+  const linked = ids.filter((id) => storeLink(store.id, id)).length;
+  const active = state.orderActive && state.cart[state.orderActive] && !state.checked[state.orderActive] ? state.orderActive : null;
+  const allDone = ids.length > 0 && done === ids.length;
+  const guide = store.search && (active || allDone) ? `
+      <div class="order-guide">
+        ${active ? `
+          <p class="small muted" style="margin:0">Nu open bij ${esc(store.name)}</p>
+          <p class="order-now">${state.cart[active]}x ${esc(item(active).name)}</p>
+          ${storeLink(store.id, active) ? "" : linkForm(active, store)}` : ""}
+        ${allDone ? `<p><strong>Alles ligt in je mandje.</strong> Rond je bestelling af bij ${esc(store.name)} en tik daarna onderaan op "Bestelling geplaatst".</p>` : ""}
+      </div>` : "";
+  // De knop om verder te gaan staat altijd onderin, op dezelfde plek voor je duim.
+  const guiding = store.search && ids.length && !allDone;
+  const nextLabel = active ? "In mandje, volgende" : done ? "Volgende product" : "Eerste product openen";
   return `
     <div class="card tint-rose">
       <h2>Bestellen bij ${esc(store.name)}</h2>
       <p class="small muted">${store.search
-        ? `Tik op "Zoek" om het product bij ${esc(store.name)} te openen en in je winkelmandje te leggen. Vink daarna af.`
+        ? `Tik onderin op de knop: Mulkuik opent steeds het volgende product bij ${esc(store.name)}. Leg het daar in je mandje, kom terug en tik op "In mandje, volgende".${ids.length ? ` ${linked} van ${ids.length} producten zijn al gekoppeld en openen direct.` : ""}`
         : esc(store.appNote)}</p>
       <div class="progress"><div style="width:${ids.length ? (done / ids.length) * 100 : 0}%"></div></div>
       <p class="small muted" style="margin-top:6px">${done} van ${ids.length} in je winkelmandje</p>
+      ${guide}
       <div class="btn-row">
         <button type="button" class="btn small" data-action="copy-list">Kopieer lijst</button>
         ${navigator.share ? `<button type="button" class="btn small" data-action="share-list">Delen</button>` : ""}
+        ${guiding ? `<button type="button" class="btn small" data-action="finish-order">Bestelling geplaatst</button>` : ""}
       </div>
     </div>
     <div class="card">
-      <div class="rows">${ids.map((id) => `
-        <div class="row ${state.checked[id] ? "checked off" : ""}">
+      <div class="rows">${ids.map((id) => {
+        const link = storeLink(store.id, id);
+        const url = productUrl(store, id);
+        return `
+        <div class="row order ${state.checked[id] ? "checked off" : ""} ${id === active ? "active" : ""}">
           <button type="button" class="check ${state.checked[id] ? "on" : ""}" data-action="check" data-id="${esc(id)}" aria-label="Afvinken">${state.checked[id] ? "✓" : ""}</button>
           <div class="info">
             <div class="name">${state.cart[id]}x ${esc(item(id).name)}</div>
-            <div class="meta">${esc(item(id).unit)}</div>
+            <div class="meta">${link ? `${esc(store.name)}: ${esc(link.name || "gekoppeld product")}` : esc(item(id).unit)}</div>
           </div>
-          ${store.search ? `<a class="btn small" href="${store.search(item(id).name)}" target="_blank" rel="noopener">Zoek</a>` : ""}
-        </div>`).join("")}</div>
+          ${url ? `<div class="row-actions">
+            <a class="btn small ${link ? "primary" : ""}" href="${esc(url)}" target="_blank" rel="noopener" data-open="${esc(id)}">${link ? "Openen" : "Zoek"}</a>
+            <button type="button" class="btn small" data-action="link-edit" data-id="${esc(id)}">${link ? "Wijzig" : "Koppel"}</button>
+          </div>` : ""}
+          ${ui.linkEdit === id && id !== active ? `<div class="row-full">${linkForm(id, store)}</div>` : ""}
+        </div>`;
+      }).join("")}</div>
     </div>
-    ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="vergelijk">Terug</button>
-      <button type="button" class="btn primary" data-action="finish-order">Bestelling geplaatst</button>`)}`;
+    ${guiding
+      ? bottomBar(`${active
+          ? `<button type="button" class="btn" data-action="order-skip">Overslaan</button>`
+          : `<button type="button" class="btn" data-action="goto" data-id="vergelijk">Terug</button>`}
+        <button type="button" class="btn primary" data-action="order-next">${nextLabel}</button>`)
+      : bottomBar(`<button type="button" class="btn" data-action="goto" data-id="vergelijk">Terug</button>
+        <button type="button" class="btn primary" data-action="finish-order">Bestelling geplaatst</button>`)}`;
 }
 
 /* ---------- Instellingen ---------- */
@@ -995,7 +1108,7 @@ function renderRecipeList() {
       ${pantryEmpty ? `<p class="small"><span class="badge">Tip</span> Maak eerst foto's bij Boodschappen, stap 1. Of tik in een recept aan wat jullie al hebben.</p>` : ""}
       <div class="btn-row">
         <button type="button" class="btn primary" data-action="recipe-new">Nieuw recept</button>
-        ${state.apiKey ? `<button type="button" class="btn" data-action="recipe-import">Uit foto of tekst</button>` : ""}
+        <button type="button" class="btn" data-action="recipe-import">Uit link, foto of tekst</button>
       </div>
     </div>
     ${list.map(({ r, s }) => {
@@ -1050,7 +1163,7 @@ function renderRecipeDetail(r) {
       <div class="rows">${rows}</div>
     </div>
     ${r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
-    ${r.url ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
+    ${/^https?:\/\//i.test(r.url || "") ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
     <div class="btn-row">
       <button type="button" class="btn small" data-action="recipe-cooked">Gekookt</button>
       ${r.own
@@ -1102,30 +1215,45 @@ function renderRecipeImport() {
     <button type="button" class="btn small" data-action="recipe-back">Annuleren</button>
     <div class="spacer"></div>
     <div class="card tint-lavender">
-      <h2>Recept uit foto of tekst</h2>
-      <p class="muted">Maak een foto van een kookboekpagina, of plak de tekst van een recept van een website. Claude haalt de ingrediënten eruit; daarna kun je alles nog aanpassen.</p>
+      <h2>Recept toevoegen</h2>
+      <p class="muted">Plak de link van een recept op internet, maak een foto van een kookboekpagina, of plak de tekst. Claude haalt de ingrediënten eruit; daarna kun je alles nog aanpassen.</p>
+      ${state.apiKey ? "" : `<p class="small"><span class="badge rose">Let op</span> Hiervoor is een API-sleutel van Claude nodig. Vul die in bij <button type="button" class="btn small" data-action="open-settings">Instellingen</button>, onder Fotoherkenning.</p>`}
+      <label class="field-label" for="import-url">Link naar het recept</label>
+      <input id="import-url" type="url" inputmode="url" autocomplete="off" data-input="import-url" placeholder="https://..." value="${esc(ui.importUrl || "")}">
+      <div class="spacer"></div>
       <label class="photo-drop" style="min-height:110px">
         <input type="file" accept="image/*" capture="environment" multiple data-input="import-photos">
-        <span>Foto maken of kiezen</span>
+        <span>Of maak een foto</span>
       </label>
       ${ui.importPhotos.length ? `<div class="thumbs">${ui.importPhotos.map((p, i) => `
         <div class="thumb"><img src="${p.dataUrl}" alt="Foto ${i + 1}"><button type="button" data-action="remove-import-photo" data-id="${i}" aria-label="Verwijder foto">×</button></div>`).join("")}</div>` : ""}
       <div class="spacer"></div>
       <textarea data-input="import-text" rows="6" placeholder="Of plak hier de recepttekst">${esc(ui.importText || "")}</textarea>
       <div class="spacer"></div>
-      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing ? "disabled" : ""}>
-        ${ui.importing ? `<span class="spinner"></span> Bezig met lezen...` : "Recept ophalen"}</button>
+      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing || !state.apiKey ? "disabled" : ""}>
+        ${ui.importing ? `<span class="spinner"></span> ${ui.importUrl ? "Bezig met ophalen..." : "Bezig met lezen..."}` : "Recept ophalen"}</button>
       ${ui.importError ? `<p class="small"><span class="badge rose">Let op</span> ${esc(ui.importError)}</p>` : ""}
     </div>`;
 }
 
+// Haalt een link uit een veld of uit geplakte tekst ("Bekijk dit recept: https://...").
+function findUrl(s) {
+  const m = String(s || "").match(/https?:\/\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[).,;!?]+$/, "") : "";
+}
+
 async function importRecipe() {
-  const text = (app.querySelector('[data-input="import-text"]')?.value || "").trim();
+  let text = (app.querySelector('[data-input="import-text"]')?.value || "").trim();
+  const urlField = (app.querySelector('[data-input="import-url"]')?.value || "").trim();
+  let url = findUrl(urlField) || (urlField && !/\s/.test(urlField) && /\.[a-z]{2,}/i.test(urlField) ? "https://" + urlField.replace(/^\/+/, "") : "");
+  // Alleen een link in het tekstvak geplakt? Dan die link ophalen.
+  if (!url && text && findUrl(text) && text.replace(findUrl(text), "").trim().length < 40) { url = findUrl(text); text = ""; }
   ui.importText = text;
-  if (!text && !ui.importPhotos.length) { toast("Kies een foto of plak een recept"); return; }
+  ui.importUrl = url || urlField;
+  if (!url && !text && !ui.importPhotos.length) { toast("Plak een link, kies een foto of plak een recept"); return; }
   ui.importing = true; ui.importError = ""; render();
   try {
-    const r = await extractRecipe(state.apiKey, { text, images: ui.importPhotos });
+    const r = await extractRecipe(state.apiKey, { url, text, images: ui.importPhotos });
     const ingredients = [];
     for (const ing of r.ingredients) {
       let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
@@ -1136,8 +1264,8 @@ async function importRecipe() {
       if (existing) existing.amount = [existing.amount, ing.amount].filter(Boolean).join(" + ");
       else ingredients.push({ id, qty: Math.max(1, ing.packages || 1), amount: ing.amount || "" });
     }
-    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url: "" };
-    ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = "";
+    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url };
+    ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = ""; ui.importUrl = "";
     toast("Recept gelezen. Controleer het even.");
   } catch (e) {
     ui.importError = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Lezen mislukt.");
@@ -1166,7 +1294,7 @@ function render() {
         <button type="button" class="${ui.section === "shop" ? "on" : ""}" data-action="section" data-id="shop">Boodschappen</button>
         <button type="button" class="${ui.section === "recipes" ? "on" : ""}" data-action="section" data-id="recipes">Recepten</button>
       </div>
-      ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${(views[state.step] || renderScan)()}`}`;
+      ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderScan)()}`}`;
   }
   app.innerHTML = html;
   if (ui.refocus) {
@@ -1324,7 +1452,62 @@ document.addEventListener("click", async (ev) => {
     case "choose-store": state.chosenStore = id; state.checked = {}; state.step = "bestellen"; window.scrollTo(0, 0); break;
     case "check":
       if (state.checked[id]) delete state.checked[id]; else state.checked[id] = true;
+      if (state.checked[id] && state.orderActive === id) state.orderActive = null;
       break;
+    case "order-next":
+    case "order-skip": {
+      const store = STORES.find((x) => x.id === state.chosenStore);
+      if (!store) return;
+      const prev = state.orderActive && state.cart[state.orderActive] ? state.orderActive : null;
+      // Een link die nog in het veld staat, eerst onthouden.
+      const pasted = prev && app.querySelector(`[data-input="store-link"][data-id="${CSS.escape(prev)}"]`)?.value.trim();
+      if (pasted && !storeLink(store.id, prev)) {
+        const err = linkProduct(prev, pasted);
+        if (err) { ui.linkError = err; render(); return; }
+      }
+      if (prev && action === "order-next") state.checked[prev] = true;
+      const next = nextOpenId(action === "order-skip" ? prev : null);
+      state.orderActive = next;
+      ui.linkError = ""; ui.linkEdit = null;
+      if (next) {
+        const url = productUrl(store, next);
+        if (!storeLink(store.id, next)) rememberLinkTarget(store.id, next);
+        if (url) window.open(url, "_blank", "noopener"); // direct in de klik, anders blokkeert de browser het
+      } else {
+        toast("Alles ligt in je mandje");
+      }
+      break;
+    }
+    case "link-edit":
+      ui.linkEdit = ui.linkEdit === id ? null : id; ui.linkError = "";
+      if (ui.linkEdit) rememberLinkTarget(state.chosenStore, id);
+      render();
+      return;
+    case "link-cancel": ui.linkEdit = null; ui.linkError = ""; render(); return;
+    case "link-save": {
+      const raw = app.querySelector(`[data-input="store-link"][data-id="${CSS.escape(id)}"]`)?.value.trim() || "";
+      const err = linkProduct(id, raw);
+      if (err) { ui.linkError = err; render(); return; }
+      ui.linkEdit = null; ui.linkError = "";
+      toast(`Onthouden: ${item(id).name} opent voortaan direct`);
+      break;
+    }
+    case "link-remove": {
+      const links = { ...(state.storeLinks?.[state.chosenStore] || {}) };
+      delete links[id];
+      state.storeLinks = { ...state.storeLinks, [state.chosenStore]: links };
+      ui.linkEdit = null;
+      toast("Koppeling verwijderd");
+      break;
+    }
+    case "link-pick": {
+      const store = storeForUrl(ui.pendingLink);
+      const err = linkProduct(id, ui.pendingLink, store?.id);
+      ui.pendingLink = null;
+      toast(err || `Onthouden: ${item(id).name} opent voortaan direct`);
+      break;
+    }
+    case "link-pick-cancel": ui.pendingLink = null; break;
     case "copy-list":
       try { await navigator.clipboard.writeText(listText()); toast("Lijst gekopieerd"); }
       catch { toast("Kopiëren lukte niet"); }
@@ -1339,7 +1522,7 @@ document.addEventListener("click", async (ev) => {
       state.usual = adaptUsual(state.usual, items);
       for (const bought of Object.keys(items)) state.pantry[bought] = { level: "ruim", date: Date.now(), source: "gekocht" };
       state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
-      state.step = "scan"; ui.photos = [];
+      state.step = "scan"; ui.photos = []; state.orderActive = null;
       toast("Opgeslagen. De app leert van deze bestelling.");
       window.scrollTo(0, 0);
       break;
@@ -1436,7 +1619,7 @@ document.addEventListener("click", async (ev) => {
     case "new-round":
       if (Object.keys(state.cart).length && !confirm("De huidige lijst wissen en een nieuwe ronde beginnen? Vaste boodschappen, recepten en geschiedenis blijven bewaard.")) return;
       state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
-      state.chosenStore = null; state.step = "scan"; ui.photos = []; ui.view = "main"; ui.section = "shop";
+      state.chosenStore = null; state.step = "scan"; ui.photos = []; ui.view = "main"; ui.section = "shop"; state.orderActive = null;
       toast("Nieuwe ronde. Begin met foto's van je voorraad.");
       window.scrollTo(0, 0);
       break;
@@ -1481,7 +1664,7 @@ document.addEventListener("click", async (ev) => {
       break;
     case "recipes-unhide": state.hiddenRecipes = []; break;
     case "recipe-import":
-      ui.recipeMode = "import"; ui.importPhotos = []; ui.importError = ""; window.scrollTo(0, 0);
+      ui.recipeMode = "import"; ui.importPhotos = []; ui.importError = ""; ui.importUrl = ""; window.scrollTo(0, 0);
       break;
     case "remove-import-photo": ui.importPhotos.splice(Number(id), 1); break;
     case "recipe-extract": importRecipe(); return;
@@ -1573,6 +1756,36 @@ document.addEventListener("change", async (ev) => {
     } catch { toast("Dit bestand kon niet worden gelezen"); }
   }
 });
+
+// Gedeeld vanuit een andere app (Android: Delen -> Mulkuik): ?link=...&tekst=...&titel=...
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (!["link", "tekst", "titel"].some((k) => params.has(k))) return;
+  const url = findUrl(params.get("link")) || findUrl(params.get("tekst")) || findUrl(params.get("titel"));
+  for (const k of ["link", "tekst", "titel"]) params.delete(k);
+  const qs = params.toString();
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  if (!url || !state.onboarded) return;
+  const store = storeForUrl(url);
+  if (store && !isSearchUrl(url)) {
+    // Productlink van een winkel: koppel aan het product dat net geopend werd, of laat kiezen.
+    ui.view = "main"; ui.section = "shop";
+    let target = null;
+    try { target = JSON.parse(localStorage.getItem(LINK_TARGET_KEY) || "null"); } catch { /* leeg */ }
+    if (target && target.store === store.id && Date.now() - target.at < 2 * 3600e3 && (state.cart[target.id] || state.usual[target.id])) {
+      const err = linkProduct(target.id, url, store.id);
+      setTimeout(() => toast(err || `Onthouden: ${item(target.id).name} opent voortaan direct`), 300);
+    } else {
+      ui.pendingLink = url;
+    }
+    if (Object.keys(state.cart).length) { state.step = "bestellen"; state.chosenStore = state.chosenStore || store.id; }
+    save();
+    return;
+  }
+  ui.view = "main"; ui.section = "recipes"; ui.recipeMode = "import";
+  ui.importUrl = url; ui.importPhotos = []; ui.importError = "";
+  if (state.apiKey) setTimeout(importRecipe, 0); // meteen ophalen; de gebruiker deelde het zelf
+})();
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
