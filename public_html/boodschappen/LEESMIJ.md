@@ -18,6 +18,9 @@ website) opent "Open in Claude" de Claude-app of claude.ai met een kant-en-klare
 afgevinkte producten en de links van gekoppelde producten. Claude vult daarmee het mandje in Chrome op
 je computer (Claude in Chrome), ook als je de opdracht vanaf je telefoon geeft. De opdracht staat ook
 op je klembord; bij een heel lange lijst past hij niet in de link en plak je hem zelf. Afrekenen doe je zelf.
+Als laatste stap opent Claude een Mulkuik-link in Chrome; je telefoon toont dan "Claude is klaar" met
+hoeveel producten zijn toegevoegd en overgeslagen (of dat Claude moest stoppen), met een knop om je
+mandje in te lezen. Staat Mulkuik op je telefoon op de achtergrond, dan krijg je een melding.
 
 **Mandje inlezen (Chrome-extensie):** met de extensie *Mulkuik koppeling* (`tools/mulkuik-extensie`,
 download `mulkuik-extensie.zip`) leest Mulkuik bij het afronden je AH-winkelmandje in, ook vanaf je

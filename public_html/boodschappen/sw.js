@@ -3,7 +3,7 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "boodschappen-v23";
+const CACHE = "boodschappen-v24";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
   "sync.js", "firebase-config.js", "manifest.webmanifest",
@@ -55,4 +55,15 @@ self.addEventListener("fetch", (event) => {
       })),
     );
   }
+});
+
+// Tik op de melding "Claude is klaar": open Mulkuik (of ga naar het open venster).
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.registration.scope));
+      return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+    }),
+  );
 });
