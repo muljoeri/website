@@ -57,6 +57,62 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+const RECIPE_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", description: "naam van het recept in het Nederlands" },
+    servings: { type: "integer", description: "aantal personen" },
+    ingredients: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          product_id: { type: "string", description: "id uit de catalogus, of lege string als niets past" },
+          name: { type: "string", description: "korte generieke Nederlandse productnaam" },
+          amount: { type: "string", description: "hoeveelheid uit het recept, bijv. '400 g' of '2 tenen'" },
+          packages: { type: "integer", description: "aantal verpakkingen om te kopen, meestal 1" },
+        },
+        required: ["product_id", "name", "amount", "packages"],
+        additionalProperties: false,
+      },
+    },
+    instructions: { type: "string", description: "korte bereiding in het Nederlands" },
+  },
+  required: ["name", "servings", "ingredients", "instructions"],
+  additionalProperties: false,
+};
+
+// Haal een recept uit geplakte tekst en/of foto's (bijvoorbeeld een kookboekpagina).
+export async function extractRecipe(apiKey, { text = "", images = [] }) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
+  const content = [
+    ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.base64 } })),
+    {
+      type: "text",
+      text:
+        "Haal het recept uit de foto('s) en/of de tekst hieronder. Vertaal naar het Nederlands als dat nodig is. " +
+        "Koppel elk ingrediënt aan het best passende id uit de catalogus (gebruik een lege product_id als niets past). " +
+        "Laat water weg. Schat per ingrediënt hoeveel verpakkingen uit de catalogus nodig zijn.\n\n" +
+        (text ? "Recepttekst:\n" + text + "\n\n" : "") +
+        "Catalogus:\n" + catalogText,
+    },
+  ];
+  const response = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: { type: "json_schema", schema: RECIPE_SCHEMA } },
+    messages: [{ role: "user", content }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Dit recept kon niet worden gelezen.");
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
+  return JSON.parse(textBlock.text);
+}
+
 export async function recognizeProducts(apiKey, images) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });

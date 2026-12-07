@@ -1,34 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Geinspireerd op de voorraadkast: boogdeur met rondjespatroon -->
-  <defs>
-    <!-- Deurvorm: rechthoek met halfronde bovenkant -->
-    <clipPath id="panel">
-      <path d="M176 400 V214 a80 80 0 0 1 160 0 V400 Z"/>
-    </clipPath>
-    <!-- Patroon: raster van cirkels met een kruis erdoor; de openingen worden halve maantjes en sterretjes -->
-    <pattern id="lattice" width="44" height="44" patternUnits="userSpaceOnUse" x="234" y="192">
-      <rect width="44" height="44" fill="#5b4660"/>
-      <g fill="none" stroke="#f5c3ab" stroke-width="8">
-        <circle cx="22" cy="22" r="19.5"/>
-        <line x1="22" y1="0" x2="22" y2="44"/>
-        <line x1="0" y1="22" x2="44" y2="22"/>
-      </g>
-    </pattern>
-  </defs>
+  <!-- Boodschappenmandje met MULKUIK -->
+  <rect width="512" height="512" fill="#efe7fb"/>
+  <circle cx="256" cy="256" r="204" fill="#e4d9f7"/>
 
-  <!-- Achtergrond (vult het hele vlak, zodat ook ronde en druppelvormige iconen mooi zijn) -->
-  <rect width="512" height="512" fill="#fbe9df"/>
-  <circle cx="256" cy="256" r="204" fill="#f7d9ca"/>
+  <!-- Hengsel -->
+  <path d="M160 236 C160 120 352 120 352 236" fill="none" stroke="#d98f73" stroke-width="22" stroke-linecap="round"/>
 
-  <g transform="translate(256 256) scale(1.1) translate(-256 -263)">
-  <!-- Deurkozijn -->
-  <path d="M152 416 V214 a104 104 0 0 1 208 0 V416 Z" fill="#eaa98c"/>
-  <path d="M164 408 V214 a92 92 0 0 1 184 0 V408 Z" fill="#f5c3ab"/>
+  <!-- Boodschappen die erboven uitsteken -->
+  <rect x="300" y="150" width="34" height="96" rx="17" fill="#ffe9a8" transform="rotate(14 317 198)"/>
+  <circle cx="206" cy="214" r="34" fill="#bfe8d3"/>
+  <circle cx="252" cy="222" r="28" fill="#ffd0bd"/>
 
-  <!-- Paneel met patroon -->
-  <g clip-path="url(#panel)">
-    <rect x="160" y="120" width="192" height="300" fill="url(#lattice)"/>
+  <!-- Mand -->
+  <path d="M118 262 H394 L366 398 Q362 414 346 414 H166 Q150 414 146 398 Z" fill="#f5c3ab"/>
+  <g stroke="#eaa98c" stroke-width="8" stroke-linecap="round">
+    <line x1="176" y1="272" x2="186" y2="404"/>
+    <line x1="221" y1="272" x2="225" y2="404"/>
+    <line x1="291" y1="272" x2="287" y2="404"/>
+    <line x1="336" y1="272" x2="326" y2="404"/>
   </g>
-  <path d="M176 400 V214 a80 80 0 0 1 160 0 V400 Z" fill="none" stroke="#eaa98c" stroke-width="6"/>
-  </g>
+  <rect x="100" y="228" width="312" height="44" rx="22" fill="#eaa98c"/>
+
+  <!-- Label met naam -->
+  <rect x="132" y="290" width="248" height="56" rx="28" fill="#fffaf5"/>
+  <path d="M146.56 334.41L154.35 334.41L154.35 320.27C154.35 317.82 154.16 312.67 154.07 308.35C155.19 312.98 156.53 317.85 157.31 320.27L162.04 334.41L168.54 334.41L173.21 320.27C174 317.76 175.39 312.67 176.47 307.98C176.38 312.40 176.18 317.78 176.18 320.27L176.18 334.41L184 334.41L184 301.59L171.87 301.59L167.75 314.37C167.09 316.61 166.07 321.33 165.32 325.25C164.55 321.33 163.54 316.61 162.86 314.37L158.67 301.59L146.56 301.59 M204.75 334.83C213.01 334.83 218.61 330.09 218.61 322.76L218.61 301.59L210.83 301.59L210.83 322.12C210.83 325.58 208.39 328.05 204.75 328.05C201.16 328.05 198.70 325.58 198.70 322.12L198.70 301.59L190.92 301.59L190.92 322.76C190.92 330.09 196.45 334.83 204.75 334.83 M225.52 334.41L247.03 334.41L247.03 328.07L233.30 328.07L233.30 301.59L225.52 301.59 M252.84 334.41L260.62 334.41L260.62 325.60L264.80 320.86L273.37 334.41L282.51 334.41L270.15 315.75L282.05 301.59L272.71 301.59L265.40 310.55C263.19 313.31 261.76 315.33 260.48 317.58L260.62 309.65L260.62 301.59L252.84 301.59 M301.79 334.83C310.05 334.83 315.64 330.09 315.64 322.76L315.64 301.59L307.86 301.59L307.86 322.12C307.86 325.58 305.42 328.05 301.79 328.05C298.19 328.05 295.73 325.58 295.73 322.12L295.73 301.59L287.95 301.59L287.95 322.76C287.95 330.09 293.48 334.83 301.79 334.83 M330.33 301.59L322.56 301.59L322.56 334.41L330.33 334.41 M337.25 334.41L345.02 334.41L345.02 325.60L349.21 320.86L357.78 334.41L366.92 334.41L354.56 315.75L366.46 301.59L357.12 301.59L349.80 310.55C347.60 313.31 346.17 315.33 344.89 317.58L345.02 309.65L345.02 301.59L337.25 301.59" fill="#5b4660"/>
 </svg>

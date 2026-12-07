@@ -407,3 +407,21 @@ hr { border: 0; border-top: 2px solid var(--line); margin: 16px 0; }
 .seg button { white-space: nowrap; }
 .row .seg button { padding: 8px 10px; font-size: 14px; }
 table.compare td:not(:first-child), table.compare th:not(:first-child) { white-space: nowrap; }
+
+/* Recepten */
+.sections { display: flex; width: 100%; margin-bottom: 10px; }
+.sections button { flex: 1; padding: 10px 14px; }
+.recipe-card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.badge.sky { background: var(--sky); }
+textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 12px 16px;
+  width: 100%;
+  resize: vertical;
+}
+input.amount { margin-top: 6px; padding: 8px 12px; font-size: 14px; border-radius: 14px; }
+.row .btn { background: var(--card); box-shadow: var(--shadow); flex: 0 0 auto; }

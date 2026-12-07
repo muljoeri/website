@@ -14,6 +14,14 @@ Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
 Er is een pastel-modus en een zwart-wit modus.
 
+**Recepten:** kies een recept en de app laat per ingrediënt zien of het in huis is, al op de
+lijst staat of nog nodig is. Met één tik gaan de ontbrekende producten op de boodschappenlijst.
+Er zitten een paar standaardrecepten in (aangepast aan je voedingswensen); je kunt eigen
+recepten toevoegen, of met de fotoherkenning een kookboekpagina of geplakte recepttekst laten
+uitlezen. "In huis" komt van de foto's van je voorraad, van wat je laatst bestelde, en van wat
+je zelf aanvinkt. Na "Gekookt" worden de gebruikte producten uit de voorraad gehaald
+(olie, kruiden en sauzen blijven staan).
+
 **Samen gebruiken:** log in met Google, zet de lijst online en stuur je partner de
 uitnodigingslink. Jullie zien dan op beide telefoons direct dezelfde lijst, vaste boodschappen
 en geschiedenis. Het "geheugen" (aankoopritme) leert van jullie gezamenlijke bestellingen.
@@ -116,6 +124,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
+| Recepten met "hebben we dit al?" | Werkt; recept uitlezen van foto/tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
 | Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |
@@ -134,10 +143,11 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `app.js` - schermen en logica
 - `catalog.js` - generieke productcatalogus, voedingslabels, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
-- `vision.js` - fotoherkenning met Claude
+- `recipes.js` - standaardrecepten en de controle of ingrediënten in huis zijn
+- `vision.js` - fotoherkenning en recepten uitlezen met Claude
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
 - `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)
 - `firestore.rules` - beveiligingsregels voor de database
 - `sw.js` - zorgt dat de app ook zonder internet opent
-- `icon.svg` en `icon-*.png` - het pictogram (geïnspireerd op de voorraadkast)
+- `icon.svg` en `icon-*.png` - het pictogram: een mandje met MULKUIK
 - `../../firebase.json` - instellingen voor Firebase Hosting en de emulators
