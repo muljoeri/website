@@ -249,18 +249,47 @@ export const STORES = [
     id: "ah", name: "Albert Heijn", factor: 1.0, fee: 5.95, minOrder: 50,
     feeNote: "Bezorgkosten ca. € 3,95 - € 7,95 afhankelijk van tijdvak",
     search: (q) => `https://www.ah.nl/zoeken?query=${encodeURIComponent(q)}`,
+    hosts: ["ah.nl"],
   },
   {
     id: "jumbo", name: "Jumbo", factor: 0.99, fee: 5.95, minOrder: 50,
     feeNote: "Bezorgkosten ca. € 4,95 - € 7,95",
     search: (q) => `https://www.jumbo.com/zoeken/?searchTerms=${encodeURIComponent(q)}`,
+    hosts: ["jumbo.com"],
   },
   {
     id: "plus", name: "PLUS", factor: 1.01, fee: 5.95, minOrder: 50,
     feeNote: "Bezorgkosten ca. € 4,95 - € 6,95",
     search: (q) => `https://www.plus.nl/zoekresultaten?SearchTerm=${encodeURIComponent(q)}`,
+    hosts: ["plus.nl"],
   },
 ];
+
+// Bij welke winkel hoort een link? Geeft de winkel terug, of null.
+export function storeForUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.toLowerCase();
+  return STORES.find((s) => (s.hosts || []).some((h) => host === h || host.endsWith("." + h))) || null;
+}
+
+// Een zoek- of overzichtspagina is geen product.
+export function isSearchUrl(url) {
+  return /zoeken|zoekresultaten|[?&](query|searchterms?)=/i.test(url);
+}
+
+// Leesbare naam uit een productlink: ".../wi123456/ah-jonge-kaas-35-plakken" -> "AH jonge kaas 35 plakken"
+export function nameFromUrl(url) {
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    const slug = [...parts].reverse().find((p) => /[a-z]{3}/i.test(p) && !/^(wi|product|producten)\d*$/i.test(p) && p.includes("-"));
+    if (!slug) return "";
+    const words = decodeURIComponent(slug).replace(/\.[a-z]+$/i, "").split("-").filter((w) => w && !/^\d{4,}[a-z]*$/i.test(w));
+    const text = words.join(" ");
+    return text.replace(/^ah\b/i, "AH").replace(/^plus\b/i, "PLUS").replace(/^jumbo\b/i, "Jumbo").replace(/^./, (c) => c.toUpperCase());
+  } catch { return ""; }
+}
 
 // Kleine, vaste variatie per product per winkel, zodat niet elke winkel overal even duur is.
 function hash(str) {

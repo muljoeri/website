@@ -7,8 +7,11 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 3. **Lijst** controleren en aanvullen met plus/min en een zoekbalk met generieke namen
    ("volkoren pasta", "jonge kaas 35+").
 4. **Prijzen vergelijken** tussen Picnic en Albert Heijn (Jumbo en PLUS optioneel).
-5. **Bestellen**: per product een link naar de zoekpagina van de gekozen winkel, afvinken,
-   lijst kopiëren of delen.
+5. **Bestellen**: de knop "Volgende product" opent steeds het volgende product bij de gekozen
+   winkel en vinkt het vorige af. Plak (of deel op Android) één keer de link van jullie eigen
+   product bij AH, Jumbo of PLUS; daarna opent Mulkuik dat product direct in plaats van een
+   zoekpagina. Koppelingen worden gedeeld binnen het huishouden. Winkels bieden geen openbare
+   manier om je winkelmandje te vullen, dus het in het mandje leggen doe je zelf.
 
 Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.

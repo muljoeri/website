@@ -441,3 +441,16 @@ details.paste summary { padding: 8px 0; }
 .steps li { padding-left: 4px; }
 
 .field-label { display: block; font-weight: 700; font-size: 14px; margin: 4px 0 6px; }
+
+/* Bestellen: begeleiding en gekoppelde producten */
+.order-guide { margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.order-now { font-weight: 800; font-size: 18px; margin: 0; }
+.row-actions { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+.row-full { flex: 1 1 100%; }
+.row.active { outline: 3px solid var(--primary); outline-offset: 1px; }
+[data-theme="zw"] .row.active { outline-color: #000; }
+.link-form { display: flex; flex-direction: column; gap: 8px; background: var(--card); border-radius: 18px; padding: 12px; }
+.link-form label { font-weight: 600; }
+.row.order { flex-wrap: wrap; row-gap: 8px; }
+.row.order .info { flex: 1 1 calc(100% - 70px); }
+a.btn { text-decoration: none; }
