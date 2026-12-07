@@ -185,3 +185,52 @@ export async function recognizeProducts(apiKey, images) {
   const parsed = JSON.parse(textBlock.text);
   return parsed.seen || [];
 }
+
+const NUTRITION_SCHEMA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "de productnaam precies zoals gegeven" },
+          is_food: { type: "boolean", description: "false voor huishoud- en verzorgingsproducten" },
+          carbs: { type: "number", description: "koolhydraten in gram per 100 g (0 als geen voedsel)" },
+          salt: { type: "number", description: "zout in gram per 100 g (0 als geen voedsel)" },
+          satfat: { type: "number", description: "verzadigd vet in gram per 100 g (0 als geen voedsel)" },
+        },
+        required: ["name", "is_food", "carbs", "salt", "satfat"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["items"],
+  additionalProperties: false,
+};
+
+// Schat gemiddelde voedingswaarden per 100 g voor eigen producten (zoals op een Nederlands etiket).
+export async function estimateNutrition(apiKey, names) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: { type: "json_schema", schema: NUTRITION_SCHEMA } },
+    messages: [{
+      role: "user",
+      content:
+        "Geef voor elk product hieronder de gemiddelde voedingswaarden per 100 gram zoals die op een " +
+        "Nederlands etiket staan: koolhydraten, zout en verzadigd vet, in gram. Gebruik een typisch " +
+        "supermarktproduct als de naam algemeen is. Is het geen voedsel (bijvoorbeeld schoonmaakmiddel), " +
+        "zet is_food dan op false en de waarden op 0. Neem elke naam precies over.\n\n" +
+        names.map((n) => `- ${n}`).join("\n"),
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Voedingswaarden konden niet worden opgezocht.");
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
+  return JSON.parse(textBlock.text).items || [];
+}

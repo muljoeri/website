@@ -65,8 +65,8 @@ export const PRODUCTS = [
   P("haverdrink", "Haverdrink", "Zuivel & eieren", 1.99, "1 L", ["vegan", "lactosevrij"]),
   P("sojadrink", "Sojadrink", "Zuivel & eieren", 1.79, "1 L", ["vegan", "lactosevrij", "glutenvrij"]),
   P("amandeldrink", "Amandeldrink ongezoet", "Zuivel & eieren", 1.99, "1 L", ["vegan", "lactosevrij", "glutenvrij"]),
-  P("yoghurt", "Halfvolle yoghurt", "Zuivel & eieren", 1.29, "1 L", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt", lactosevrij: "soja-yoghurt" }),
-  P("griekse-yoghurt", "Griekse yoghurt", "Zuivel & eieren", 2.49, "1 kg", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt" }),
+  P("yoghurt", "Halfvolle yoghurt", "Zuivel & eieren", 1.29, "1 L", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt", lactosevrij: "soja-yoghurt", eiwitrijk: "skyr" }),
+  P("griekse-yoghurt", "Griekse yoghurt", "Zuivel & eieren", 2.49, "1 kg", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt", eiwitrijk: "skyr" }),
   P("kwark", "Magere kwark", "Zuivel & eieren", 1.69, "500 g", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt" }),
   P("skyr", "Skyr naturel (eiwitrijk)", "Zuivel & eieren", 1.99, "450 g", ["zuivel", "vega", "glutenvrij"], { vegan: "soja-yoghurt" }),
   P("vla", "Vanillevla", "Zuivel & eieren", 1.39, "1 L", ["zuivel", "vega", "glutenvrij"]),
@@ -94,12 +94,13 @@ export const PRODUCTS = [
   P("vegan-kaas", "Plantaardig kaasalternatief plakken", "Kaas", 2.99, "160 g", ["vegan", "lactosevrij", "glutenvrij"]),
 
   // Brood & ontbijt
-  P("volkorenbrood", "Volkorenbrood heel", "Brood & ontbijt", 2.29, "800 g", ["gluten", "vegan", "volkoren"], { glutenvrij: "glutenvrij-brood" }),
-  P("zuurdesembrood", "Zuurdesembrood", "Brood & ontbijt", 2.99, "600 g", ["gluten", "vegan"], { glutenvrij: "glutenvrij-brood" }),
+  P("volkorenbrood", "Volkorenbrood heel", "Brood & ontbijt", 2.29, "800 g", ["gluten", "vegan", "volkoren"], { glutenvrij: "glutenvrij-brood", eiwitrijk: "eiwitbrood" }),
+  P("eiwitbrood", "Eiwitrijk brood", "Brood & ontbijt", 2.99, "400 g", ["gluten", "vega"], { glutenvrij: "glutenvrij-brood" }),
+  P("zuurdesembrood", "Zuurdesembrood", "Brood & ontbijt", 2.99, "600 g", ["gluten", "vegan"], { glutenvrij: "glutenvrij-brood", eiwitrijk: "eiwitbrood" }),
   P("naan", "Naanbrood", "Brood & ontbijt", 1.99, "2 st", ["gluten", "vega"], { glutenvrij: "glutenvrij-brood" }),
   P("pitabroodjes", "Pitabroodjes", "Brood & ontbijt", 1.29, "6 st", ["gluten", "vegan"], { glutenvrij: "glutenvrij-brood" }),
-  P("tarwebrood", "Tarwebrood heel", "Brood & ontbijt", 1.99, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood" }),
-  P("witbrood", "Witbrood heel", "Brood & ontbijt", 1.79, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood" }),
+  P("tarwebrood", "Tarwebrood heel", "Brood & ontbijt", 1.99, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood", eiwitrijk: "eiwitbrood" }),
+  P("witbrood", "Witbrood heel", "Brood & ontbijt", 1.79, "800 g", ["gluten", "vegan"], { volkoren: "volkorenbrood", glutenvrij: "glutenvrij-brood", eiwitrijk: "eiwitbrood" }),
   P("glutenvrij-brood", "Glutenvrij brood", "Brood & ontbijt", 3.49, "400 g", ["glutenvrij", "vegan"]),
   P("volkoren-wraps", "Volkoren wraps", "Brood & ontbijt", 1.79, "8 st", ["gluten", "vegan", "volkoren"]),
   P("wraps", "Tortilla wraps", "Brood & ontbijt", 1.59, "8 st", ["gluten", "vegan"], { volkoren: "volkoren-wraps" }),
@@ -351,6 +352,7 @@ export const DIETS = [
   { id: "glutenvrij", label: "Glutenvrij" },
   { id: "lactosevrij", label: "Lactosevrij" },
   { id: "bio", label: "Liefst biologisch" },
+  { id: "eiwitrijk", label: "Eiwitrijk" },
 ];
 
 // Past een product bij de gekozen voedingswensen?
@@ -365,15 +367,28 @@ export function dietConflicts(product, diets) {
 }
 
 // Geeft het beste alternatief voor een product op basis van de wensen (of null).
-export function preferredAlternative(product, diets) {
-  const order = ["vegan", "vega", "glutenvrij", "lactosevrij", "volkoren"];
-  for (const d of order) {
+// Volgt de keten: tarwebrood -> volkorenbrood (volkoren) -> eiwitrijk brood (eiwitrijk).
+// Een alternatief dat botst met een andere wens (bijv. niet vegan) wordt overgeslagen.
+const DIET_ORDER = ["vegan", "vega", "glutenvrij", "lactosevrij", "volkoren", "eiwitrijk"];
+function oneStep(product, diets) {
+  for (const d of DIET_ORDER) {
     if (diets.includes(d) && product.alt && product.alt[d]) {
       const alt = PRODUCT_BY_ID[product.alt[d]];
-      if (alt && alt.id !== product.id) return alt;
+      if (alt && alt.id !== product.id && !dietConflicts(alt, diets).length) return alt;
     }
   }
   return null;
+}
+export function preferredAlternative(product, diets) {
+  let current = product;
+  const seen = new Set([product.id]);
+  for (let i = 0; i < 4; i++) {
+    const next = oneStep(current, diets);
+    if (!next || seen.has(next.id)) break;
+    seen.add(next.id);
+    current = next;
+  }
+  return current === product ? null : current;
 }
 
 // Startsuggesties voor het lijstje met gebruikelijke boodschappen.
@@ -428,7 +443,7 @@ export const NUTRITION = {
   "falafel": [25, 1.3, 1.5],
   "peterselie": [6, 0.1, 0.1], "koriander": [4, 0.05, 0], "kiwi": [10, 0, 0], "limoenen": [8, 0, 0],
   "amandeldrink": [0.3, 0.1, 0.1], "skyr": [4, 0.1, 0.1], "cottage-cheese": [3, 0.4, 2.5],
-  "zuurdesembrood": [45, 1.1, 0.3], "naan": [48, 1.0, 1.5], "pitabroodjes": [52, 1.0, 0.3], "granola": [60, 0.1, 3],
+  "zuurdesembrood": [45, 1.1, 0.3], "eiwitbrood": [17, 1.0, 1.0], "naan": [48, 1.0, 1.5], "pitabroodjes": [52, 1.0, 0.3], "granola": [60, 0.1, 3],
   "vega-smeerworst": [8, 1.6, 5], "zwarte-bonen": [12, 0.5, 0.1], "witte-bonen": [11, 0.5, 0.1], "boterbonen": [11, 0.5, 0.1],
   "bulgur": [70, 0, 0.2], "vega-balletjes": [8, 1.2, 1], "vega-burgers": [9, 1.2, 1.5], "tahin": [10, 0.1, 8],
   "olijven": [1, 2.5, 2], "zongedroogde-tomaten": [20, 1.2, 1.5],
@@ -453,9 +468,10 @@ export const DEFAULT_HEALTH = { on: true, carbs: 20, salt: 1, satfat: 5 };
 const fmt = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 
 // Welke grenzen overschrijdt een product? Geeft labels terug, bijv. ["veel zout (2,3 g)"].
-export function healthFlags(productId, health = DEFAULT_HEALTH) {
+// extra: voedingswaarden van een eigen product ([koolhydraten, zout, verzadigd vet] per 100 g).
+export function healthFlags(productId, health = DEFAULT_HEALTH, extra = null) {
   if (!health || !health.on) return [];
-  const n = NUTRITION[productId];
+  const n = NUTRITION[productId] || extra;
   if (!n) return [];
   const [carbs, salt, satfat] = n;
   const out = [];
