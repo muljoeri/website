@@ -13,6 +13,11 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
    zoekpagina. Koppelingen worden gedeeld binnen het huishouden. Winkels bieden geen openbare
    manier om je winkelmandje te vullen, dus het in het mandje leggen doe je zelf.
 
+**Laten doen door Claude in Chrome:** bij Bestellen (AH, Jumbo, PLUS, Hoogvliet en eigen winkels
+met een website) zet "Kopieer voor Claude" een opdracht op het klembord met de nog niet afgevinkte
+producten en de links van gekoppelde producten. Plak die op een computer in Claude in Chrome; die
+vult het mandje in je eigen browser. Afrekenen doe je zelf.
+
 **Eigen voedingswensen en winkels:** in Instellingen kun je zelf wensen (bijv. eiwitrijk) en
 winkels (naam en eventueel website) toevoegen. Eigen wensen gebruikt Claude bij het uitlezen
 van recepten. Van eigen winkels kent de app geen prijzen; met een website zoek je producten
