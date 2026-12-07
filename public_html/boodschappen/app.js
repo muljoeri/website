@@ -1838,8 +1838,11 @@ function renderRecipeImport() {
       <div class="spacer"></div>
       <textarea data-input="import-text" rows="6" placeholder="Of plak hier de recepttekst">${esc(ui.importText || "")}</textarea>
       <div class="spacer"></div>
-      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing || !state.apiKey ? "disabled" : ""}>
-        ${ui.importing ? `<span class="spinner"></span> ${ui.importUrl ? "Bezig met ophalen..." : "Bezig met lezen..."}` : "Recept ophalen"}</button>
+      ${state.apiKey
+        ? `<button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing ? "disabled" : ""}>
+        ${ui.importing ? `<span class="spinner"></span> ${ui.importUrl ? "Bezig met ophalen..." : "Bezig met lezen..."}` : "Recept ophalen"}</button>`
+        : `<button type="button" class="btn primary block" data-action="open-settings">Eerst API-sleutel invullen</button>
+      <p class="small muted">Recepten ophalen gaat via Claude en heeft een API-sleutel nodig. Die vul je in bij Instellingen, onder Fotoherkenning.</p>`}
       ${ui.importError ? `<p class="small"><span class="badge rose">Let op</span> ${esc(ui.importError)}</p>` : ""}
     </div>`;
 }
