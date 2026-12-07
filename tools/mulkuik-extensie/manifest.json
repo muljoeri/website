@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Mulkuik koppeling",
-  "version": "0.1.0",
-  "description": "Leest je winkelmandje op ah.nl uit voor Mulkuik, alleen als jij daarom vraagt. Bestelt en betaalt niets.",
+  "name": "Mulschappen koppeling",
+  "version": "0.1.1",
+  "description": "Leest je winkelmandje op ah.nl uit voor Mulschappen, alleen als jij daarom vraagt. Bestelt en betaalt niets.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.ah.nl/*"],
   "background": { "service_worker": "background.js" },
@@ -10,6 +10,6 @@
     { "matches": ["https://www.ah.nl/*"], "js": ["ah.js"], "run_at": "document_idle" },
     { "matches": ["https://muljoeri.github.io/website/*"], "js": ["mulkuik.js"], "run_at": "document_start" }
   ],
-  "action": { "default_popup": "popup.html", "default_title": "Mulkuik koppeling" },
+  "action": { "default_popup": "popup.html", "default_title": "Mulschappen koppeling" },
   "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" }
 }

@@ -1,27 +1,28 @@
-# Mulkuik (boodschappen-app)
+# Mulschappen (boodschappen-app)
 
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 
-1. **Foto's** van koelkast en voorraad maken; Claude herkent wat er nog is.
+1. **Scannen**: foto's van koelkast en voorraad maken; Claude herkent wat er nog is.
 2. **Aanvullen**: gebruikelijke boodschappen die niet (genoeg) gezien zijn, worden voorgesteld.
+   Daarna vraagt de app: "Mis je nog bijvulproducten?" met de producten die je *af en toe* koopt.
 3. **Lijst** controleren en aanvullen met plus/min en een zoekbalk met generieke namen
-   ("volkoren pasta", "jonge kaas 35+").
-4. **Prijzen vergelijken** tussen Picnic en Albert Heijn (Jumbo en PLUS optioneel).
-5. **Bestellen**: de knop "Volgende product" opent steeds het volgende product bij de gekozen
-   winkel en vinkt het vorige af. Plak (of deel op Android) één keer de link van jullie eigen
-   product bij AH, Jumbo of PLUS; daarna opent Mulkuik dat product direct in plaats van een
-   zoekpagina. Koppelingen worden gedeeld binnen het huishouden. Winkels bieden geen openbare
-   manier om je winkelmandje te vullen, dus het in het mandje leggen doe je zelf.
+   ("volkoren pasta", "jonge kaas 35+"), met het aantal producten, een prijsschatting en de gezondheidscheck.
+4. **Bestellen met Claude**: "Open in Claude" opent de Claude-app of claude.ai met een kant-en-klare
+   opdracht. Claude vult het mandje in Chrome op je computer (Claude in Chrome), ook als je de opdracht
+   vanaf je telefoon geeft. De opdracht staat ook op je klembord. Als laatste stap opent Claude een
+   Mulschappen-link in Chrome; je telefoon toont dan "Claude is klaar" en leest bij Albert Heijn meteen
+   je mandje in. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
+   met een website (kies bij Instellingen > Bestellen bij).
 
-**Laten doen door Claude:** bij Bestellen (AH, Jumbo, PLUS, Hoogvliet en eigen winkels met een
-website) opent "Open in Claude" de Claude-app of claude.ai met een kant-en-klare opdracht: de nog niet
-afgevinkte producten en de links van gekoppelde producten. Claude vult daarmee het mandje in Chrome op
-je computer (Claude in Chrome), ook als je de opdracht vanaf je telefoon geeft. De opdracht staat ook
-op je klembord; bij een heel lange lijst past hij niet in de link en plak je hem zelf. Afrekenen doe je zelf.
+**Vaste lijst: vaak en af en toe.** Bij Instellingen staat je vaste lijst in twee delen: wat je bijna
+elke keer koopt, en wat je af en toe bijvult (standaard: voorraad zoals olie, kruiden en sauzen,
+huishouden en verzorging). Verplaats een product met de knop erbij. Af-en-toe-producten worden niet
+automatisch voorgesteld, maar gevraagd na Aanvullen; wat volgens je bestelritme bijna op is, staat
+alvast aangevinkt.
 
-**Mandje inlezen (Chrome-extensie):** met de extensie *Mulkuik koppeling* (`tools/mulkuik-extensie`,
-download `mulkuik-extensie.zip`) leest Mulkuik bij het afronden je AH-winkelmandje in, ook vanaf je
-telefoon: een computer met Chrome en Mulkuik open doet het lezen. Je ziet wat je bij AH hebt vervangen
+**Mandje inlezen (Chrome-extensie):** met de extensie *Mulschappen koppeling* (`tools/mulkuik-extensie`,
+download `mulkuik-extensie.zip`) leest Mulschappen bij het afronden je AH-winkelmandje in, ook vanaf je
+telefoon: een computer met Chrome en Mulschappen open doet het lezen. Je ziet wat je bij AH hebt vervangen
 of toegevoegd; dat wordt je nieuwe vaste product en telt mee als gekocht. Wat niet in je mandje lag,
 blijft op je lijst. De extensie bestelt en betaalt niets.
 
@@ -170,8 +171,8 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
 | Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
-| Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
-| Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |
+| Prijsschatting op de lijst | **Schattingen**, geen live prijzen (zie hieronder) |
+| Winkelmandje vullen | Met Claude in Chrome op je computer; bij AH daarna automatisch inlezen met de extensie |
 
 ### Waarom geen live prijzen en automatisch winkelmandje?
 

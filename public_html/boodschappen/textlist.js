@@ -12,7 +12,7 @@ const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").tri
 const SYNONYMS = {
   melk: "halfvolle-melk", brood: "volkorenbrood", kaas: "jonge-kaas", kaasje: "jonge-kaas",
   kip: "kipfilet", gehakt: "rundergehakt", rijst: "witte-rijst", ei: "eieren", eitjes: "eieren", eiers: "eieren",
-  banaan: "bananen", appel: "appels", peer: "peren", tomaat: "tomaten", trostomaten: "tomaten", trostomaat: "tomaten", roma: "tomaten", ui: "uien", uitjes: "uien",
+  banaan: "bananen", appel: "appels", peer: "peren", tomaat: "tomaten", trostomaten: "tomaten", bloemenhoning: "honing", conference: "peren", doyenne: "peren", trostomaat: "tomaten", roma: "tomaten", ui: "uien", uitjes: "uien",
   aardappel: "aardappelen", aardappels: "aardappelen", piepers: "aardappelen", wortel: "wortels", wortelen: "wortels",
   peen: "wortels", boter: "roomboter", margarine: "plantaardige-boter", wcpapier: "wc-papier", "wc papier": "wc-papier",
   "wc-papier": "wc-papier", "toilet papier": "wc-papier", wcrollen: "wc-papier", keukenpapier: "keukenrol",
@@ -195,18 +195,42 @@ export function parseShoppingText(text, diets = []) {
 
 // Woorden in winkelnamen die niets zeggen over welk product het is ("AH Biologisch Komkommer").
 const STORE_NOISE = new Set(["ah", "jumbo", "plus", "picnic", "biologisch", "biologische", "bio", "terra", "excellent",
-  "basic", "gwoon", "huismerk", "eetrijp", "vers", "verse", "de", "het", "een", "en", "met", "mix", "voordeelverpakking"]);
+  "basic", "gwoon", "huismerk", "eetrijp", "vers", "verse", "de", "het", "een", "en", "met", "mix", "voordeelverpakking",
+  // verpakking en vorm zeggen ook niet welk product het is ("Bananen tros", "Conference bak")
+  "tros", "zak", "zakje", "bak", "bakje", "pak", "pakje", "net", "doos", "pot", "potje", "fles", "blik", "schaal",
+  "bos", "bosje", "stuk", "stuks", "los", "vloeibaar", "vlokken", "reep", "plakken", "blok", "rol", "rollen"]);
+
+const ADJECTIVES = new Set(["volkoren", "halfvolle", "volle", "magere", "griekse", "plantaardige", "plantaardig", "vegetarische",
+  "vega", "vegan", "ongezoet", "naturel", "light", "jong", "jonge", "belegen", "extra", "lang", "lekker", "grove", "fijne",
+  "pure", "puur", "mild", "witte", "zwarte", "rode", "groene", "gele", "zoete", "zure", "gezouten", "ongezouten",
+  "gerookte", "geraspte", "gesneden", "verse", "hele", "heel", "kleine", "grote", "mini", "vrije", "uitloop", "nederlandse"]);
 
 // Catalogusproduct bij een productnaam van een winkel, of null. Probeert eerst de langste
 // aaneengesloten woordreeks, zodat "Campina halfvolle melk" op halfvolle melk uitkomt.
 export function matchStoreProduct(name) {
   const words = norm(String(name || "")).replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
     .filter((w) => w && !STORE_NOISE.has(w) && !/^\d/.test(w));
-  for (let len = Math.min(words.length, 5); len > 0; len--) {
+  // 1. Meerdere woorden die samen een product zijn ("halfvolle melk", "volkoren heel").
+  for (let len = Math.min(words.length, 5); len > 1; len--) {
     for (let start = 0; start + len <= words.length; start++) {
       const m = bestMatch(words.slice(start, start + len).join(" "), []);
       if (m) return m;
     }
+  }
+  // 2. Het eerste echte productwoord, na merknamen en bijvoeglijke naamwoorden:
+  //    "Griekse feta" -> feta, "Naanbrood volkoren knoflook" -> naanbrood.
+  for (let i = 0; i < words.length; i++) {
+    if (ADJECTIVES.has(words[i])) continue;
+    const m = bestMatch(words[i], []);
+    if (!m) continue;
+    // Een bijvoeglijk naamwoord ervoor kan het preciezer maken: volkoren + pasta -> volkoren pasta.
+    const adj = words.slice(0, i).filter((w) => ADJECTIVES.has(w));
+    const base = norm(m.name).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
+    for (const a of adj) {
+      const better = bestMatch(`${a} ${base}`, []) || bestMatch(`${a} ${m.id.replace(/-/g, " ")}`, []);
+      if (better && better.id !== m.id) return better;
+    }
+    return m;
   }
   return null;
 }

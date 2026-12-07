@@ -1,4 +1,4 @@
-// Mulkuik koppeling: opent op verzoek je AH-winkelmandje in een tabblad, laat ah.js het uitlezen
+// Mulschappen koppeling: opent op verzoek je AH-winkelmandje in een tabblad, laat ah.js het uitlezen
 // en sluit het tabblad weer. Doet niets anders op ah.nl: geen klikken, geen bestellen.
 
 // Adres van het winkelmandje. Opent je het mandje zelf een keer op ah.nl, dan onthoudt de extensie
