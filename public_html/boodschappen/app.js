@@ -213,6 +213,65 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+/* ---------- Installeren op de telefoon ---------- */
+
+// Per apparaat: wordt niet gedeeld met het huishouden.
+const INSTALL_HIDE_KEY = "mulkuik-installeren-verborgen";
+const install = { prompt: null, open: false };
+const ua = navigator.userAgent;
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isInAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\/|; wv\)/i.test(ua);
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); // eigen knop gebruiken in plaats van de balk van de browser
+  install.prompt = e;
+  renderSoon();
+});
+window.addEventListener("appinstalled", () => {
+  install.prompt = null;
+  install.open = false;
+  toast("Mulkuik staat nu op je beginscherm");
+  renderSoon();
+});
+
+function installSteps() {
+  if (isInAppBrowser()) {
+    return `<p class="small">Je hebt de link in een andere app geopend (bijvoorbeeld WhatsApp of Gmail). Daar kan installeren niet.
+      Kies in het menu <strong>Openen in Safari</strong> of <strong>Openen in Chrome</strong> en tik daar nog een keer op Installeren.</p>`;
+  }
+  if (isIOS()) {
+    const safari = !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+    return `<ol class="steps small">
+      <li>Tik op het <strong>Deel-knopje</strong>: het vierkantje met een pijltje omhoog. ${safari ? "In Safari zit het onderin het scherm." : "In Chrome zit het rechts in de adresbalk."}</li>
+      <li>Scroll een stukje naar beneden en kies <strong>Zet op beginscherm</strong>.</li>
+      <li>Tik rechtsboven op <strong>Voeg toe</strong>.</li>
+    </ol>`;
+  }
+  return `<ol class="steps small">
+    <li>Tik rechtsboven op het <strong>menu</strong> (de drie puntjes).</li>
+    <li>Kies <strong>App installeren</strong> of <strong>Toevoegen aan startscherm</strong>.</li>
+    <li>Bevestig met <strong>Installeren</strong>.</li>
+  </ol>
+  <p class="small muted">Samsung Internet: menu, dan <strong>Pagina toevoegen aan</strong> en <strong>Startscherm</strong>.</p>`;
+}
+
+// where: "main" (start van de app, weg te klikken) of "settings" (altijd zichtbaar zolang niet geïnstalleerd)
+function installCard(where) {
+  if (isStandalone()) return "";
+  if (where === "main" && localStorage.getItem(INSTALL_HIDE_KEY)) return "";
+  return `
+    <div class="card tint-sky install-card">
+      <h3>Mulkuik op je telefoon</h3>
+      <p class="small">Zet de app op je beginscherm. Hij opent dan als een gewone app met het mandje als icoon, ook zonder internet.</p>
+      <div class="btn-row">
+        <button type="button" class="btn small primary" data-action="install">${install.prompt ? "Installeren" : install.open ? "Stappen verbergen" : "Installeren"}</button>
+        ${where === "main" ? `<button type="button" class="btn small" data-action="install-hide">Niet nu</button>` : ""}
+      </div>
+      ${install.open ? `<div class="spacer"></div>${installSteps()}` : ""}
+    </div>`;
+}
+
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
   document.querySelector('meta[name="theme-color"]').setAttribute("content", state.theme === "zw" ? "#ffffff" : "#fbf7f2");
@@ -520,6 +579,7 @@ function renderScan() {
   const seenCount = Object.keys(seen).length;
   const inCart = Object.keys(state.cart).length;
   return `
+    ${installCard("main")}
     ${inCart ? `
       <div class="card tint-butter">
         <p style="margin:0 0 10px">Er staat nog een lijst klaar met <strong>${inCart}</strong> ${inCart === 1 ? "product" : "producten"}.</p>
@@ -780,6 +840,7 @@ function renderSettings() {
       <div class="brand">Instellingen</div>
       <span></span>
     </div>
+    ${installCard("settings")}
     ${sharingCard()}
     <div class="card">${themeSwitch()}</div>
     <div class="card tint-peach">
@@ -1338,6 +1399,24 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "close-report": ui.parseReport = null; break;
+    case "install": {
+      if (install.prompt) {
+        const p = install.prompt;
+        install.prompt = null; // een prompt kan maar één keer gebruikt worden
+        await p.prompt();
+        const choice = await p.userChoice.catch(() => null);
+        if (choice?.outcome !== "accepted") install.open = true;
+      } else {
+        install.open = !install.open;
+      }
+      render();
+      return;
+    }
+    case "install-hide":
+      localStorage.setItem(INSTALL_HIDE_KEY, "1");
+      toast("Later kan het nog via Instellingen");
+      render();
+      return;
     case "clear-usual":
       if (!confirm("Alle vaste boodschappen weghalen? Je bestelgeschiedenis blijft bewaard.")) return;
       state.usual = {};
