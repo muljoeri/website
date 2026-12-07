@@ -1073,21 +1073,31 @@ function agentText(store) {
   ].filter((l) => l !== null).join("\n");
 }
 
+// Link die Claude opent met de opdracht al ingevuld; null als de lijst te lang is voor een link.
+const CLAUDE_URL_MAX = 6000;
+function claudeLink(text) {
+  const url = `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+  return url.length <= CLAUDE_URL_MAX ? url : null;
+}
+
 function agentCard(store) {
   if (!agentCapable(store)) return "";
+  const open = orderIds().some((id) => !state.checked[id]);
+  const link = open ? claudeLink(agentText(store)) : null;
   return `
     <details class="card agent-card">
-      <summary><strong>Laten doen door Claude in Chrome</strong></summary>
-      <p class="small">Claude kan op een computer met de extensie Claude in Chrome je mandje bij ${esc(store.name)} vullen, in je eigen browser waar je al bent ingelogd. Afrekenen en betalen doe je zelf.</p>
+      <summary><strong>Laten doen door Claude</strong></summary>
+      <p class="small">Claude kan je mandje bij ${esc(store.name)} vullen in Chrome op je computer (Claude in Chrome), ook als je de opdracht vanaf je telefoon geeft. Afrekenen en betalen doe je zelf.</p>
       <ol class="steps small">
-        <li>Tik op <strong>Kopieer voor Claude</strong>${navigator.share ? `, of op <strong>Stuur door</strong> om het naar je computer te sturen (bijvoorbeeld via mail)` : ""}.</li>
-        <li>Open op je computer Chrome en log in bij ${esc(store.name)}.</li>
-        <li>Open Claude in Chrome, plak de opdracht en verstuur hem.</li>
-        <li>Kijk mee. Controleer daarna je mandje en reken zelf af.</li>
+        <li>Tik op <strong>Open in Claude</strong>. Claude opent met de opdracht al ingevuld (en hij staat ook op je klembord).</li>
+        <li>Zorg dat Claude je computer met Chrome mag gebruiken en dat je daar bent ingelogd bij ${esc(store.name)}.</li>
+        <li>Verstuur de opdracht en ga gerust terug naar Mulkuik.</li>
+        <li>Controleer daarna je mandje en reken zelf af.</li>
       </ol>
       <p class="small muted">Alleen producten die nog niet zijn afgevinkt gaan mee. Gekoppelde producten krijgen hun eigen link, zodat Claude precies jouw product pakt.</p>
       <div class="btn-row">
-        <button type="button" class="btn small primary" data-action="copy-agent">Kopieer voor Claude</button>
+        <a class="btn small primary" href="${esc(link || "https://claude.ai/new")}" target="_blank" rel="noopener" data-action="open-claude">Open in Claude</a>
+        <button type="button" class="btn small" data-action="copy-agent">Kopieer</button>
         ${navigator.share ? `<button type="button" class="btn small" data-action="share-agent">Stuur door</button>` : ""}
       </div>
     </details>`;
@@ -1892,6 +1902,16 @@ document.addEventListener("click", async (ev) => {
       try { await navigator.clipboard.writeText(listText()); toast("Lijst gekopieerd"); }
       catch { toast("Kopiëren lukte niet"); }
       return;
+    case "open-claude": {
+      const store = findStore(state.chosenStore);
+      if (!agentCapable(store) || !orderIds().some((id) => !state.checked[id])) { ev.preventDefault(); toast("Alles is al afgevinkt"); return; }
+      const text = agentText(store);
+      const prefilled = !!claudeLink(text);
+      // Ook op het klembord, voor als de Claude-app de ingevulde tekst niet overneemt.
+      try { await navigator.clipboard.writeText(text); } catch { /* geen toegang tot klembord */ }
+      toast(prefilled ? "Claude opent met je opdracht. Staat hij er niet in? Plak hem dan." : "Lange lijst: de opdracht staat op je klembord. Plak hem in Claude.");
+      return;
+    }
     case "copy-agent":
     case "share-agent": {
       const store = findStore(state.chosenStore);
