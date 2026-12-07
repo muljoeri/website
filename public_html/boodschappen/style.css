@@ -454,3 +454,8 @@ details.paste summary { padding: 8px 0; }
 .row.order { flex-wrap: wrap; row-gap: 8px; }
 .row.order .info { flex: 1 1 calc(100% - 70px); }
 a.btn { text-decoration: none; }
+
+/* Foto kiezen: camera en bibliotheek naast elkaar */
+.photo-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.photo-pick .photo-drop { min-height: 120px; padding: 14px; }
+.photo-drop.disabled { opacity: 0.5; cursor: default; }

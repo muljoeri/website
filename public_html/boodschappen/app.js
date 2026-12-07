@@ -43,9 +43,64 @@ const defaultState = () => ({
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+    if (raw) return repairCustom({ ...defaultState(), ...JSON.parse(raw) });
   } catch (e) { /* kapotte opslag: begin opnieuw */ }
   return defaultState();
+}
+
+const MAX_CUSTOM_NAME = 80;
+const MAX_SLUG = 40;
+
+// Korte, vaste code voor een tekst (om afgekapte namen uniek te houden).
+function shortHash(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+function customId(name) {
+  const slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "product";
+  return "eigen:" + (slug.length > MAX_SLUG ? slug.slice(0, MAX_SLUG).replace(/-$/, "") + "-" + shortHash(slug) : slug);
+}
+
+// Eigen producten met een te lange naam (bijv. een heel geplakt lijstje in de zoekbalk) gaven
+// sleutels die Firebase weigert ("invalid nested entity"). Geef ze een korte id, overal waar ze
+// voorkomen, en ruim eigen producten op die nergens meer gebruikt worden.
+function repairCustom(st) {
+  const custom = st.custom || {};
+  const rename = {};
+  const fixed = {};
+  for (const [id, c] of Object.entries(custom)) {
+    let name = String(c?.name || id.replace(/^eigen:/, "")).trim();
+    if (name.length > MAX_CUSTOM_NAME) name = name.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
+    const newId = id.length > MAX_SLUG + 20 ? customId(name) : id;
+    if (newId !== id) rename[id] = newId;
+    fixed[newId] = { ...c, name };
+  }
+  const ren = (id) => rename[id] || id;
+  const keys = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [ren(k), v]));
+  if (Object.keys(rename).length) {
+    st.usual = keys(st.usual);
+    st.cart = keys(st.cart);
+    st.checked = keys(st.checked);
+    st.pantry = keys(st.pantry);
+    if (st.scan) st.scan = { ...st.scan, seen: keys(st.scan.seen) };
+    st.proposals = (st.proposals || []).map((p) => ({ ...p, id: ren(p.id) }));
+    st.history = (st.history || []).map((h) => ({ ...h, items: keys(h.items) }));
+    st.recipes = (st.recipes || []).map((r) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ ...i, id: ren(i.id) })) }));
+    st.storeLinks = Object.fromEntries(Object.entries(st.storeLinks || {}).map(([sid, m]) => [sid, keys(m)]));
+    if (st.orderActive) st.orderActive = ren(st.orderActive);
+  }
+  // Alleen eigen producten bewaren die ergens nog gebruikt worden.
+  const used = new Set([
+    ...Object.keys(st.usual || {}), ...Object.keys(st.cart || {}), ...Object.keys(st.pantry || {}),
+    ...(st.proposals || []).map((p) => p.id),
+    ...(st.history || []).flatMap((h) => Object.keys(h.items || {})),
+    ...(st.recipes || []).flatMap((r) => (r.ingredients || []).map((i) => i.id)),
+  ]);
+  st.custom = Object.fromEntries(Object.entries(fixed).filter(([id]) => used.has(id)));
+  return st;
 }
 
 let state = load();
@@ -197,8 +252,9 @@ function item(id) {
 }
 
 function addCustom(name) {
-  const clean = name.trim();
-  const id = "eigen:" + norm(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  let clean = name.trim().replace(/\s+/g, " ");
+  if (clean.length > MAX_CUSTOM_NAME) clean = clean.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
+  const id = customId(clean);
   state.custom[id] = { name: clean.charAt(0).toUpperCase() + clean.slice(1) };
   return id;
 }
@@ -595,10 +651,7 @@ function renderScan() {
     <div class="card tint-lavender">
       <h2>Foto's van koelkast en voorraad</h2>
       <p class="muted">Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.</p>
-      <label class="photo-drop">
-        <input type="file" accept="image/*" capture="environment" multiple data-input="photos">
-        <span>Foto maken of kiezen<br><span class="small muted">${ui.photos.length ? ui.photos.length + " foto('s) gekozen" : "Je kunt meerdere foto's kiezen"}</span></span>
-      </label>
+      ${photoPicker("photos", ui.photos.length)}
       ${ui.photos.length ? `<div class="thumbs">${ui.photos.map((p, i) => `
         <div class="thumb"><img src="${p.dataUrl}" alt="Foto ${i + 1}"><button type="button" data-action="remove-photo" data-id="${i}" aria-label="Verwijder foto">×</button></div>`).join("")}</div>` : ""}
       <div class="spacer"></div>
@@ -1221,10 +1274,8 @@ function renderRecipeImport() {
       <label class="field-label" for="import-url">Link naar het recept</label>
       <input id="import-url" type="url" inputmode="url" autocomplete="off" data-input="import-url" placeholder="https://..." value="${esc(ui.importUrl || "")}">
       <div class="spacer"></div>
-      <label class="photo-drop" style="min-height:110px">
-        <input type="file" accept="image/*" capture="environment" multiple data-input="import-photos">
-        <span>Of maak een foto</span>
-      </label>
+      <p class="field-label">Of foto's van een kookboek</p>
+      ${photoPicker("import-photos", ui.importPhotos.length)}
       ${ui.importPhotos.length ? `<div class="thumbs">${ui.importPhotos.map((p, i) => `
         <div class="thumb"><img src="${p.dataUrl}" alt="Foto ${i + 1}"><button type="button" data-action="remove-import-photo" data-id="${i}" aria-label="Verwijder foto">×</button></div>`).join("")}</div>` : ""}
       <div class="spacer"></div>
@@ -1329,11 +1380,49 @@ function changeQty(scope, id, delta) {
   }
 }
 
-async function handlePhotos(files) {
-  for (const f of files) {
-    try { ui.photos.push(await fileToJpegBase64(f)); } catch (e) { toast(e.message); }
+const MAX_PHOTOS = { photos: 10, "import-photos": 6 };
+
+// Twee knoppen: camera (één foto) en fotobibliotheek (meerdere tegelijk, ook Google Foto's op Android).
+// Met "capture" opent de telefoon direct de camera en kun je niet meerdere foto's kiezen; daarom apart.
+function photoPicker(kind, current) {
+  const max = MAX_PHOTOS[kind];
+  const full = current >= max;
+  const busy = ui.photoBusy === kind;
+  return `
+    <div class="photo-pick">
+      <label class="photo-drop ${full || busy ? "disabled" : ""}">
+        <input type="file" accept="image/*" capture="environment" data-input="${kind}" ${full || busy ? "disabled" : ""}>
+        <span>Foto maken<br><span class="small muted">met de camera</span></span>
+      </label>
+      <label class="photo-drop ${full || busy ? "disabled" : ""}">
+        <input type="file" accept="image/*" multiple data-input="${kind}" ${full || busy ? "disabled" : ""}>
+        <span>Uit je fotobibliotheek<br><span class="small muted">meerdere tegelijk</span></span>
+      </label>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">${busy
+      ? `<span class="spinner"></span> Foto's verwerken (${ui.photoProgress})`
+      : current ? `${current} van max. ${max} foto's gekozen${full ? ". Haal er een weg om meer toe te voegen." : ". Je kunt er nog meer bij zetten."}` : `Maximaal ${max} foto's.`}</p>`;
+}
+
+// Voegt gekozen foto's toe aan een lijst (ui.photos of ui.importPhotos), met een maximum.
+async function addPhotos(kind, files) {
+  const list = kind === "photos" ? ui.photos : ui.importPhotos;
+  if (kind === "import-photos") {
+    // Al getypte link en tekst bewaren; render() tekent het scherm opnieuw.
+    ui.importUrl = app.querySelector('[data-input="import-url"]')?.value ?? ui.importUrl;
+    ui.importText = app.querySelector('[data-input="import-text"]')?.value ?? ui.importText;
   }
-  ui.scanError = "";
+  const room = MAX_PHOTOS[kind] - list.length;
+  const chosen = files.filter((f) => !f.type || f.type.startsWith("image/")).slice(0, Math.max(0, room));
+  if (files.length > chosen.length) toast(`Maximaal ${MAX_PHOTOS[kind]} foto's; de eerste ${chosen.length} zijn toegevoegd`);
+  ui.photoBusy = kind;
+  for (let i = 0; i < chosen.length; i++) {
+    ui.photoProgress = `${i + 1} van ${chosen.length}`;
+    render();
+    try { list.push(await fileToJpegBase64(chosen[i])); } catch (e) { toast(e.message); }
+  }
+  ui.photoBusy = null;
+  if (kind === "photos") ui.scanError = ""; else ui.importError = "";
   render();
 }
 
@@ -1734,7 +1823,12 @@ document.addEventListener("keydown", (ev) => {
 
 document.addEventListener("change", async (ev) => {
   const kind = ev.target.dataset.input;
-  if (kind === "photos" && ev.target.files?.length) handlePhotos([...ev.target.files]);
+  if ((kind === "photos" || kind === "import-photos") && ev.target.files?.length) {
+    const files = [...ev.target.files];
+    ev.target.value = ""; // dezelfde foto later opnieuw kunnen kiezen
+    await addPhotos(kind, files);
+    return;
+  }
   if (kind === "health-limit") {
     const v = Number(String(ev.target.value).replace(",", "."));
     if (Number.isFinite(v) && v >= 0) {
@@ -1742,16 +1836,10 @@ document.addEventListener("change", async (ev) => {
       save(); render();
     }
   }
-  if (kind === "import-photos" && ev.target.files?.length) {
-    for (const f of ev.target.files) {
-      try { ui.importPhotos.push(await fileToJpegBase64(f)); } catch (e) { toast(e.message); }
-    }
-    render();
-  }
   if (kind === "import" && ev.target.files?.[0]) {
     try {
       const data = JSON.parse(await ev.target.files[0].text());
-      state = { ...defaultState(), ...data, apiKey: state.apiKey, theme: state.theme, onboarded: true };
+      state = repairCustom({ ...defaultState(), ...data, apiKey: state.apiKey, theme: state.theme, onboarded: true });
       save(); toast("Gegevens geïmporteerd"); render();
     } catch { toast("Dit bestand kon niet worden gelezen"); }
   }
