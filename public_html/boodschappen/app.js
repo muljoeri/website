@@ -15,7 +15,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "24";
+const APP_VERSION = "25";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -812,6 +812,15 @@ function renderStepper() {
         <span class="num">${i + 1}</span>${label}</button>`).join("")}</nav>`;
 }
 
+// Op een smal scherm past de stappenbalk niet: schuif hem zo dat de huidige stap te zien is.
+function showActiveStep() {
+  const bar = app.querySelector(".stepper");
+  const pill = bar && bar.querySelector(".step-pill.active");
+  if (!pill) return;
+  const left = pill.offsetLeft - bar.offsetLeft;
+  bar.scrollLeft = Math.max(0, left - (bar.clientWidth - pill.offsetWidth) / 2);
+}
+
 function renderScan() {
   const usualIds = Object.keys(state.usual);
   const seen = state.scan.seen;
@@ -879,6 +888,38 @@ function computeProposals() {
   state.proposals = out;
 }
 
+// Opnieuw berekenen (bijv. nadat de foto's zijn herkend), maar aantallen die je al aanpaste blijven staan.
+function refreshProposals() {
+  const before = Object.fromEntries((state.proposals || []).map((p) => [p.id, p.qty]));
+  computeProposals();
+  for (const p of state.proposals) if (p.id in before) p.qty = before[p.id];
+}
+
+// Producten op de lijst waarvan er volgens de foto's nog genoeg in huis is.
+function cartItemsInStock() {
+  const kept = new Set(state.scan.kept || []);
+  return Object.keys(state.cart).filter((id) => state.cart[id] > 0 && state.scan.seen[id] === "ruim" && !kept.has(id));
+}
+
+// Melding in Aanvullen en Lijst terwijl de foto's nog worden herkend, of als de lijst al klaar was.
+function scanNotes() {
+  if (ui.scanning) {
+    return `<div class="card tint-lavender"><p class="small" style="margin:0"><span class="spinner"></span> Je foto's worden nog herkend. Daarna worden de voorstellen bijgewerkt.</p></div>`;
+  }
+  const have = cartItemsInStock();
+  if (!have.length) return "";
+  return `
+    <div class="card tint-butter">
+      <h3>Nog in huis volgens je foto's</h3>
+      <p class="small">Van ${have.length === 1 ? "dit product" : "deze producten"} op je lijst is er nog genoeg:
+        <strong>${have.map((id) => esc(item(id).name)).join(", ")}</strong>.</p>
+      <div class="btn-row">
+        <button type="button" class="btn small primary" data-action="drop-in-stock">Van de lijst halen</button>
+        <button type="button" class="btn small ghost" data-action="keep-in-stock">Laten staan</button>
+      </div>
+    </div>`;
+}
+
 function renderAanvullen() {
   const props = state.proposals;
   const forUsual = suggestForUsual(state.history, state.usual);
@@ -888,6 +929,7 @@ function renderAanvullen() {
       <h2>Aanvullen</h2>
       <p class="muted">Deze producten koop je normaal, maar ze zijn (bijna) op of niet gezien. Hoeveel wil je bestellen? Zet op 0 als het niet nodig is.</p>
     </div>
+    ${scanNotes()}
     <div class="card">
       ${props.length ? `<div class="rows">${props.map((p) => `
           <div class="row ${p.qty === 0 ? "off" : ""}">
@@ -974,6 +1016,7 @@ function renderLijst() {
       <div class="spacer"></div>
       <button type="button" class="btn small" data-action="section" data-id="recipes">Ingrediënten uit een recept toevoegen</button>
     </div>
+    ${scanNotes()}
     <div class="card">
       ${ids.length ? groupedRows("cart", state.cart, (id) => (state.usual[id] ? "vast" : ""))
         : `<div class="empty">Je lijst is nog leeg.</div>`}
@@ -2015,6 +2058,7 @@ function render() {
       ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderScan)()}`}`;
   }
   app.innerHTML = html + agentPopup();
+  showActiveStep();
   queueMicrotask(bridgeTick);
   queueMicrotask(agentDoneTick);
   if (ui.refocus) {
@@ -2114,13 +2158,15 @@ async function recognize() {
       }
     }
     state.scan = { seen: newSeen, extra: [...new Set(extra)] };
+    if (state.proposals.length) refreshProposals();
     for (const s of seen) {
       if (s.product_id && PRODUCT_BY_ID[s.product_id]) {
         state.pantry[s.product_id] = { level: s.level === "ruim" ? "ruim" : "weinig", date: Date.now(), source: "foto" };
       }
     }
     save();
-    toast(`${seen.length} producten herkend`);
+    const have = cartItemsInStock().length;
+    toast(`${seen.length} producten herkend${have ? `. ${have} ${have === 1 ? "product" : "producten"} op je lijst ${have === 1 ? "is" : "zijn"} nog in huis: kijk bij Aanvullen of Lijst.` : ""}`);
   } catch (e) {
     ui.scanError = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Herkennen mislukt.");
   }
@@ -2227,7 +2273,7 @@ document.addEventListener("click", async (ev) => {
     case "open-settings": ui.view = "settings"; window.scrollTo(0, 0); break;
     case "close-settings": ui.view = "main"; window.scrollTo(0, 0); break;
     case "goto":
-      if (id === "aanvullen" && !state.proposals.length) computeProposals();
+      if (id === "aanvullen") refreshProposals();
       state.step = id; window.scrollTo(0, 0); break;
     case "remove-photo": ui.photos.splice(Number(id), 1); break;
     case "recognize": recognize(); return;
@@ -2239,7 +2285,17 @@ document.addEventListener("click", async (ev) => {
       }
       break;
     case "reset-scan": state.scan = { seen: {}, extra: [] }; break;
-    case "to-aanvullen": computeProposals(); state.step = "aanvullen"; window.scrollTo(0, 0); break;
+    case "drop-in-stock": {
+      const have = cartItemsInStock();
+      for (const pid of have) { delete state.cart[pid]; delete state.checked[pid]; }
+      for (const pr of state.proposals) if (have.includes(pr.id)) pr.qty = 0;
+      toast(`${have.length} ${have.length === 1 ? "product" : "producten"} van je lijst gehaald`);
+      break;
+    }
+    case "keep-in-stock":
+      state.scan = { ...state.scan, kept: [...new Set([...(state.scan.kept || []), ...cartItemsInStock()])] };
+      break;
+    case "to-aanvullen": refreshProposals(); state.step = "aanvullen"; window.scrollTo(0, 0); break;
     case "props-all":
       for (const p of state.proposals) p.qty = state.usual[p.id] || 1;
       break;
