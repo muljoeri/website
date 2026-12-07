@@ -12,7 +12,7 @@ const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").tri
 const SYNONYMS = {
   melk: "halfvolle-melk", brood: "volkorenbrood", kaas: "jonge-kaas", kaasje: "jonge-kaas",
   kip: "kipfilet", gehakt: "rundergehakt", rijst: "witte-rijst", ei: "eieren", eitjes: "eieren", eiers: "eieren",
-  banaan: "bananen", appel: "appels", peer: "peren", tomaat: "tomaten", ui: "uien", uitjes: "uien",
+  banaan: "bananen", appel: "appels", peer: "peren", tomaat: "tomaten", trostomaten: "tomaten", trostomaat: "tomaten", roma: "tomaten", ui: "uien", uitjes: "uien",
   aardappel: "aardappelen", aardappels: "aardappelen", piepers: "aardappelen", wortel: "wortels", wortelen: "wortels",
   peen: "wortels", boter: "roomboter", margarine: "plantaardige-boter", wcpapier: "wc-papier", "wc papier": "wc-papier",
   "wc-papier": "wc-papier", "toilet papier": "wc-papier", wcrollen: "wc-papier", keukenpapier: "keukenrol",
@@ -191,4 +191,22 @@ export function parseShoppingText(text, diets = []) {
     }
     return { line, name, qty, id: product ? product.id : null };
   });
+}
+
+// Woorden in winkelnamen die niets zeggen over welk product het is ("AH Biologisch Komkommer").
+const STORE_NOISE = new Set(["ah", "jumbo", "plus", "picnic", "biologisch", "biologische", "bio", "terra", "excellent",
+  "basic", "gwoon", "huismerk", "eetrijp", "vers", "verse", "de", "het", "een", "en", "met", "mix", "voordeelverpakking"]);
+
+// Catalogusproduct bij een productnaam van een winkel, of null. Probeert eerst de langste
+// aaneengesloten woordreeks, zodat "Campina halfvolle melk" op halfvolle melk uitkomt.
+export function matchStoreProduct(name) {
+  const words = norm(String(name || "")).replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .filter((w) => w && !STORE_NOISE.has(w) && !/^\d/.test(w));
+  for (let len = Math.min(words.length, 5); len > 0; len--) {
+    for (let start = 0; start + len <= words.length; start++) {
+      const m = bestMatch(words.slice(start, start + len).join(" "), []);
+      if (m) return m;
+    }
+  }
+  return null;
 }

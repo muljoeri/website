@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; width: 300px; margin: 0; padding: 14px; color: #2d2a3e; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { margin: 6px 0; }
+  .muted { color: #6b6780; font-size: 12px; }
+  button { display: block; width: 100%; margin-top: 8px; padding: 9px; border: 0; border-radius: 999px; background: #e9e4fb; font: inherit; cursor: pointer; }
+  button.primary { background: #b8a9ef; font-weight: 600; }
+  button:disabled { opacity: .5; }
+  label { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; }
+  ul { margin: 6px 0; padding-left: 18px; max-height: 160px; overflow: auto; font-size: 12px; }
+  .err { color: #a33; }
+</style>
+</head>
+<body>
+  <h1>Mulkuik koppeling</h1>
+  <p class="muted">Leest je AH-winkelmandje uit als je in Mulkuik je bestelling afrondt. Houd Mulkuik open in een tabblad. De extensie bestelt en betaalt niets.</p>
+  <p id="status" class="muted"></p>
+  <button id="test" class="primary">Test: lees mijn mandje</button>
+  <div id="out"></div>
+  <label><input type="checkbox" id="fg"> Mandje zichtbaar openen tijdens het lezen</label>
+  <button id="diag">Kopieer diagnose (voor als het niet werkt)</button>
+  <script src="popup.js"></script>
+</body>
+</html>
