@@ -17,41 +17,48 @@ Dat doe je daarna zelf, op ah.nl of in de AH-app (het mandje is hetzelfde).
 - Deze map (`tools/ah-bot`) op je computer. Download de repository als zip via de groene
   knop **Code > Download ZIP** op GitHub en pak hem uit, of gebruik `git clone`.
 
-## Eenmalig installeren
+## Windows: dubbelklikken (makkelijkst)
 
-Open een terminal (Mac: Terminal, Windows: PowerShell) in deze map en voer uit:
+1. Installeer eenmalig [Node.js](https://nodejs.org) (de LTS-versie, gewoon doorklikken).
+2. Maak in Mulkuik je lijst, ga naar **Bestellen**, kies **Albert Heijn**, open
+   **Laten doen door de AH-bot** en tik op **Download lijst voor de bot**. Doe dit op je computer,
+   dan komt het bestand in je map Downloads.
+3. Dubbelklik in deze map op **Start AH-bot.bat**.
+   - De eerste keer installeert hij zichzelf (een paar minuten).
+   - Windows kan waarschuwen dat het een onbekend bestand is: kies *Meer informatie* en
+     *Toch uitvoeren*.
+   - Hij pakt zelf de nieuwste lijst uit Downloads en laat zien van wanneer die is.
+4. Er opent een browservenster met ah.nl. **De eerste keer log je daar zelf in** (ook een eventuele
+   code per sms of mail). Ga dan terug naar het zwarte venster en druk op Enter.
+5. Kijk mee. Aan het eind zie je wat is toegevoegd, wat al in je mandje lag en wat is
+   overgeslagen of mislukt.
+6. Controleer je mandje en rond de bestelling zelf af, op ah.nl of in de AH-app.
+
+Je computer moet aan blijven zolang de bot bezig is (een paar minuten). Daarna niet meer.
+
+## Mac of Linux, of via de terminal
+
+Eenmalig, in een terminal in deze map:
 
 ```
 npm install
 npx playwright install chromium
 ```
 
-## Elke keer dat je boodschappen doet
+Daarna elke keer:
 
-1. Maak in Mulkuik je lijst en ga naar **Bestellen**. Kies **Albert Heijn**.
-2. Open **Laten doen door de AH-bot** en tik op **Download lijst voor de bot**.
-   Doe dit op je computer (Mulkuik synchroniseert je lijst), dan staat het bestand
-   `mulkuik-ah.json` meteen in je map Downloads.
-3. Start de bot met dat bestand, bijvoorbeeld:
+```
+node bot.mjs
+```
 
-   ```
-   node bot.mjs ~/Downloads/mulkuik-ah.json
-   ```
-
-   Op Windows: `node bot.mjs "$HOME\Downloads\mulkuik-ah.json"`
-
-4. Er opent een browservenster met ah.nl. **De eerste keer log je daar zelf in**
-   (ook een eventuele code per sms of mail vul je zelf in). Ga dan terug naar de terminal
-   en druk op Enter. De bot onthoudt dat je bent ingelogd voor de volgende keer.
-5. Kijk mee. Aan het eind zie je wat er is toegevoegd, wat al in je mandje lag en wat
-   is overgeslagen of mislukt.
-6. Controleer je mandje en rond de bestelling zelf af.
+Zonder bestandsnaam pakt de bot de nieuwste `mulkuik-ah*.json` uit je map Downloads.
+Je kunt ook een bestand meegeven: `node bot.mjs pad/naar/mulkuik-ah.json`.
 
 ### Opties
 
 - `--zoek`: producten die je niet aan AH hebt gekoppeld laat de bot zoeken op ah.nl. Hij neemt
   dan het eerste zoekresultaat met een toevoegknop. Dat is niet altijd het product dat je bedoelt,
-  dus kijk die extra goed na. Zonder deze optie slaat de bot ze over.
+  dus kijk die extra goed na. Zonder deze optie vraagt de bot het je bij de start.
 - `--chrome`: gebruik je eigen Google Chrome in plaats van de meegeleverde browser.
 
 ## Tips

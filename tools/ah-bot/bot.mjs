@@ -3,19 +3,21 @@
 // Hij bestelt, betaalt en kiest geen bezorgmoment. Draait in een zichtbaar browservenster
 // op je eigen computer; je logt de eerste keer zelf in en de sessie blijft bewaard in ./profiel.
 //
-// Gebruik: node bot.mjs mulkuik-ah.json [--zoek] [--chrome]
+// Gebruik: node bot.mjs [mulkuik-ah.json] [--zoek] [--chrome]
+//   zonder bestand pakt de bot de nieuwste mulkuik-ah*.json uit je map Downloads
 //   --zoek    producten zonder gekoppelde AH-link zoeken en het eerste zoekresultaat nemen
 //   --chrome  je geïnstalleerde Google Chrome gebruiken in plaats van de meegeleverde browser
 
 import { chromium } from "playwright";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const file = args.find((a) => !a.startsWith("--"));
+let file = args.find((a) => !a.startsWith("--"));
 const opts = { zoek: args.includes("--zoek"), chrome: args.includes("--chrome") };
 // Alleen voor testen tegen een nagebootste site; normaal altijd ah.nl.
 const BASE = (process.env.MULKUIK_AH_BASE || "https://www.ah.nl").replace(/\/$/, "");
@@ -47,7 +49,32 @@ function fail(msg) {
 
 // ---------- Lijst inlezen ----------
 
-if (!file) fail("Geef het lijstbestand uit Mulkuik mee, bijvoorbeeld: node bot.mjs mulkuik-ah.json");
+// Nieuwste mulkuik-ah*.json in Downloads (de browser maakt er "mulkuik-ah (1).json" e.d. van).
+function newestList() {
+  const home = os.homedir();
+  const dirs = [process.env.MULKUIK_DOWNLOADS, path.join(home, "Downloads"), path.join(home, "OneDrive", "Downloads")].filter(Boolean);
+  let best = null;
+  for (const dir of new Set(dirs)) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const n of names) {
+      if (!/^mulkuik-ah.*\.json$/i.test(n)) continue;
+      const f = path.join(dir, n);
+      const t = fs.statSync(f).mtimeMs;
+      if (!best || t > best.t) best = { f, t };
+    }
+  }
+  return best;
+}
+
+if (!file) {
+  const found = newestList();
+  if (!found) fail("Geen lijst gevonden in je map Downloads. Tik in Mulkuik bij Bestellen (Albert Heijn) op 'Download lijst voor de bot' en start de bot opnieuw.");
+  file = found.f;
+  const when = new Date(found.t).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  console.log(`Lijst: ${file}\nGedownload: ${when}`);
+  if (Date.now() - found.t > 24 * 3600 * 1000) console.log("Let op: deze lijst is ouder dan een dag. Download hem opnieuw als je lijst is veranderd.");
+}
 let list;
 try { list = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { fail(`Kan ${file} niet lezen: ${e.message}`); }
 if (list?.store !== "ah" || !Array.isArray(list.items)) fail("Dit is geen AH-lijst uit Mulkuik. Kies bij Bestellen Albert Heijn en download de lijst opnieuw.");
@@ -153,6 +180,10 @@ async function addFromSearch(page, item) {
 // ---------- Uitvoeren ----------
 
 const linked = items.filter((i) => i.url).length;
+if (!opts.zoek && linked < items.length) {
+  const a = (await ask(`\n${items.length - linked} van de ${items.length} producten zijn niet aan AH gekoppeld. Zal ik die opzoeken en het eerste zoekresultaat nemen? (j/n, Enter = nee): `)).trim().toLowerCase();
+  opts.zoek = a === "j" || a === "ja";
+}
 console.log(`\nMulkuik AH-bot: ${items.length} producten (${linked} gekoppeld${opts.zoek ? ", de rest via zoeken" : ", de rest sla ik over"}).`);
 console.log("De bot legt alleen producten in je mandje. Bestellen en betalen doe je zelf.\n");
 

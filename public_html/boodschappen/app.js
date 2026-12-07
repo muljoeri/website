@@ -1110,7 +1110,7 @@ function botCard(store) {
       <p class="small">Een programmaatje op je eigen computer legt de producten in je mandje op ah.nl. Bestellen en betalen doe je zelf. Het werkt niet op je telefoon.</p>
       <ol class="steps small">
         <li>Open Mulkuik op je computer (je lijst is gedeeld) en tik op <strong>Download lijst voor de bot</strong>.</li>
-        <li>Start de bot met dat bestand. <a href="https://github.com/muljoeri/website/tree/master/tools/ah-bot#readme" target="_blank" rel="noopener">Uitleg en installatie</a></li>
+        <li>Start de bot (Windows: dubbelklik op <strong>Start AH-bot.bat</strong>); hij pakt zelf de nieuwste lijst uit Downloads. <a href="https://github.com/muljoeri/website/tree/master/tools/ah-bot#readme" target="_blank" rel="noopener">Uitleg en installatie</a></li>
         <li>De eerste keer log je zelf in in het venster dat opent. Daarna onthoudt de bot dat.</li>
       </ol>
       <p class="small muted">Koppel je producten aan AH (knop Koppel bij een product), dan pakt de bot precies dat product. Niet gekoppelde producten slaat hij over, tenzij je hem laat zoeken.</p>
