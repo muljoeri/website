@@ -14,6 +14,8 @@ import {
 
 /* ---------- Opslag ---------- */
 
+// Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
+const APP_VERSION = "22";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1094,7 +1096,7 @@ function agentCard(store) {
       <summary><strong>Laten doen door Claude</strong></summary>
       <p class="small">Claude kan je mandje bij ${esc(store.name)} vullen in Chrome op je computer (Claude in Chrome), ook als je de opdracht vanaf je telefoon geeft. Afrekenen en betalen doe je zelf.</p>
       <ol class="steps small">
-        <li>Tik op <strong>Open in Claude</strong>. Claude opent met de opdracht al ingevuld (en hij staat ook op je klembord).</li>
+        <li>Tik op <strong>Open in Claude</strong>. De opdracht staat dan op je klembord: plak hem in Claude (lang drukken, Plakken). Soms staat hij er al in.</li>
         <li>Zorg dat Claude je computer met Chrome mag gebruiken en dat je daar bent ingelogd bij ${esc(store.name)}.</li>
         <li>Verstuur de opdracht en ga gerust terug naar Mulkuik.</li>
         <li>Controleer daarna je mandje en reken zelf af.</li>
@@ -1411,7 +1413,10 @@ async function buildCartReview(cartItems, warn) {
       if (used.has(id)) continue;
       const lw = cartWords(item(id).name);
       if (!lw.length) continue;
-      const score = lw.filter((w) => cw.some((x) => x.startsWith(w) || w.startsWith(x))).length / lw.length;
+      const hit = (w) => cw.some((x) => x.startsWith(w) || w.startsWith(x));
+      // Het zelfstandig naamwoord (laatste woord) moet kloppen: "volkoren crackers" is geen "volkoren spaghetti".
+      if (!hit(lw[lw.length - 1])) continue;
+      const score = lw.filter(hit).length / lw.length;
       if (score > bestScore) { best = id; bestScore = score; }
     }
     if (best && bestScore >= 0.5) pair(i, best);
@@ -1641,6 +1646,7 @@ function renderSettings() {
       </div>
       <hr>
       <button type="button" class="btn small ghost" data-action="reset-all">Alles wissen, ook het geheugen</button>
+      <p class="small muted" style="margin-top:12px">Versie ${APP_VERSION}</p>
     </div>`;
 }
 
@@ -2217,7 +2223,7 @@ document.addEventListener("click", async (ev) => {
       const prefilled = !!claudeLink(text);
       // Ook op het klembord, voor als de Claude-app de ingevulde tekst niet overneemt.
       try { await navigator.clipboard.writeText(text); } catch { /* geen toegang tot klembord */ }
-      toast(prefilled ? "Claude opent met je opdracht. Staat hij er niet in? Plak hem dan." : "Lange lijst: de opdracht staat op je klembord. Plak hem in Claude.");
+      toast(prefilled ? "Opdracht gekopieerd. Staat hij niet in Claude? Lang drukken en Plakken." : "Opdracht gekopieerd. Plak hem in Claude: lang drukken en Plakken.");
       return;
     }
     case "copy-agent":
