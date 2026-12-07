@@ -3,7 +3,7 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "boodschappen-v5";
+const CACHE = "boodschappen-v6";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
   "sync.js", "firebase-config.js", "manifest.webmanifest",

@@ -82,8 +82,10 @@ const RECIPE_SCHEMA = {
   additionalProperties: false,
 };
 
-// Haal een recept uit geplakte tekst en/of foto's (bijvoorbeeld een kookboekpagina).
-export async function extractRecipe(apiKey, { text = "", images = [] }) {
+// Haal een recept uit een link, geplakte tekst en/of foto's (bijvoorbeeld een kookboekpagina).
+// Bij een link haalt Claude de pagina zelf op met de web_fetch-tool: de browser kan andere
+// websites niet direct lezen.
+export async function extractRecipe(apiKey, { url = "", text = "", images = [] }) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
@@ -92,25 +94,53 @@ export async function extractRecipe(apiKey, { text = "", images = [] }) {
     {
       type: "text",
       text:
-        "Haal het recept uit de foto('s) en/of de tekst hieronder. Vertaal naar het Nederlands als dat nodig is. " +
+        (url
+          ? `Haal met de web_fetch-tool deze receptpagina op: ${url}\n` +
+            "Gebruik alleen het recept op die pagina, niet reacties of andere recepten die erbij staan. " +
+            "Lukt het ophalen niet, of staat er geen recept op de pagina, geef dan een lege lijst ingrediënten terug.\n\n"
+          : "Haal het recept uit de foto('s) en/of de tekst hieronder. ") +
+        "Vertaal naar het Nederlands als dat nodig is. " +
         "Koppel elk ingrediënt aan het best passende id uit de catalogus (gebruik een lege product_id als niets past). " +
         "Laat water weg. Schat per ingrediënt hoeveel verpakkingen uit de catalogus nodig zijn.\n\n" +
         (text ? "Recepttekst:\n" + text + "\n\n" : "") +
         "Catalogus:\n" + catalogText,
     },
   ];
-  const response = await client.beta.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: { type: "json_schema", schema: RECIPE_SCHEMA } },
-    messages: [{ role: "user", content }],
-  });
+  const messages = [{ role: "user", content }];
+  let response;
+  let fetchFailed = false;
+  // Een server-tool kan halverwege pauzeren (pause_turn); stuur het antwoord dan terug om verder te gaan.
+  for (let round = 0; round < 4; round++) {
+    response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      ...(url ? { tools: [{ type: "web_fetch_20260318", name: "web_fetch" }] } : {}),
+      output_config: { effort: "medium", format: { type: "json_schema", schema: RECIPE_SCHEMA } },
+      messages,
+    });
+    for (const b of response.content) {
+      if (b.type === "web_fetch_tool_result" && /error/.test(b.content?.type || "")) fetchFailed = true;
+    }
+    if (response.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: response.content });
+  }
   if (response.stop_reason === "refusal") throw new Error("Dit recept kon niet worden gelezen.");
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
-  return JSON.parse(textBlock.text);
+  if (response.stop_reason === "pause_turn") throw new Error("Het ophalen duurde te lang. Probeer het nog een keer.");
+  // Het laatste tekstblok is het JSON-antwoord; ervoor kan nog een korte toelichting staan.
+  const texts = response.content.filter((b) => b.type === "text").map((b) => b.text).reverse();
+  let recipe = null;
+  for (const t of texts) {
+    try { recipe = JSON.parse(t); break; } catch { /* volgende proberen */ }
+  }
+  if (!recipe) throw new Error("Geen antwoord ontvangen.");
+  if (url && !recipe.ingredients?.length) {
+    throw new Error(fetchFailed
+      ? "Deze website kon niet worden geopend. Kopieer de tekst van het recept en plak die hieronder."
+      : "Op deze pagina is geen recept gevonden. Kopieer de tekst van het recept en plak die hieronder.");
+  }
+  return recipe;
 }
 
 export async function recognizeProducts(apiKey, images) {

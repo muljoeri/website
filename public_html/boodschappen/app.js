@@ -995,7 +995,7 @@ function renderRecipeList() {
       ${pantryEmpty ? `<p class="small"><span class="badge">Tip</span> Maak eerst foto's bij Boodschappen, stap 1. Of tik in een recept aan wat jullie al hebben.</p>` : ""}
       <div class="btn-row">
         <button type="button" class="btn primary" data-action="recipe-new">Nieuw recept</button>
-        ${state.apiKey ? `<button type="button" class="btn" data-action="recipe-import">Uit foto of tekst</button>` : ""}
+        <button type="button" class="btn" data-action="recipe-import">Uit link, foto of tekst</button>
       </div>
     </div>
     ${list.map(({ r, s }) => {
@@ -1050,7 +1050,7 @@ function renderRecipeDetail(r) {
       <div class="rows">${rows}</div>
     </div>
     ${r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
-    ${r.url ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
+    ${/^https?:\/\//i.test(r.url || "") ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
     <div class="btn-row">
       <button type="button" class="btn small" data-action="recipe-cooked">Gekookt</button>
       ${r.own
@@ -1102,30 +1102,45 @@ function renderRecipeImport() {
     <button type="button" class="btn small" data-action="recipe-back">Annuleren</button>
     <div class="spacer"></div>
     <div class="card tint-lavender">
-      <h2>Recept uit foto of tekst</h2>
-      <p class="muted">Maak een foto van een kookboekpagina, of plak de tekst van een recept van een website. Claude haalt de ingrediënten eruit; daarna kun je alles nog aanpassen.</p>
+      <h2>Recept toevoegen</h2>
+      <p class="muted">Plak de link van een recept op internet, maak een foto van een kookboekpagina, of plak de tekst. Claude haalt de ingrediënten eruit; daarna kun je alles nog aanpassen.</p>
+      ${state.apiKey ? "" : `<p class="small"><span class="badge rose">Let op</span> Hiervoor is een API-sleutel van Claude nodig. Vul die in bij <button type="button" class="btn small" data-action="open-settings">Instellingen</button>, onder Fotoherkenning.</p>`}
+      <label class="field-label" for="import-url">Link naar het recept</label>
+      <input id="import-url" type="url" inputmode="url" autocomplete="off" data-input="import-url" placeholder="https://..." value="${esc(ui.importUrl || "")}">
+      <div class="spacer"></div>
       <label class="photo-drop" style="min-height:110px">
         <input type="file" accept="image/*" capture="environment" multiple data-input="import-photos">
-        <span>Foto maken of kiezen</span>
+        <span>Of maak een foto</span>
       </label>
       ${ui.importPhotos.length ? `<div class="thumbs">${ui.importPhotos.map((p, i) => `
         <div class="thumb"><img src="${p.dataUrl}" alt="Foto ${i + 1}"><button type="button" data-action="remove-import-photo" data-id="${i}" aria-label="Verwijder foto">×</button></div>`).join("")}</div>` : ""}
       <div class="spacer"></div>
       <textarea data-input="import-text" rows="6" placeholder="Of plak hier de recepttekst">${esc(ui.importText || "")}</textarea>
       <div class="spacer"></div>
-      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing ? "disabled" : ""}>
-        ${ui.importing ? `<span class="spinner"></span> Bezig met lezen...` : "Recept ophalen"}</button>
+      <button type="button" class="btn primary block" data-action="recipe-extract" ${ui.importing || !state.apiKey ? "disabled" : ""}>
+        ${ui.importing ? `<span class="spinner"></span> ${ui.importUrl ? "Bezig met ophalen..." : "Bezig met lezen..."}` : "Recept ophalen"}</button>
       ${ui.importError ? `<p class="small"><span class="badge rose">Let op</span> ${esc(ui.importError)}</p>` : ""}
     </div>`;
 }
 
+// Haalt een link uit een veld of uit geplakte tekst ("Bekijk dit recept: https://...").
+function findUrl(s) {
+  const m = String(s || "").match(/https?:\/\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[).,;!?]+$/, "") : "";
+}
+
 async function importRecipe() {
-  const text = (app.querySelector('[data-input="import-text"]')?.value || "").trim();
+  let text = (app.querySelector('[data-input="import-text"]')?.value || "").trim();
+  const urlField = (app.querySelector('[data-input="import-url"]')?.value || "").trim();
+  let url = findUrl(urlField) || (urlField && !/\s/.test(urlField) && /\.[a-z]{2,}/i.test(urlField) ? "https://" + urlField.replace(/^\/+/, "") : "");
+  // Alleen een link in het tekstvak geplakt? Dan die link ophalen.
+  if (!url && text && findUrl(text) && text.replace(findUrl(text), "").trim().length < 40) { url = findUrl(text); text = ""; }
   ui.importText = text;
-  if (!text && !ui.importPhotos.length) { toast("Kies een foto of plak een recept"); return; }
+  ui.importUrl = url || urlField;
+  if (!url && !text && !ui.importPhotos.length) { toast("Plak een link, kies een foto of plak een recept"); return; }
   ui.importing = true; ui.importError = ""; render();
   try {
-    const r = await extractRecipe(state.apiKey, { text, images: ui.importPhotos });
+    const r = await extractRecipe(state.apiKey, { url, text, images: ui.importPhotos });
     const ingredients = [];
     for (const ing of r.ingredients) {
       let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
@@ -1136,8 +1151,8 @@ async function importRecipe() {
       if (existing) existing.amount = [existing.amount, ing.amount].filter(Boolean).join(" + ");
       else ingredients.push({ id, qty: Math.max(1, ing.packages || 1), amount: ing.amount || "" });
     }
-    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url: "" };
-    ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = "";
+    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url };
+    ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = ""; ui.importUrl = "";
     toast("Recept gelezen. Controleer het even.");
   } catch (e) {
     ui.importError = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Lezen mislukt.");
@@ -1481,7 +1496,7 @@ document.addEventListener("click", async (ev) => {
       break;
     case "recipes-unhide": state.hiddenRecipes = []; break;
     case "recipe-import":
-      ui.recipeMode = "import"; ui.importPhotos = []; ui.importError = ""; window.scrollTo(0, 0);
+      ui.recipeMode = "import"; ui.importPhotos = []; ui.importError = ""; ui.importUrl = ""; window.scrollTo(0, 0);
       break;
     case "remove-import-photo": ui.importPhotos.splice(Number(id), 1); break;
     case "recipe-extract": importRecipe(); return;
@@ -1573,6 +1588,20 @@ document.addEventListener("change", async (ev) => {
     } catch { toast("Dit bestand kon niet worden gelezen"); }
   }
 });
+
+// Gedeeld vanuit een andere app (Android: Delen -> Mulkuik): ?link=...&tekst=...&titel=...
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (!["link", "tekst", "titel"].some((k) => params.has(k))) return;
+  const url = findUrl(params.get("link")) || findUrl(params.get("tekst")) || findUrl(params.get("titel"));
+  for (const k of ["link", "tekst", "titel"]) params.delete(k);
+  const qs = params.toString();
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  if (!url || !state.onboarded) return;
+  ui.view = "main"; ui.section = "recipes"; ui.recipeMode = "import";
+  ui.importUrl = url; ui.importPhotos = []; ui.importError = "";
+  if (state.apiKey) setTimeout(importRecipe, 0); // meteen ophalen; de gebruiker deelde het zelf
+})();
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
