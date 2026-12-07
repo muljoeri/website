@@ -265,13 +265,37 @@ export const STORES = [
   },
 ];
 
+// Een winkel die de gebruiker zelf toevoegt: { id, name, site }. Geen prijsschatting;
+// zoeken gaat via Google binnen de website van de winkel (als die is opgegeven).
+export function makeCustomStore({ id, name, site }) {
+  const host = siteHost(site);
+  return {
+    id, name, custom: true, site: host,
+    factor: null, fee: null, minOrder: null,
+    feeNote: "Eigen winkel: geen prijsschatting",
+    hosts: host ? [host] : [],
+    search: host ? (q) => `https://www.google.com/search?q=${encodeURIComponent(`site:${host} ${q}`)}` : null,
+    appNote: host ? "" : `Zoek de producten op in de app of op de website van ${name}.`,
+  };
+}
+
+// "https://www.dirk.nl/boodschappen" of "dirk.nl" -> "dirk.nl"
+export function siteHost(site) {
+  const raw = String(site || "").trim();
+  if (!raw) return "";
+  try {
+    const host = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw).hostname.toLowerCase().replace(/^www\./, "");
+    return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ? host : "";
+  } catch { return ""; }
+}
+
 // Bij welke winkel hoort een link? Geeft de winkel terug, of null.
-export function storeForUrl(url) {
+export function storeForUrl(url, stores = STORES) {
   let u;
   try { u = new URL(url); } catch { return null; }
   if (!/^https?:$/.test(u.protocol)) return null;
   const host = u.hostname.toLowerCase();
-  return STORES.find((s) => (s.hosts || []).some((h) => host === h || host.endsWith("." + h))) || null;
+  return stores.find((s) => (s.hosts || []).some((h) => host === h || host.endsWith("." + h))) || null;
 }
 
 // Een zoek- of overzichtspagina is geen product.

@@ -459,3 +459,14 @@ a.btn { text-decoration: none; }
 .photo-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .photo-pick .photo-drop { min-height: 120px; padding: 14px; }
 .photo-drop.disabled { opacity: 0.5; cursor: default; }
+
+/* Eigen voedingswensen en winkels */
+.own-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.own-item { display: inline-flex; align-items: center; gap: 8px; background: var(--card); border: var(--border-w) solid var(--line); border-radius: 999px; padding: 6px 6px 6px 14px; font-size: 14px; font-weight: 600; }
+.own-item button { font: inherit; font-size: 13px; border: 0; border-radius: 999px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
+details.add-own { margin-top: 12px; }
+details.add-own summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.add-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.add-row input { flex: 1; min-width: 0; }
+.add-col { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.add-col .btn { align-self: flex-start; }

@@ -85,7 +85,7 @@ const RECIPE_SCHEMA = {
 // Haal een recept uit een link, geplakte tekst en/of foto's (bijvoorbeeld een kookboekpagina).
 // Bij een link haalt Claude de pagina zelf op met de web_fetch-tool: de browser kan andere
 // websites niet direct lezen.
-export async function extractRecipe(apiKey, { url = "", text = "", images = [] }) {
+export async function extractRecipe(apiKey, { url = "", text = "", images = [], diets = [] }) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
@@ -101,7 +101,10 @@ export async function extractRecipe(apiKey, { url = "", text = "", images = [] }
           : "Haal het recept uit de foto('s) en/of de tekst hieronder. ") +
         "Vertaal naar het Nederlands als dat nodig is. " +
         "Koppel elk ingrediënt aan het best passende id uit de catalogus (gebruik een lege product_id als niets past). " +
-        "Laat water weg. Schat per ingrediënt hoeveel verpakkingen uit de catalogus nodig zijn.\n\n" +
+        "Laat water weg. Schat per ingrediënt hoeveel verpakkingen uit de catalogus nodig zijn.\n" +
+        (diets.length ? `Voedingswensen van dit huishouden: ${diets.join(", ")}. Neem het recept over zoals het is, ` +
+          "maar kies bij een ingrediënt dat op meerdere catalogusproducten past de variant die het best bij deze wensen past.\n" : "") +
+        "\n" +
         (text ? "Recepttekst:\n" + text + "\n\n" : "") +
         "Catalogus:\n" + catalogText,
     },
