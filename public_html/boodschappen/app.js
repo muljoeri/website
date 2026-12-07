@@ -1057,7 +1057,8 @@ function agentText(store) {
     return `${i + 1}. ${state.cart[id]}x ${p.name}${p.unit ? ` (${p.unit})` : ""}${link ? ` - ${link.url}` : ""}`;
   });
   return [
-    `Wil je mijn boodschappen in mijn winkelmandje bij ${store.name} leggen? Gebruik ${site}. Ik ben daar ingelogd; is dat niet zo, stop dan en zeg het me.`,
+    `Wil je mijn boodschappen in mijn winkelmandje bij ${store.name} leggen? Gebruik ${site}.`,
+    `Gebruik daarvoor Google Chrome op mijn computer (Claude in Chrome), niet de ingebouwde browser van de Claude-app: in Chrome ben ik ingelogd bij ${store.name}. Is Chrome niet bereikbaar of ben ik daar niet ingelogd, stop dan en zeg het me.`,
     "",
     "Regels:",
     "- Leg alleen de producten hieronder in het mandje, in deze aantallen. Staat een product al in het mandje, zet het aantal dan op het aantal hieronder.",
