@@ -43,9 +43,64 @@ const defaultState = () => ({
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+    if (raw) return repairCustom({ ...defaultState(), ...JSON.parse(raw) });
   } catch (e) { /* kapotte opslag: begin opnieuw */ }
   return defaultState();
+}
+
+const MAX_CUSTOM_NAME = 80;
+const MAX_SLUG = 40;
+
+// Korte, vaste code voor een tekst (om afgekapte namen uniek te houden).
+function shortHash(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+function customId(name) {
+  const slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "product";
+  return "eigen:" + (slug.length > MAX_SLUG ? slug.slice(0, MAX_SLUG).replace(/-$/, "") + "-" + shortHash(slug) : slug);
+}
+
+// Eigen producten met een te lange naam (bijv. een heel geplakt lijstje in de zoekbalk) gaven
+// sleutels die Firebase weigert ("invalid nested entity"). Geef ze een korte id, overal waar ze
+// voorkomen, en ruim eigen producten op die nergens meer gebruikt worden.
+function repairCustom(st) {
+  const custom = st.custom || {};
+  const rename = {};
+  const fixed = {};
+  for (const [id, c] of Object.entries(custom)) {
+    let name = String(c?.name || id.replace(/^eigen:/, "")).trim();
+    if (name.length > MAX_CUSTOM_NAME) name = name.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
+    const newId = id.length > MAX_SLUG + 20 ? customId(name) : id;
+    if (newId !== id) rename[id] = newId;
+    fixed[newId] = { ...c, name };
+  }
+  const ren = (id) => rename[id] || id;
+  const keys = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [ren(k), v]));
+  if (Object.keys(rename).length) {
+    st.usual = keys(st.usual);
+    st.cart = keys(st.cart);
+    st.checked = keys(st.checked);
+    st.pantry = keys(st.pantry);
+    if (st.scan) st.scan = { ...st.scan, seen: keys(st.scan.seen) };
+    st.proposals = (st.proposals || []).map((p) => ({ ...p, id: ren(p.id) }));
+    st.history = (st.history || []).map((h) => ({ ...h, items: keys(h.items) }));
+    st.recipes = (st.recipes || []).map((r) => ({ ...r, ingredients: (r.ingredients || []).map((i) => ({ ...i, id: ren(i.id) })) }));
+    st.storeLinks = Object.fromEntries(Object.entries(st.storeLinks || {}).map(([sid, m]) => [sid, keys(m)]));
+    if (st.orderActive) st.orderActive = ren(st.orderActive);
+  }
+  // Alleen eigen producten bewaren die ergens nog gebruikt worden.
+  const used = new Set([
+    ...Object.keys(st.usual || {}), ...Object.keys(st.cart || {}), ...Object.keys(st.pantry || {}),
+    ...(st.proposals || []).map((p) => p.id),
+    ...(st.history || []).flatMap((h) => Object.keys(h.items || {})),
+    ...(st.recipes || []).flatMap((r) => (r.ingredients || []).map((i) => i.id)),
+  ]);
+  st.custom = Object.fromEntries(Object.entries(fixed).filter(([id]) => used.has(id)));
+  return st;
 }
 
 let state = load();
@@ -197,8 +252,9 @@ function item(id) {
 }
 
 function addCustom(name) {
-  const clean = name.trim();
-  const id = "eigen:" + norm(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  let clean = name.trim().replace(/\s+/g, " ");
+  if (clean.length > MAX_CUSTOM_NAME) clean = clean.slice(0, MAX_CUSTOM_NAME).replace(/\s\S*$/, "") + "...";
+  const id = customId(clean);
   state.custom[id] = { name: clean.charAt(0).toUpperCase() + clean.slice(1) };
   return id;
 }
@@ -1751,7 +1807,7 @@ document.addEventListener("change", async (ev) => {
   if (kind === "import" && ev.target.files?.[0]) {
     try {
       const data = JSON.parse(await ev.target.files[0].text());
-      state = { ...defaultState(), ...data, apiKey: state.apiKey, theme: state.theme, onboarded: true };
+      state = repairCustom({ ...defaultState(), ...data, apiKey: state.apiKey, theme: state.theme, onboarded: true });
       save(); toast("Gegevens geïmporteerd"); render();
     } catch { toast("Dit bestand kon niet worden gelezen"); }
   }
