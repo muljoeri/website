@@ -1,4 +1,4 @@
-# Boodschappen-app
+# Mulkuik (boodschappen-app)
 
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 

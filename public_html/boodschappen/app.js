@@ -472,7 +472,7 @@ function renderOnboarding() {
       </div>`;
   }
   return `
-    <div class="topbar"><div class="brand">Boodschappen</div><span class="muted small">Stap ${s + 1} van ${total}</span></div>
+    <div class="topbar"><div class="brand">Mulkuik</div><span class="muted small">Stap ${s + 1} van ${total}</span></div>
     ${bar}${body}
     ${bottomBar(`
       ${s > 0 ? `<button type="button" class="btn" data-action="ob-back">Terug</button>` : ""}
@@ -1096,7 +1096,7 @@ function render() {
     const views = { scan: renderScan, aanvullen: renderAanvullen, lijst: renderLijst, vergelijk: renderVergelijk, bestellen: renderBestellen };
     html = `
       <div class="topbar">
-        <div class="brand">Boodschappen ${syncState.householdId ? `<span class="badge good">Gedeeld</span>` : ""}</div>
+        <div class="brand">Mulkuik ${syncState.householdId ? `<span class="badge good">Gedeeld</span>` : ""}</div>
         <button type="button" class="btn small" data-action="open-settings">Instellingen</button>
       </div>
       <div class="seg sections" role="tablist">
@@ -1304,9 +1304,9 @@ document.addEventListener("click", async (ev) => {
       break;
     case "share-invite": {
       const link = inviteLink();
-      const text = "Doe je mee met onze boodschappenlijst? Open deze link en log in met Google:";
+      const text = "Doe je mee met onze boodschappenlijst in Mulkuik? Open deze link en log in met Google:";
       if (navigator.share) {
-        try { await navigator.share({ title: "Boodschappenlijst", text, url: link }); } catch { /* geannuleerd */ }
+        try { await navigator.share({ title: "Mulkuik", text, url: link }); } catch { /* geannuleerd */ }
       } else {
         try { await navigator.clipboard.writeText(`${text} ${link}`); toast("Link gekopieerd"); }
         catch { prompt("Kopieer deze link:", link); }
