@@ -483,3 +483,5 @@ details.add-own summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .nutri-fields input { padding: 10px 12px; }
 .suggest .sub-option { padding-left: 28px; }
 .nutri-row summary .name { display: inline; -webkit-line-clamp: unset; }
+.sort-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sort-row .seg button { padding: 6px 14px; }

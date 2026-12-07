@@ -15,7 +15,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "22";
+const APP_VERSION = "23";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -42,6 +42,7 @@ const defaultState = () => ({
   customDiets: [],  // zelf toegevoegde voedingswensen: [{ id, label }]
   customStores: [], // zelf toegevoegde winkels: [{ id, name, site }]
   orderActive: null, // product dat nu open staat bij de winkel (per apparaat)
+  orderSort: "afdeling", // volgorde in het bestelscherm: "afdeling" of "az" (per apparaat)
   cartSync: null,    // AH-mandje uitlezen via de extensie op een computer: { bridge, request, status, result }
 });
 
@@ -1111,7 +1112,11 @@ function agentCard(store) {
 }
 
 // Volgorde waarin de producten in het bestelscherm staan (per afdeling).
+// Volgorde van het bestelscherm: per afdeling, of op alfabet (keuze per apparaat).
 function orderIds() {
+  if (state.orderSort === "az") {
+    return Object.keys(state.cart).sort((a, b) => item(a).name.localeCompare(item(b).name, "nl", { sensitivity: "base" }));
+  }
   return groupByCategory(Object.keys(state.cart)).flatMap(([, list]) => list);
 }
 
@@ -1232,6 +1237,13 @@ function renderBestellen() {
     ${agentCard(store)}
     ${extensionCard(store)}
     <div class="card">
+      <div class="sort-row">
+        <span class="small muted">Sorteer op</span>
+        <div class="seg" role="group" aria-label="Sorteren">
+          <button type="button" class="${state.orderSort === "az" ? "" : "on"}" data-action="order-sort" data-id="afdeling">Afdeling</button>
+          <button type="button" class="${state.orderSort === "az" ? "on" : ""}" data-action="order-sort" data-id="az">A-Z</button>
+        </div>
+      </div>
       <div class="rows">${ids.map((id) => {
         const link = storeLink(store.id, id);
         const url = productUrl(store, id);
@@ -2253,6 +2265,7 @@ document.addEventListener("click", async (ev) => {
       if (!finishOrder()) return;
       break;
     case "cart-read": startCartRead(false); break;
+    case "order-sort": state.orderSort = id === "az" ? "az" : "afdeling"; break;
     case "cart-read-retry": startCartRead(!!ui.cartRead?.finishAfter); break;
     case "cart-read-cancel": ui.cartRead = null; break;
     case "cart-toggle": {
