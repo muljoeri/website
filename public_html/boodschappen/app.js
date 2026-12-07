@@ -1,7 +1,7 @@
 import {
   CATEGORIES, PRODUCTS, PRODUCT_BY_ID, STORES, DIETS, STARTER_IDS,
   estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
-  storeForUrl, nameFromUrl, isSearchUrl,
+  storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
 import { parseShoppingText } from "./textlist.js";
 import { fileToJpegBase64, recognizeProducts, extractRecipe } from "./vision.js";
@@ -37,6 +37,8 @@ const defaultState = () => ({
   recipes: [],      // eigen recepten
   hiddenRecipes: [], // verborgen standaardrecepten
   storeLinks: {},   // winkel -> product-id -> { url, name }: het eigen product bij die winkel
+  customDiets: [],  // zelf toegevoegde voedingswensen: [{ id, label }]
+  customStores: [], // zelf toegevoegde winkels: [{ id, name, site }]
   orderActive: null, // product dat nu open staat bij de winkel (per apparaat)
 });
 
@@ -112,7 +114,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -213,7 +215,7 @@ async function startSharing() {
 // Niet opnieuw tekenen terwijl iemand in een zoekveld typt.
 function renderSoon() {
   const active = document.activeElement;
-  const typing = active && active.dataset && (active.dataset.search || ["store-link", "import-url"].includes(active.dataset.input));
+  const typing = active && active.dataset && (active.dataset.search || ["store-link", "import-url", "new-diet", "new-store-name", "new-store-site"].includes(active.dataset.input));
   if (typing && active.value) { ui.deferRender = true; return; }
   render();
 }
@@ -449,7 +451,60 @@ function groupedRows(scope, map, metaFn = () => "") {
 
 function chips(action, options, selected) {
   return `<div class="chips">${options.map((o) => `
-      <button type="button" class="chip ${selected.includes(o.id) ? "on" : ""}" data-action="${action}" data-id="${o.id}" aria-pressed="${selected.includes(o.id)}">${esc(o.label)}</button>`).join("")}</div>`;
+      <button type="button" class="chip ${selected.includes(o.id) ? "on" : ""}" data-action="${action}" data-id="${esc(o.id)}" aria-pressed="${selected.includes(o.id)}">${esc(o.label)}</button>`).join("")}</div>`;
+}
+
+/* ---------- Eigen voedingswensen en winkels ---------- */
+
+function allStores() {
+  return [...STORES, ...(state.customStores || []).map(makeCustomStore)];
+}
+const findStore = (id) => allStores().find((s) => s.id === id) || null;
+
+function allDiets() {
+  return [...DIETS, ...(state.customDiets || [])];
+}
+
+// Labels van de gekozen wensen, voor Claude (recepten uitlezen).
+function dietLabels() {
+  return allDiets().filter((d) => state.diets.includes(d.id)).map((d) => d.label);
+}
+
+function slugId(prefix, text) {
+  return prefix + (text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "x");
+}
+
+function dietEditor() {
+  const own = state.customDiets || [];
+  return `
+    ${chips("toggle-diet", allDiets(), state.diets)}
+    ${own.length ? `<div class="own-list">${own.map((d) => `
+      <span class="own-item">${esc(d.label)}<button type="button" data-action="remove-diet" data-id="${esc(d.id)}" aria-label="${esc(d.label)} verwijderen">Verwijder</button></span>`).join("")}</div>` : ""}
+    <details class="add-own">
+      <summary>Eigen voedingswens toevoegen</summary>
+      <div class="add-row">
+        <input type="text" data-input="new-diet" maxlength="40" placeholder="Bijv. eiwitrijk of suikerarm">
+        <button type="button" class="btn small primary" data-action="add-diet">Toevoegen</button>
+      </div>
+      <p class="small muted">Eigen wensen gebruikt de app bij het uitlezen van recepten. Producten worden er niet automatisch op aangepast; dat doen alleen de vaste wensen hierboven.</p>
+    </details>`;
+}
+
+function storeEditor() {
+  const own = state.customStores || [];
+  return `
+    ${chips("toggle-store", allStores().map((x) => ({ id: x.id, label: x.name })), state.stores)}
+    ${own.length ? `<div class="own-list">${own.map((st) => `
+      <span class="own-item">${esc(st.name)}${st.site ? ` <span class="muted">(${esc(st.site)})</span>` : ""}<button type="button" data-action="remove-store" data-id="${esc(st.id)}" aria-label="${esc(st.name)} verwijderen">Verwijder</button></span>`).join("")}</div>` : ""}
+    <details class="add-own">
+      <summary>Andere winkel toevoegen</summary>
+      <div class="add-col">
+        <input type="text" data-input="new-store-name" maxlength="40" placeholder="Naam, bijv. Dirk">
+        <input type="text" data-input="new-store-site" inputmode="url" autocomplete="off" maxlength="100" placeholder="Website (optioneel), bijv. dirk.nl">
+        <button type="button" class="btn small primary" data-action="add-store">Toevoegen</button>
+      </div>
+      <p class="small muted">Van eigen winkels kent de app geen prijzen. Met een website kun je bij Bestellen producten zoeken en je eigen producten koppelen.</p>
+    </details>`;
 }
 
 function bottomBar(buttons) {
@@ -570,7 +625,7 @@ function renderOnboarding() {
       <div class="card tint-mint">
         <h2>Voedingswensen</h2>
         <p class="muted">Kies wat voor jullie geldt. De app stelt dan passende producten voor en waarschuwt als iets niet past.</p>
-        ${chips("toggle-diet", DIETS, state.diets)}
+        ${dietEditor()}
       </div>`;
   } else if (s === 3) {
     body = `
@@ -585,7 +640,7 @@ function renderOnboarding() {
       <div class="card tint-sky">
         <h2>Winkels om te vergelijken</h2>
         <p class="muted">Picnic en Albert Heijn staan standaard aan. Je kunt dit later altijd wijzigen.</p>
-        ${chips("toggle-store", STORES.map((x) => ({ id: x.id, label: x.name })), state.stores)}
+        ${storeEditor()}
       </div>
       <div class="card">
         <h3>Weergave</h3>
@@ -738,7 +793,7 @@ function renderAanvullen() {
 
 function storeTotals() {
   const ids = Object.keys(state.cart).filter((id) => state.cart[id] > 0);
-  return STORES.filter((s) => state.stores.includes(s.id)).map((s) => {
+  return allStores().filter((s) => state.stores.includes(s.id) && !s.custom).map((s) => {
     let subtotal = 0;
     const lines = {};
     const missing = [];
@@ -802,7 +857,7 @@ function renderLijst() {
 
 function renderVergelijk() {
   if (!state.stores.length) {
-    return `<div class="card"><p>Kies eerst minstens één winkel.</p>${chips("toggle-store", STORES.map((x) => ({ id: x.id, label: x.name })), state.stores)}</div>`;
+    return `<div class="card"><p>Kies eerst minstens één winkel.</p>${storeEditor()}</div>`;
   }
   const totals = storeTotals();
   const ids = Object.keys(state.cart).filter((id) => PRODUCT_BY_ID[id]);
@@ -811,7 +866,7 @@ function renderVergelijk() {
     <div class="card tint-sky">
       <h2>Prijzen vergelijken</h2>
       <p class="small muted">Let op: dit zijn <strong>geschatte</strong> prijzen op basis van gemiddelde prijsniveaus, geen live prijzen. Aanbiedingen en bezorgkosten per tijdvak kunnen verschillen.</p>
-      ${chips("toggle-store", STORES.map((x) => ({ id: x.id, label: x.name })), state.stores)}
+      ${storeEditor()}
     </div>
     ${totals.map((t, i) => `
       <div class="card store-card ${i === 0 ? "best" : ""}">
@@ -827,8 +882,14 @@ function renderVergelijk() {
         <p class="small muted">${esc(t.store.feeNote)}${t.belowMin ? ` · <span class="badge warn">onder minimum van ${euro(t.store.minOrder)}</span>` : ""}</p>
         <button type="button" class="btn ${i === 0 ? "primary" : ""} block" data-action="choose-store" data-id="${t.store.id}">Bestel bij ${esc(t.store.name)}</button>
       </div>`).join("")}
+    ${allStores().filter((st) => st.custom && state.stores.includes(st.id)).map((st) => `
+      <div class="card store-card">
+        <h3 style="margin:0 0 6px">${esc(st.name)}</h3>
+        <p class="small muted">Eigen winkel: hiervan kent de app geen prijzen.</p>
+        <button type="button" class="btn block" data-action="choose-store" data-id="${esc(st.id)}">Bestel bij ${esc(st.name)}</button>
+      </div>`).join("")}
     ${missing.length ? `<p class="small muted">Geen prijs bekend voor eigen producten: ${missing.map((id) => esc(item(id).name)).join(", ")}.</p>` : ""}
-    <div class="card">
+    ${totals.length ? `<div class="card">
       <details>
         <summary>Prijs per product</summary>
         <table class="compare">
@@ -840,12 +901,12 @@ function renderVergelijk() {
           }).join("")}
         </table>
       </details>
-    </div>
+    </div>` : ""}
     ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="lijst">Terug naar lijst</button>`)}`;
 }
 
 function listText() {
-  const store = STORES.find((s) => s.id === state.chosenStore);
+  const store = findStore(state.chosenStore);
   const lines = groupByCategory(Object.keys(state.cart)).flatMap(([, ids]) =>
     ids.map((id) => `- ${state.cart[id]}x ${item(id).name}${item(id).unit ? ` (${item(id).unit})` : ""}`));
   return `Boodschappen${store ? ` (${store.name})` : ""}\n${lines.join("\n")}`;
@@ -888,8 +949,8 @@ function rememberLinkTarget(storeId, id) {
 // Probeert een geplakte of gedeelde link aan een product te koppelen. Geeft een foutmelding terug, of "".
 function linkProduct(id, raw, storeId = state.chosenStore) {
   const url = findUrl(raw) || (raw && !/\s/.test(raw.trim()) && /\.[a-z]{2,}\//i.test(raw) ? "https://" + raw.trim().replace(/^\/+/, "") : "");
-  const store = storeForUrl(url);
-  const chosen = STORES.find((x) => x.id === storeId);
+  const store = storeForUrl(url, allStores());
+  const chosen = findStore(storeId);
   if (!url || !store) return `Dit is geen link van ${chosen ? chosen.name : "de winkel"}. Kopieer de link van de productpagina.`;
   if (chosen && store.id !== chosen.id) return `Dit is een link van ${store.name}, niet van ${chosen.name}.`;
   if (isSearchUrl(url)) return "Dit is een zoekpagina. Open eerst het product zelf en kopieer dan die link.";
@@ -916,7 +977,7 @@ function linkForm(id, store) {
 
 // Een gedeelde winkellink waarvan niet duidelijk is bij welk product hij hoort.
 function pendingLinkCard() {
-  const store = ui.pendingLink && storeForUrl(ui.pendingLink);
+  const store = ui.pendingLink && storeForUrl(ui.pendingLink, allStores());
   if (!store) return "";
   // Eerst producten zonder koppeling (lijst, dan vaste boodschappen), daarna de rest om te vervangen.
   const all = [...new Set([...orderIds(), ...Object.keys(state.usual)])];
@@ -932,7 +993,7 @@ function pendingLinkCard() {
 }
 
 function renderBestellen() {
-  const store = STORES.find((s) => s.id === state.chosenStore);
+  const store = findStore(state.chosenStore);
   if (!store) {
     return `<div class="card"><p>Kies eerst een winkel bij Vergelijken.</p><button type="button" class="btn primary" data-action="goto" data-id="vergelijk">Naar vergelijken</button></div>`;
   }
@@ -1015,11 +1076,11 @@ function renderSettings() {
     </div>
     <div class="card tint-mint">
       <h3>Voedingswensen</h3>
-      ${chips("toggle-diet", DIETS, state.diets)}
+      ${dietEditor()}
     </div>
     <div class="card tint-sky">
       <h3>Winkels</h3>
-      ${chips("toggle-store", STORES.map((x) => ({ id: x.id, label: x.name })), state.stores)}
+      ${storeEditor()}
     </div>
     <div class="card">
       <h3>Vaste boodschappen</h3>
@@ -1304,7 +1365,7 @@ async function importRecipe() {
   if (!url && !text && !ui.importPhotos.length) { toast("Plak een link, kies een foto of plak een recept"); return; }
   ui.importing = true; ui.importError = ""; render();
   try {
-    const r = await extractRecipe(state.apiKey, { url, text, images: ui.importPhotos });
+    const r = await extractRecipe(state.apiKey, { url, text, images: ui.importPhotos, diets: dietLabels() });
     const ingredients = [];
     for (const ing of r.ingredients) {
       let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
@@ -1488,6 +1549,54 @@ document.addEventListener("click", async (ev) => {
       if (id === "vegan" && state.diets.includes("vegan") && !state.diets.includes("vega")) state.diets.push("vega");
       break;
     }
+    case "add-diet": {
+      const input = app.querySelector('[data-input="new-diet"]');
+      const label = (input?.value || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      if (!label) { toast("Typ eerst een voedingswens"); return; }
+      const exists = allDiets().find((d) => d.label.toLowerCase() === label.toLowerCase());
+      if (exists) {
+        if (!state.diets.includes(exists.id)) state.diets = [...state.diets, exists.id];
+        toast(`${exists.label} staat al in de lijst en is aangezet`);
+        break;
+      }
+      let did = slugId("eigen-", label);
+      while (allDiets().some((d) => d.id === did)) did += "-2";
+      const nice = label.charAt(0).toUpperCase() + label.slice(1);
+      state.customDiets = [...(state.customDiets || []), { id: did, label: nice }];
+      state.diets = [...state.diets, did];
+      toast(`${nice} toegevoegd`);
+      break;
+    }
+    case "remove-diet":
+      state.customDiets = (state.customDiets || []).filter((d) => d.id !== id);
+      state.diets = state.diets.filter((d) => d !== id);
+      break;
+    case "add-store": {
+      const name = (app.querySelector('[data-input="new-store-name"]')?.value || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      const siteRaw = (app.querySelector('[data-input="new-store-site"]')?.value || "").trim();
+      if (!name) { toast("Typ eerst de naam van de winkel"); return; }
+      const site = siteHost(siteRaw);
+      if (siteRaw && !site) { toast("Die website klopt niet. Typ bijvoorbeeld dirk.nl"); return; }
+      const exists = allStores().find((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (exists) {
+        if (!state.stores.includes(exists.id)) state.stores = [...state.stores, exists.id];
+        toast(`${exists.name} staat al in de lijst en is aangezet`);
+        break;
+      }
+      let sid = slugId("eigen-", name);
+      while (allStores().some((x) => x.id === sid)) sid += "-2";
+      state.customStores = [...(state.customStores || []), { id: sid, name, site }];
+      state.stores = [...state.stores, sid];
+      toast(`${name} toegevoegd`);
+      break;
+    }
+    case "remove-store":
+      if (!confirm("Deze winkel verwijderen? Gekoppelde producten bij deze winkel worden ook vergeten.")) return;
+      state.customStores = (state.customStores || []).filter((x) => x.id !== id);
+      state.stores = state.stores.filter((x) => x !== id);
+      if (state.chosenStore === id) state.chosenStore = null;
+      if (state.storeLinks?.[id]) { const { [id]: _gone, ...rest } = state.storeLinks; state.storeLinks = rest; }
+      break;
     case "toggle-store": {
       const s = state.stores;
       state.stores = s.includes(id) ? s.filter((x) => x !== id) : [...s, id];
@@ -1545,7 +1654,7 @@ document.addEventListener("click", async (ev) => {
       break;
     case "order-next":
     case "order-skip": {
-      const store = STORES.find((x) => x.id === state.chosenStore);
+      const store = findStore(state.chosenStore);
       if (!store) return;
       const prev = state.orderActive && state.cart[state.orderActive] ? state.orderActive : null;
       // Een link die nog in het veld staat, eerst onthouden.
@@ -1590,7 +1699,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "link-pick": {
-      const store = storeForUrl(ui.pendingLink);
+      const store = storeForUrl(ui.pendingLink, allStores());
       const err = linkProduct(id, ui.pendingLink, store?.id);
       ui.pendingLink = null;
       toast(err || `Onthouden: ${item(id).name} opent voortaan direct`);
@@ -1809,6 +1918,13 @@ document.addEventListener("input", (ev) => {
 });
 
 document.addEventListener("keydown", (ev) => {
+  // Enter in de velden voor een eigen wens of winkel = Toevoegen
+  const addAction = { "new-diet": "add-diet", "new-store-name": "add-store", "new-store-site": "add-store" }[ev.target.dataset?.input];
+  if (addAction && ev.key === "Enter") {
+    ev.preventDefault();
+    ev.target.closest(".add-own")?.querySelector(`[data-action="${addAction}"]`)?.click();
+    return;
+  }
   const ctx = ev.target.dataset?.search;
   if (!ctx) return;
   if (ev.key === "Enter") {
@@ -1854,7 +1970,7 @@ document.addEventListener("change", async (ev) => {
   const qs = params.toString();
   history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
   if (!url || !state.onboarded) return;
-  const store = storeForUrl(url);
+  const store = storeForUrl(url, allStores());
   if (store && !isSearchUrl(url)) {
     // Productlink van een winkel: koppel aan het product dat net geopend werd, of laat kiezen.
     ui.view = "main"; ui.section = "shop";

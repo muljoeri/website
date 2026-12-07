@@ -13,6 +13,11 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
    zoekpagina. Koppelingen worden gedeeld binnen het huishouden. Winkels bieden geen openbare
    manier om je winkelmandje te vullen, dus het in het mandje leggen doe je zelf.
 
+**Eigen voedingswensen en winkels:** in Instellingen kun je zelf wensen (bijv. eiwitrijk) en
+winkels (naam en eventueel website) toevoegen. Eigen wensen gebruikt Claude bij het uitlezen
+van recepten. Van eigen winkels kent de app geen prijzen; met een website zoek je producten
+via Google binnen die site en kun je je eigen producten koppelen.
+
 Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
 Er is een pastel-modus en een zwart-wit modus.
