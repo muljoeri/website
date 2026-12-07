@@ -1,0 +1,9 @@
+{
+  "name": "Boodschappen",
+  "short_name": "Boodschappen",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbf7f2",
+  "theme_color": "#fbf7f2",
+  "lang": "nl"
+}

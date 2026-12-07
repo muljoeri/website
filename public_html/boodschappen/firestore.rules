@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Beveiligingsregels voor de boodschappen-app.
+// Plak deze tekst in de Firebase-console: Firestore Database > Regels > Publiceren.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Per gebruiker: alleen het id van het huishouden waar je bij hoort.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Een huishouden met de gedeelde lijst, vaste boodschappen en geschiedenis.
+    match /households/{householdId} {
+      // Alleen leden mogen lezen; niemand kan alle huishoudens opvragen.
+      allow get: if request.auth != null && request.auth.uid in resource.data.members;
+      allow list: if false;
+
+      // Nieuw huishouden: je begint als enige lid.
+      allow create: if request.auth != null
+        && request.resource.data.members == [request.auth.uid];
+
+      // Leden mogen alles bijwerken. Iemand met de uitnodigingslink (die het geheime id bevat)
+      // mag alleen zichzelf toevoegen aan de leden, en verder niets wijzigen.
+      allow update: if request.auth != null && (
+        request.auth.uid in resource.data.members
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+          && resource.data.members.size() < 8
+        )
+      );
+
+      allow delete: if false;
+    }
+  }
+}

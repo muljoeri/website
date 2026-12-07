@@ -1,0 +1,98 @@
+// Herkent producten op foto's van koelkast en voorraadkast met Claude.
+// De API-sleutel staat alleen lokaal in deze browser (localStorage) en wordt rechtstreeks
+// naar Anthropic gestuurd. Zet deze sleutel NIET in een openbaar gedeelde versie van de app:
+// gebruik daar een kleine eigen server/functie die de sleutel bewaart (zie LEESMIJ.md).
+
+import { PRODUCTS } from "./catalog.js";
+
+const MODEL = "claude-opus-5-5";
+
+let AnthropicCtor = null;
+async function loadSdk() {
+  if (!AnthropicCtor) {
+    const mod = await import("https://esm.sh/@anthropic-ai/sdk");
+    AnthropicCtor = mod.default;
+  }
+  return AnthropicCtor;
+}
+
+// Verklein telefoonfoto's (vaak 4000px+) tot max 1568px JPEG voordat ze verstuurd worden.
+export function fileToJpegBase64(file, maxSide = 1568) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      resolve({ dataUrl, base64: dataUrl.split(",")[1] });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Kon foto niet lezen")); };
+    img.src = url;
+  });
+}
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    seen: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          product_id: { type: "string", description: "id uit de catalogus, of lege string als het product er niet in staat" },
+          name: { type: "string", description: "korte generieke Nederlandse productnaam" },
+          level: { type: "string", enum: ["ruim", "weinig", "bijna_op"] },
+        },
+        required: ["product_id", "name", "level"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["seen"],
+  additionalProperties: false,
+};
+
+export async function recognizeProducts(apiKey, images) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+
+  const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name}`).join("\n");
+  const content = [
+    ...images.map((img) => ({
+      type: "image",
+      source: { type: "base64", media_type: "image/jpeg", data: img.base64 },
+    })),
+    {
+      type: "text",
+      text:
+        "Dit zijn foto's van een koelkast en/of voorraadkast in een Nederlands huishouden. " +
+        "Noem alle levensmiddelen en huishoudproducten die je duidelijk ziet. " +
+        "Koppel elk product aan het best passende id uit de catalogus hieronder; " +
+        "gebruik een lege product_id als niets past. Schat per product of er nog ruim, weinig " +
+        "of bijna niets van over is. Noem alleen wat je echt ziet, niet wat je verwacht.\n\n" +
+        "Catalogus:\n" + catalogText,
+    },
+  ];
+
+  const response = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+    messages: [{ role: "user", content }],
+  });
+
+  if (response.stop_reason === "refusal") {
+    throw new Error("De foto's konden niet worden geanalyseerd. Probeer andere foto's.");
+  }
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
+  const parsed = JSON.parse(textBlock.text);
+  return parsed.seen || [];
+}

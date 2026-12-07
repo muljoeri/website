@@ -1,0 +1,14 @@
+{
+  "hosting": {
+    "public": "public_html/boodschappen",
+    "ignore": ["**/.*", "LEESMIJ.md", "firestore.rules"]
+  },
+  "firestore": {
+    "rules": "public_html/boodschappen/firestore.rules"
+  },
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false }
+  }
+}
