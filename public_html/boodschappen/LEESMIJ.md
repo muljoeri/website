@@ -1,4 +1,4 @@
-# Boodschappen-app (prototype)
+# Boodschappen-app
 
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 
@@ -14,7 +14,82 @@ Bij de eerste keer opstarten vraagt de app naar huishoudgrootte, voedingswensen
 (volkoren, vega, vegan, glutenvrij, lactosevrij, bio), de vaste boodschappen en de winkels.
 Er is een pastel-modus en een zwart-wit modus.
 
-## Lokaal draaien
+**Samen gebruiken:** log in met Google, zet de lijst online en stuur je partner de
+uitnodigingslink. Jullie zien dan op beide telefoons direct dezelfde lijst, vaste boodschappen
+en geschiedenis. Het "geheugen" (aankoopritme) leert van jullie gezamenlijke bestellingen.
+
+---
+
+## Firebase instellen (eenmalig, ca. 15 minuten)
+
+Firebase bewaart de gedeelde lijst en regelt het inloggen met Google. Het gratis
+abonnement (Spark) is ruim genoeg; je hoeft geen betaalgegevens in te vullen.
+
+### 1. Project maken
+1. Ga naar <https://console.firebase.google.com> en log in met je Google-account.
+2. Klik **Project maken** (of "Add project"). Naam: bijvoorbeeld `boodschappen`.
+3. Google Analytics mag **uit**. Klik **Project maken** en wacht tot het klaar is.
+
+### 2. Web-app toevoegen (hier haal je de "config" vandaan)
+1. Klik op de projectpagina op het rondje met **`</>`** ("Web").
+2. Bijnaam: `boodschappen`. Vink Firebase Hosting **niet** aan. Klik **App registreren**.
+3. Je ziet nu een blok code met `const firebaseConfig = { apiKey: "...", ... }`.
+   Kopieer die zes waarden naar `firebase-config.js` in deze map
+   (of plak ze in de chat met Claude, dan doet die het). Ze zijn niet geheim.
+4. Klik **Doorgaan naar console**.
+   Kwijt? Tandwieltje linksboven > **Projectinstellingen** > onderaan bij "Jouw apps".
+
+### 3. Inloggen met Google aanzetten
+1. Links in het menu: **Build > Authentication** > **Aan de slag**.
+2. Tab **Sign-in method** > kies **Google** > zet de schakelaar op **Inschakelen**.
+3. Kies je e-mailadres als ondersteuningsadres en klik **Opslaan**.
+4. Tab **Settings** > **Geautoriseerde domeinen** > **Domein toevoegen**:
+   vul het adres in waar de app komt te staan, bijvoorbeeld `muljoeri.github.io`
+   (zie "Online zetten" hieronder). `localhost` staat er al in voor testen.
+
+### 4. Database maken en beveiligen
+1. Links: **Build > Firestore Database** > **Database maken**.
+2. Kies (als gevraagd) de **Standard**-editie, locatie **eur3 (Europe)**,
+   en **Starten in productiemodus**. Klik **Maken**.
+3. Open de tab **Regels**, wis wat er staat, plak de volledige inhoud van
+   `firestore.rules` uit deze map en klik **Publiceren**.
+
+Klaar. De regels zorgen ervoor dat alleen leden van jullie huishouden de lijst kunnen
+lezen of wijzigen; de uitnodigingslink bevat een lang, geheim id.
+
+---
+
+## Online zetten
+
+### Makkelijkst: GitHub Pages (gratis, geen software nodig)
+1. Zorg dat deze code op de `master`-branch van de repository staat
+   (via een pull request op GitHub: **Pull requests > New** > deze branch > **Merge**).
+2. Ga op GitHub naar de repository > **Settings** > **Pages**.
+3. Bij "Source" kies **Deploy from a branch**, branch **master**, map **/ (root)**, **Save**.
+4. Na een minuut staat de app op:
+   `https://muljoeri.github.io/website/public_html/boodschappen/`
+5. Voeg `muljoeri.github.io` toe bij de geautoriseerde domeinen (stap 3.4 hierboven).
+
+Let op: de hele repository is openbaar, dus ook je andere pagina's in `public_html` zijn dan
+via GitHub Pages te zien. De boodschappengegevens zelf staan niet in de code maar in Firebase,
+achter het inloggen.
+
+### Alternatief: Firebase Hosting (vereist Node.js op je computer)
+```bash
+npx firebase-tools login
+npx firebase-tools use --add          # kies je project
+npx firebase-tools deploy --only hosting,firestore:rules
+```
+De app staat dan op `https://<project-id>.web.app` (dat domein is automatisch toegestaan).
+
+### Op de telefoon
+Open het adres in Safari (iPhone) of Chrome (Android) en kies **Delen > Zet op beginscherm**
+of **Toevoegen aan startscherm**. Log op de iPhone bij voorkeur eerst in via Safari zelf;
+inloggen vanuit de beginscherm-app kan daar soms haperen.
+
+---
+
+## Lokaal draaien en testen
 
 ```bash
 cd public_html
@@ -22,46 +97,32 @@ python3 -m http.server 8000
 # open http://localhost:8000/boodschappen/
 ```
 
-## Wat het prototype wél en (nog) niet doet
+Testen met de Firebase-emulators (zonder echt project): vul in `firebase-config.js` tijdelijk
+`apiKey: "x", projectId: "demo-boodschappen"` in, start vanuit de hoofdmap
+`npx firebase-tools emulators:start --project demo-boodschappen --only auth,firestore`
+en open `http://localhost:8000/boodschappen/?emulator=1`.
+
+---
+
+## Wat de app wél en (nog) niet doet
 
 | Onderdeel | Status |
 |---|---|
 | Onboarding, voedingswensen, vaste boodschappen | Werkt |
-| Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen). Zonder sleutel vink je zelf aan wat je ziet. |
+| Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
-| Leren van bestellingen ("geheugen") | Werkt lokaal: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
+| Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
+| Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsvergelijking | **Schattingen**, geen live prijzen (zie hieronder) |
 | Winkelmandje vullen | Halfautomatisch: zoeklinks per product (AH, Jumbo, PLUS); Picnic via kopiëren naar de app |
-| Delen met partner | Via exporteren/importeren; echte synchronisatie is de volgende stap |
 
-### Waarom (nog) geen live prijzen en automatisch winkelmandje?
+### Waarom geen live prijzen en automatisch winkelmandje?
 
 Picnic en Albert Heijn hebben **geen openbare API** voor prijzen of winkelmandjes.
-Er bestaan onofficiële koppelingen (bijv. de open-source `python-picnic-api`, en
-reverse-engineered AH-app-endpoints) waarmee je kunt inloggen met je eigen account,
-producten zoeken en aan je mandje toevoegen. Dat kan technisch, maar:
-
-- het vereist een eigen server (de browser mag deze sites niet rechtstreeks aanroepen);
-- je slaat je winkel-inloggegevens op die server op;
-- het valt buiten de officiële voorwaarden en kan zonder waarschuwing stoppen met werken.
-
-Voor eigen gebruik in één huishouden is dat een acceptabel risico; het is de logische
-"fase 3" hieronder.
-
-## Volgende stappen
-
-**Fase 2 - Samen gebruiken + Google-account**
-- Hosten als statische site (GitHub Pages, Netlify, Cloudflare Pages of de eigen server).
-- Firebase (of Supabase) toevoegen: inloggen met Google, één gedeeld "huishouden" voor
-  beide accounts, lijst en geschiedenis live gesynchroniseerd tussen telefoons.
-- De API-sleutel voor fotoherkenning naar een kleine serverfunctie verplaatsen
-  (Firebase Function / Cloudflare Worker), zodat hij niet in de browser staat.
-
-**Fase 3 - Echte prijzen en automatisch winkelmandje**
-- Serverfunctie die via de onofficiële Picnic- en AH-koppelingen per generiek product
-  het best passende echte product + actuele prijs zoekt (rekening houdend met de voedingswensen).
-- "Plaats in winkelmandje"-knop die alles in één keer in het Picnic- of AH-mandje zet;
-  afrekenen en bezorgmoment kiezen gebeurt daarna in de winkel-app zelf.
+Er bestaan onofficiële, nagebouwde koppelingen (zoals `python-picnic-api`) waarmee een eigen
+server met jouw winkelaccount kan inloggen en producten in je mandje kan zetten. Dat valt
+buiten de voorwaarden van de winkels, vraagt om het opslaan van je winkelwachtwoord op een
+server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in.
 
 ## Bestanden
 
@@ -70,3 +131,7 @@ Voor eigen gebruik in één huishouden is dat een acceptabel risico; het is de l
 - `catalog.js` - generieke productcatalogus, voedingslabels, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
 - `vision.js` - fotoherkenning met Claude
+- `sync.js` - inloggen met Google en synchroniseren via Firebase
+- `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)
+- `firestore.rules` - beveiligingsregels voor de database
+- `../../firebase.json` - instellingen voor Firebase Hosting en de emulators

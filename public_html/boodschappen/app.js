@@ -4,6 +4,10 @@ import {
 } from "./catalog.js";
 import { fileToJpegBase64, recognizeProducts } from "./vision.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats } from "./learn.js";
+import {
+  syncConfigured, syncState, initSync, signIn, signOutUser,
+  createHousehold, joinHousehold, leaveHousehold, pushFields, inviteLink,
+} from "./sync.js";
 
 /* ---------- Opslag ---------- */
 
@@ -36,7 +40,118 @@ function load() {
 }
 
 let state = load();
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  scheduleSync();
+}
+
+/* ---------- Samen gebruiken (Firebase) ---------- */
+
+// Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history"];
+const MAX_HISTORY = 150;
+const INVITE_KEY = "boodschappen-uitnodiging";
+
+const sync = { loaded: false, last: {}, dirty: new Set(), timer: null };
+
+// Uitnodigingslink (?huishouden=...) onthouden en uit de adresbalk halen.
+(() => {
+  const params = new URLSearchParams(location.search);
+  const hid = params.get("huishouden");
+  if (hid) {
+    localStorage.setItem(INVITE_KEY, hid);
+    params.delete("huishouden");
+    const qs = params.toString();
+    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  }
+})();
+const pendingInvite = () => localStorage.getItem(INVITE_KEY);
+
+function sharedSnapshot() {
+  const out = {};
+  for (const f of SHARED) out[f] = f === "history" ? state.history.slice(-MAX_HISTORY) : state[f];
+  return out;
+}
+
+function scheduleSync() {
+  if (!syncState.householdId || !sync.loaded) return;
+  const snap = sharedSnapshot();
+  for (const f of SHARED) {
+    const json = JSON.stringify(snap[f] ?? null);
+    if (json !== sync.last[f]) sync.dirty.add(f);
+  }
+  if (!sync.dirty.size) return;
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(flushSync, 500);
+}
+
+function flushSync() {
+  const snap = sharedSnapshot();
+  const fields = {};
+  for (const f of sync.dirty) {
+    fields[f] = snap[f] ?? null;
+    sync.last[f] = JSON.stringify(snap[f] ?? null);
+  }
+  sync.dirty.clear();
+  if (Object.keys(fields).length) pushFields(fields);
+}
+
+function resetSyncTracking() {
+  clearTimeout(sync.timer);
+  sync.dirty.clear();
+  sync.last = {};
+  sync.loaded = false;
+}
+
+function onRemote(data) {
+  let changed = false;
+  for (const f of SHARED) {
+    if (!(f in data) || sync.dirty.has(f)) continue;
+    const json = JSON.stringify(data[f] ?? null);
+    if (json !== JSON.stringify(state[f] ?? null)) { state[f] = data[f]; changed = true; }
+    sync.last[f] = json;
+  }
+  if (!sync.loaded) {
+    sync.loaded = true;
+    if (Object.keys(state.usual || {}).length) state.onboarded = true;
+  }
+  if (state.chosenStore === undefined) state.chosenStore = null;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (changed) renderSoon();
+}
+
+async function onAuthChange(user) {
+  resetSyncTracking();
+  const invite = pendingInvite();
+  if (!user || !invite) return;
+  if (syncState.householdId === invite) { localStorage.removeItem(INVITE_KEY); return; }
+  if (syncState.householdId && !confirm("Je hoort al bij een gedeelde lijst. Overstappen naar de lijst uit de uitnodiging?")) {
+    localStorage.removeItem(INVITE_KEY);
+    return;
+  }
+  try {
+    await joinHousehold(invite);
+    toast("Je gebruikt nu de gedeelde lijst");
+  } catch (e) {
+    syncState.error = e.message;
+  }
+  localStorage.removeItem(INVITE_KEY);
+  render();
+}
+
+async function startSharing() {
+  resetSyncTracking();
+  await createHousehold(sharedSnapshot());
+  for (const [f, v] of Object.entries(sharedSnapshot())) sync.last[f] = JSON.stringify(v ?? null);
+  sync.loaded = true;
+}
+
+// Niet opnieuw tekenen terwijl iemand in een zoekveld typt.
+function renderSoon() {
+  const active = document.activeElement;
+  if (active && active.dataset && active.dataset.search && active.value) { ui.deferRender = true; return; }
+  render();
+}
 
 // Niet-bewaarde schermstatus
 const ui = {
@@ -239,6 +354,16 @@ function renderOnboarding() {
   let body = "";
   if (s === 0) {
     body = `
+      ${syncConfigured ? `
+        <div class="card tint-mint">
+          ${pendingInvite()
+            ? `<h2>Je bent uitgenodigd</h2><p>Log in met je Google-account om de gedeelde boodschappenlijst te openen.</p>`
+            : `<h3>Al een gedeelde lijst?</h3><p class="small muted">Log in met Google. Nieuw? Begin dan hieronder.</p>`}
+          ${syncState.user
+            ? `<p class="small">Ingelogd als ${esc(syncState.user.email)}${syncState.householdId ? "" : " · nog geen gedeelde lijst"}</p>`
+            : `<button type="button" class="btn ${pendingInvite() ? "primary" : ""} block" data-action="sign-in">Inloggen met Google</button>`}
+          ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}
+        </div>` : ""}
       <div class="card tint-lavender">
         <h1>Welkom</h1>
         <p>Deze app helpt je om sneller boodschappen te doen:</p>
@@ -550,6 +675,7 @@ function renderSettings() {
       <div class="brand">Instellingen</div>
       <span></span>
     </div>
+    ${sharingCard()}
     <div class="card">${themeSwitch()}</div>
     <div class="card tint-peach">
       <h3>Huishouden</h3>
@@ -586,8 +712,8 @@ function renderSettings() {
         : `<p class="small muted">Na een paar bestellingen ziet de app hier jullie ritme, en stelt ze producten voor die weer aan de beurt zijn.</p>`}
     </div>
     <div class="card">
-      <h3>Gegevens delen of bewaren</h3>
-      <p class="small muted">Gegevens staan nu alleen op dit apparaat. Exporteer ze om ze op een ander apparaat (bijvoorbeeld de telefoon van je partner) te importeren.</p>
+      <h3>Gegevens bewaren</h3>
+      <p class="small muted">Maak een reservekopie, of zet gegevens over naar een ander apparaat zonder in te loggen.</p>
       <div class="btn-row">
         <button type="button" class="btn small" data-action="export">Exporteren</button>
         <label class="btn small" style="display:inline-grid;place-items:center">Importeren<input type="file" accept="application/json,.json" data-input="import" hidden></label>
@@ -597,9 +723,47 @@ function renderSettings() {
     </div>`;
 }
 
+function sharingCard() {
+  let body;
+  if (!syncConfigured) {
+    body = `<p class="small muted">Nog niet ingesteld. Volg de stappen "Firebase instellen" in LEESMIJ.md. Tot die tijd staat alles alleen op dit apparaat.</p>`;
+  } else if (!syncState.ready) {
+    body = `<p class="small"><span class="spinner"></span> Verbinden...</p>`;
+  } else if (!syncState.user) {
+    body = `
+      <p class="small muted">Log in met Google om de lijst te delen met je partner. Jullie zien dan op beide telefoons dezelfde lijst, vaste boodschappen en geschiedenis.</p>
+      <button type="button" class="btn primary block" data-action="sign-in">Inloggen met Google</button>`;
+  } else if (!syncState.householdId) {
+    body = `
+      <p class="small">Ingelogd als <strong>${esc(syncState.user.email)}</strong></p>
+      <p class="small muted">Zet je lijst online. Daarna krijg je een uitnodigingslink voor je partner.</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary" data-action="start-sharing">Lijst online zetten</button>
+        <button type="button" class="btn ghost" data-action="sign-out">Uitloggen</button>
+      </div>`;
+  } else {
+    body = `
+      <p class="small">Ingelogd als <strong>${esc(syncState.user.email)}</strong> <span class="badge good">Gedeeld</span></p>
+      <p class="small muted">${syncState.members === 1 ? "Alleen jij gebruikt deze lijst. Stuur de uitnodigingslink naar je partner." : `${syncState.members} personen gebruiken deze lijst.`}</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary" data-action="share-invite">Uitnodigingslink ${navigator.share ? "delen" : "kopiëren"}</button>
+        <button type="button" class="btn ghost" data-action="sign-out">Uitloggen</button>
+      </div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small ghost" data-action="leave-household">Gedeelde lijst verlaten</button>`;
+  }
+  return `
+    <div class="card tint-rose">
+      <h3>Samen gebruiken</h3>
+      ${body}
+      ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}
+    </div>`;
+}
+
 /* ---------- Render ---------- */
 
 function render() {
+  ui.deferRender = false;
   applyTheme();
   let html;
   if (!state.onboarded) html = renderOnboarding();
@@ -608,7 +772,7 @@ function render() {
     const views = { scan: renderScan, aanvullen: renderAanvullen, lijst: renderLijst, vergelijk: renderVergelijk, bestellen: renderBestellen };
     html = `
       <div class="topbar">
-        <div class="brand">Boodschappen</div>
+        <div class="brand">Boodschappen ${syncState.householdId ? `<span class="badge good">Gedeeld</span>` : ""}</div>
         <button type="button" class="btn small" data-action="open-settings">Instellingen</button>
       </div>
       ${renderStepper()}
@@ -715,7 +879,10 @@ document.addEventListener("click", async (ev) => {
       break;
     case "ob-next":
       if (ui.obStep === 3 && !Object.keys(state.usual).length) { toast("Voeg minstens één product toe"); return; }
-      if (ui.obStep >= 4) { state.onboarded = true; state.step = "scan"; toast("Klaar. Maak je eerste foto's."); }
+      if (ui.obStep >= 4) {
+        state.onboarded = true; state.step = "scan"; toast("Klaar. Maak je eerste foto's.");
+        if (syncState.user && !syncState.householdId) startSharing().then(render).catch((e) => toast(e.message));
+      }
       else ui.obStep++;
       window.scrollTo(0, 0);
       break;
@@ -780,8 +947,39 @@ document.addEventListener("click", async (ev) => {
       download("boodschappen-gegevens.json", JSON.stringify(rest, null, 2));
       return;
     }
+    case "sign-in": syncState.error = ""; signIn(); return;
+    case "sign-out":
+      resetSyncTracking();
+      await signOutUser();
+      toast("Uitgelogd. Je lijst blijft op dit apparaat staan.");
+      break;
+    case "start-sharing":
+      try { await startSharing(); toast("Je lijst staat online"); }
+      catch (e) { syncState.error = e.message; }
+      break;
+    case "share-invite": {
+      const link = inviteLink();
+      const text = "Doe je mee met onze boodschappenlijst? Open deze link en log in met Google:";
+      if (navigator.share) {
+        try { await navigator.share({ title: "Boodschappenlijst", text, url: link }); } catch { /* geannuleerd */ }
+      } else {
+        try { await navigator.clipboard.writeText(`${text} ${link}`); toast("Link gekopieerd"); }
+        catch { prompt("Kopieer deze link:", link); }
+      }
+      return;
+    }
+    case "leave-household":
+      if (confirm("Stoppen met delen? Je lijst blijft op dit apparaat staan, maar wordt niet meer gesynchroniseerd.")) {
+        resetSyncTracking();
+        await leaveHousehold();
+      }
+      break;
     case "reset-all":
-      if (confirm("Weet je het zeker? Alle vaste boodschappen, lijsten en geschiedenis worden gewist.")) {
+      if (confirm(syncState.householdId
+        ? "Alles wissen op dit apparaat? Je wordt uitgelogd; de gedeelde lijst online blijft bestaan."
+        : "Weet je het zeker? Alle vaste boodschappen, lijsten en geschiedenis worden gewist.")) {
+        resetSyncTracking();
+        if (syncState.user) await signOutUser();
         localStorage.removeItem(STORAGE_KEY);
         state = defaultState(); ui.obStep = 0; ui.view = "main"; ui.photos = [];
       }
@@ -823,3 +1021,4 @@ document.addEventListener("change", async (ev) => {
 });
 
 render();
+initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
