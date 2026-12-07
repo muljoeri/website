@@ -3,10 +3,10 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "boodschappen-v26";
+const CACHE = "boodschappen-v27";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
-  "sync.js", "firebase-config.js", "manifest.webmanifest",
+  "sync.js", "icons.js", "firebase-config.js", "manifest.webmanifest",
   "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
 ];
 const LIBRARIES = ["https://www.gstatic.com/firebasejs/", "https://esm.sh/"];
