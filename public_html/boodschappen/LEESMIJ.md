@@ -19,6 +19,12 @@ afgevinkte producten en de links van gekoppelde producten. Claude vult daarmee h
 je computer (Claude in Chrome), ook als je de opdracht vanaf je telefoon geeft. De opdracht staat ook
 op je klembord; bij een heel lange lijst past hij niet in de link en plak je hem zelf. Afrekenen doe je zelf.
 
+**Mandje inlezen (Chrome-extensie):** met de extensie *Mulkuik koppeling* (`tools/mulkuik-extensie`,
+download `mulkuik-extensie.zip`) leest Mulkuik bij het afronden je AH-winkelmandje in, ook vanaf je
+telefoon: een computer met Chrome en Mulkuik open doet het lezen. Je ziet wat je bij AH hebt vervangen
+of toegevoegd; dat wordt je nieuwe vaste product en telt mee als gekocht. Wat niet in je mandje lag,
+blijft op je lijst. De extensie bestelt en betaalt niets.
+
 **Voedingswensen bij zoeken:** typ je "pasta" of "brood", dan staat het product dat bij je wensen
 past bovenaan (bijv. volkoren pasta, eiwitrijk brood); het gewone product staat er klein onder.
 "Eiwitrijk" is een vaste wens (brood -> eiwitrijk brood, yoghurt -> skyr).

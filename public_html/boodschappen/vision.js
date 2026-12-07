@@ -234,3 +234,52 @@ export async function estimateNutrition(apiKey, names) {
   if (!textBlock) throw new Error("Geen antwoord ontvangen.");
   return JSON.parse(textBlock.text).items || [];
 }
+
+const CART_MATCH_SCHEMA = {
+  type: "object",
+  properties: {
+    matches: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { cart: { type: "integer" }, list: { type: "integer" } },
+        required: ["cart", "list"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["matches"],
+  additionalProperties: false,
+};
+
+// Koppelt producten uit een winkelmandje aan producten op de boodschappenlijst.
+// Geeft [{ cart, list }] met indexen terug; producten zonder duidelijke tegenhanger ontbreken.
+export async function matchCartItems(apiKey, listNames, cartNames) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 2000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: { type: "json_schema", schema: CART_MATCH_SCHEMA } },
+    messages: [{
+      role: "user",
+      content:
+        "Hieronder staan producten van mijn boodschappenlijst en producten uit mijn winkelmandje bij de " +
+        "supermarkt. Koppel elk mandjesproduct aan het lijstproduct waarvoor het gekocht is (bijvoorbeeld " +
+        "'AH Volkoren penne' bij 'Volkoren pasta', of een ander merk of formaat van hetzelfde product). " +
+        "Koppel alleen als het duidelijk hetzelfde soort product is; elk lijstproduct hooguit één keer. " +
+        "Laat producten zonder tegenhanger weg.\n\nLijst:\n" +
+        listNames.map((n, i) => `${i}. ${n}`).join("\n") +
+        "\n\nWinkelmandje:\n" +
+        cartNames.map((n, i) => `${i}. ${n}`).join("\n"),
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Koppelen lukte niet.");
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
+  return (JSON.parse(textBlock.text).matches || [])
+    .filter((m) => Number.isInteger(m.cart) && Number.isInteger(m.list) && m.cart >= 0 && m.list >= 0
+      && m.cart < cartNames.length && m.list < listNames.length);
+}
