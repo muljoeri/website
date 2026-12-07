@@ -1093,33 +1093,6 @@ function agentCard(store) {
     </details>`;
 }
 
-// Lijst voor de AH-bot (tools/ah-bot): de nog niet afgevinkte producten met gekoppelde links.
-function botList(store) {
-  const items = orderIds().filter((id) => !state.checked[id]).map((id) => {
-    const p = item(id);
-    return { id, name: p.name, qty: state.cart[id], unit: p.unit || "", url: storeLink(store.id, id)?.url || null };
-  });
-  return { version: 1, store: store.id, created: new Date().toISOString(), items };
-}
-
-function botCard(store) {
-  if (store?.id !== "ah") return "";
-  return `
-    <details class="card agent-card">
-      <summary><strong>Laten doen door de AH-bot</strong></summary>
-      <p class="small">Een programmaatje op je eigen computer legt de producten in je mandje op ah.nl. Bestellen en betalen doe je zelf. Het werkt niet op je telefoon.</p>
-      <ol class="steps small">
-        <li>Open Mulkuik op je computer (je lijst is gedeeld) en tik op <strong>Download lijst voor de bot</strong>.</li>
-        <li>Start de bot (Windows: dubbelklik op <strong>Start AH-bot.bat</strong>); hij pakt zelf de nieuwste lijst uit Downloads. <a href="https://github.com/muljoeri/website/tree/master/tools/ah-bot#readme" target="_blank" rel="noopener">Uitleg en installatie</a></li>
-        <li>De eerste keer log je zelf in in het venster dat opent. Daarna onthoudt de bot dat.</li>
-      </ol>
-      <p class="small muted">Koppel je producten aan AH (knop Koppel bij een product), dan pakt de bot precies dat product. Niet gekoppelde producten slaat hij over, tenzij je hem laat zoeken.</p>
-      <div class="btn-row">
-        <button type="button" class="btn small primary" data-action="download-bot">Download lijst voor de bot</button>
-      </div>
-    </details>`;
-}
-
 // Volgorde waarin de producten in het bestelscherm staan (per afdeling).
 function orderIds() {
   return groupByCategory(Object.keys(state.cart)).flatMap(([, list]) => list);
@@ -1237,7 +1210,6 @@ function renderBestellen() {
       </div>
     </div>
     ${agentCard(store)}
-    ${botCard(store)}
     <div class="card">
       <div class="rows">${ids.map((id) => {
         const link = storeLink(store.id, id);
@@ -1932,16 +1904,6 @@ document.addEventListener("click", async (ev) => {
         try { await navigator.clipboard.writeText(text); toast("Opdracht gekopieerd. Plak hem in Claude in Chrome."); }
         catch { toast("Kopiëren lukte niet"); }
       }
-      return;
-    }
-    case "download-bot": {
-      const store = findStore(state.chosenStore);
-      if (store?.id !== "ah") return;
-      const list = botList(store);
-      if (!list.items.length) { toast("Alles is al afgevinkt"); return; }
-      download("mulkuik-ah.json", JSON.stringify(list, null, 2));
-      const linked = list.items.filter((i) => i.url).length;
-      toast(`Lijst gedownload: ${list.items.length} producten, ${linked} gekoppeld`);
       return;
     }
     case "share-list":
