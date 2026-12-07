@@ -1,7 +1,7 @@
 {
-  "name": "Mulkuik",
-  "short_name": "Mulkuik",
-  "description": "Boodschappenlijst met foto's van je voorraad, prijsvergelijking en een gedeelde lijst.",
+  "name": "Mulschappen",
+  "short_name": "Mulschappen",
+  "description": "Boodschappenlijst met foto's van je voorraad, een gedeelde lijst en bestellen met Claude.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

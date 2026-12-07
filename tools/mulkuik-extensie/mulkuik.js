@@ -1,4 +1,4 @@
-// Brug tussen de Mulkuik-pagina en de extensie. Mulkuik vraagt via window.postMessage om het
+// Brug tussen de Mulschappen-pagina en de extensie. Mulschappen vraagt via window.postMessage om het
 // AH-mandje; het antwoord gaat op dezelfde manier terug. Alleen berichten van de pagina zelf tellen.
 
 const VERSION = chrome.runtime.getManifest().version;
