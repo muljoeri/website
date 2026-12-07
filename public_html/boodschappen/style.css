@@ -430,3 +430,8 @@ input.amount { margin-top: 6px; padding: 8px 12px; font-size: 14px; border-radiu
 details.paste { background: var(--soft); border-radius: 22px; padding: 6px 16px 14px; border: var(--border-w) solid var(--line); }
 details.paste summary { padding: 8px 0; }
 .badge { white-space: nowrap; margin-top: 3px; }
+
+/* Rijen met een keuzebalk (scan): naam boven, keuze eronder, zodat lange namen niet worden samengeperst */
+.row.wrap { flex-wrap: wrap; row-gap: 8px; }
+.row.wrap .info { flex: 1 1 100%; }
+.row .name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

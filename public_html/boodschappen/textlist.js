@@ -1,6 +1,8 @@
 // Zet een getypt of geplakt boodschappenlijstje om in producten uit de catalogus.
 // Voorbeelden die werken: "2x melk", "melk 2", "3 pakken melk", "1 kg aardappelen", "- brood",
 // of alles op één regel met komma's: "melk, brood, 2 kaas".
+// Ook afvinklijstjes zoals "🥛 Zuivel ☐ Eieren ☐ Kaas – jong belegen ☐ Feta" worden opgesplitst:
+// hokjes scheiden producten, een emoji begint een kopje, tekst na " – " is uitleg.
 
 import { PRODUCTS, PRODUCT_BY_ID, STARTER_IDS, preferredAlternative, dietConflicts } from "./catalog.js";
 
@@ -28,7 +30,9 @@ const SYNONYMS = {
   yoghurtje: "yoghurt", pindakaas: "pindakaas", koffie: "koffie", pads: "koffiepads", koffiecups: "koffiepads",
   vuilniszak: "vuilniszakken", vuilniszakjes: "vuilniszakken", groente: "diepvries-groente", fruit: "appels",
   sla: "sla", salade: "sla", vegagehakt: "vega-gehakt", "vega gehakt": "vega-gehakt", "vegetarisch gehakt": "vega-gehakt",
-  "vega kip": "vega-kipstukjes", water: "water", bier: "bier", wijn: "wijn", pizza: "pizza", ijs: "ijs",
+  "vega kip": "vega-kipstukjes", "plantaardige melk": "haverdrink", havermelk: "haverdrink", sojamelk: "sojadrink",
+  "plantaardige yoghurt": "soja-yoghurt", "parmezaanse kaas": "parmezaan", parmezaan: "parmezaan", parmigiano: "parmezaan",
+  "jong belegen": "jong-belegen-kaas", "jong belegen kaas": "jong-belegen-kaas", "griekse yoghurt": "griekse-yoghurt", water: "water", bier: "bier", wijn: "wijn", pizza: "pizza", ijs: "ijs",
 };
 
 const COUNT_UNITS = "x|×|st|st\\.|stuk|stuks|pak|pakken|pakje|pakjes|zak|zakken|zakje|zakjes|fles|flessen|blik|blikken|" +
@@ -91,16 +95,54 @@ function bestMatch(name, diets) {
   return best;
 }
 
+const CHECKBOX = /[☐☑☒□▢◻◼▪◦•✓✔✅]|\[\s*[xX✓]?\s*\]/gu;
+const EMOJI = /\p{Extended_Pictographic}/u;
+const EMOJI_ALL = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu;
+const MAX_NAME = 60;
+
+function isHeading(s) {
+  return /:\s*$/.test(s) || /^(boodschappen(lijst|lijstje)?|lijst(je)?)\s*:?$/i.test(s);
+}
+
+// Hakt geplakte tekst in losse productregels.
+function splitItems(text) {
+  const checklist = CHECKBOX.test(text);
+  CHECKBOX.lastIndex = 0;
+  const out = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    for (let seg of rawLine.split(CHECKBOX)) {
+      seg = seg.trim();
+      const e = seg.search(EMOJI);
+      if (e >= 0) {
+        const after = seg.slice(e).replace(EMOJI_ALL, "").trim();
+        // Bij een afvinklijst is tekst na een emoji altijd een kopje ("🥛 Zuivel & vervangers").
+        // Zonder hokjes alleen als het er als kopje uitziet; anders is het een product ("🥛 melk").
+        const heading = checklist || isHeading(after) || / & /.test(after);
+        seg = (seg.slice(0, e) + (heading ? "" : " " + after)).replace(EMOJI_ALL, "").trim();
+      }
+      if (!seg || isHeading(seg)) continue;
+      // "(Plantaardige) melk" -> "Plantaardige melk"; "Kaas (jong belegen)" -> "Kaas"
+      seg = seg.replace(/^\(([^)]*)\)\s*/, "$1 ").replace(/\([^)]*\)?/g, " ").replace(/[()]/g, " ");
+      // Uitleg na een gedachtestreepje weglaten: "Yoghurt – Grieks, plantaardig of volle yoghurt"
+      const [main, ...rest] = seg.split(/\s[–—-]\s|\s[–—]|[–—]\s|:\s/);
+      // Eerste optie uit de uitleg als hint: "Kaas – jong belegen" -> probeer "jong belegen kaas"
+      const first = rest.join(" ").split(/[,;]|\sof\s/)[0].trim();
+      const hint = first && first.split(/\s+/).length <= 2 && !/-$/.test(first) ? first : "";
+      for (let part of main.split(/[,;]/)) {
+        part = part.replace(/\s+/g, " ").trim();
+        if (!part || !/\p{L}/u.test(part)) continue;
+        out.push({ line: part.length > MAX_NAME ? part.slice(0, MAX_NAME).replace(/\s\S*$/, "") : part, hint });
+      }
+    }
+  }
+  return out;
+}
+
 // Geeft [{ line, name, qty, id | null }] terug. id is null als er niets passends is gevonden.
 export function parseShoppingText(text, diets = []) {
-  const lines = text
-    .split(/\r?\n/)
-    .flatMap((l) => l.split(/[,;]/))
-    .map((l) => l.trim())
-    .filter((l) => l && !/^(boodschappen(lijst|lijstje)?|lijst(je)?)\s*:?$/i.test(l));
-  return lines.map((line) => {
+  return splitItems(text).map(({ line, hint }) => {
     const { name, qty } = parseQuantity(line);
-    let product = bestMatch(name, diets);
+    let product = (hint && bestMatch(`${hint} ${name}`, diets)) || bestMatch(name, diets);
     if (product) {
       const alt = preferredAlternative(product, diets);
       if (alt) product = alt;

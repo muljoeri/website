@@ -375,7 +375,7 @@ function usualEditor() {
   return `
     <details class="paste" ${Object.keys(state.usual).length ? "" : "open"}>
       <summary>Lijstje als tekst plakken of typen</summary>
-      <p class="small muted">Eén product per regel, of met komma's. Aantallen mogen erbij, bijvoorbeeld "2x melk" of "kaas 2".</p>
+      <p class="small muted">Eén product per regel, of met komma's. Aantallen mogen erbij, bijvoorbeeld "2x melk" of "kaas 2". Een afvinklijstje met hokjes en kopjes kan ook.</p>
       <textarea data-input="usual-text" rows="6" placeholder="2x melk&#10;brood&#10;jonge kaas 35+&#10;bananen, appels"></textarea>
       <div class="spacer"></div>
       <button type="button" class="btn primary small" data-action="parse-usual">Lijstje verwerken</button>
@@ -390,7 +390,9 @@ function usualEditor() {
       <div class="spacer"></div>
       <button type="button" class="btn small" data-action="add-all-starters">Alle suggesties toevoegen</button>` : ""}
     ${Object.keys(state.usual).length
-      ? groupedRows("usual", state.usual)
+      ? `${groupedRows("usual", state.usual)}
+        <div class="spacer"></div>
+        <button type="button" class="btn small" data-action="clear-usual">Vaste lijst leegmaken</button>`
       : `<div class="empty">Nog geen vaste boodschappen. Zoek hierboven of kies een suggestie.</div>`}`;
 }
 
@@ -547,7 +549,7 @@ function renderScan() {
       <h3>Wat is er nog van je vaste boodschappen?</h3>
       <p class="small muted">${state.apiKey ? "Na het herkennen staat dit al ingevuld. Klopt iets niet? Pas het aan." : "Tik per product aan wat je ziet."}</p>
       ${usualIds.length ? `<div class="rows">${usualIds.sort((a, b) => item(a).name.localeCompare(item(b).name)).map((id) => `
-          <div class="row ${seen[id] === "ruim" ? "off" : ""}" style="flex-wrap: wrap">
+          <div class="row wrap ${seen[id] === "ruim" ? "off" : ""}">
             <div class="info"><div class="name">${esc(item(id).name)}</div></div>
             ${levelSeg(id)}
           </div>`).join("")}</div>`
@@ -1336,6 +1338,12 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "close-report": ui.parseReport = null; break;
+    case "clear-usual":
+      if (!confirm("Alle vaste boodschappen weghalen? Je bestelgeschiedenis blijft bewaard.")) return;
+      state.usual = {};
+      ui.parseReport = null;
+      toast("Vaste lijst is leeg. Plak of zoek opnieuw.");
+      break;
     case "use-learned": {
       const learned = learnedUsual(state.history);
       state.usual = { ...learned };

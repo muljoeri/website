@@ -79,6 +79,10 @@ export const PRODUCTS = [
   P("geraspte-kaas", "Geraspte kaas", "Kaas", 2.49, "175 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
   P("mozzarella", "Mozzarella", "Kaas", 1.19, "125 g", ["zuivel", "vega", "glutenvrij"]),
   P("feta", "Feta", "Kaas", 2.29, "200 g", ["zuivel", "vega", "glutenvrij"]),
+  P("jong-belegen-kaas", "Jong belegen kaas 48+ plakken", "Kaas", 2.99, "190 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("halloumi", "Halloumi", "Kaas", 2.99, "225 g", ["zuivel", "vega", "glutenvrij"]),
+  P("ricotta", "Ricotta", "Kaas", 1.99, "250 g", ["zuivel", "vega", "glutenvrij"]),
+  P("parmezaan", "Parmezaanse kaas", "Kaas", 3.49, "150 g", ["zuivel", "vega", "glutenvrij"]),
   P("roomkaas", "Roomkaas naturel", "Kaas", 1.59, "150 g", ["zuivel", "vega", "glutenvrij"]),
   P("vegan-kaas", "Plantaardig kaasalternatief plakken", "Kaas", 2.99, "160 g", ["vegan", "lactosevrij", "glutenvrij"]),
 
@@ -198,6 +202,7 @@ export const PRODUCTS = [
   P("vuilniszakken", "Vuilniszakken", "Huishouden", 2.29, "rol", []),
   P("allesreiniger", "Allesreiniger", "Huishouden", 1.99, "fles", []),
   P("aluminiumfolie", "Aluminiumfolie", "Huishouden", 1.99, "rol", []),
+  P("bakpapier", "Bakpapier", "Huishouden", 1.79, "rol", []),
   P("diepvrieszakjes", "Diepvrieszakjes", "Huishouden", 1.49, "doos", []),
 
   // Verzorging
@@ -312,7 +317,8 @@ export const NUTRITION = {
   "slagroom": [3, 0.1, 22], "kookroom": [3.5, 0.1, 10], "haverroom": [6, 0.1, 1.2], "eieren": [0.3, 0.35, 3.1],
   // Kaas
   "jonge-kaas": [0, 2.0, 19], "jonge-kaas-35": [0, 2.3, 14], "belegen-kaas": [0, 2.3, 20],
-  "geraspte-kaas": [0, 2.0, 18], "mozzarella": [1, 0.5, 12], "feta": [0.5, 2.8, 14], "roomkaas": [3.5, 0.8, 14],
+  "geraspte-kaas": [0, 2.0, 18], "mozzarella": [1, 0.5, 12], "feta": [0.5, 2.8, 14], "jong-belegen-kaas": [0, 1.9, 20], "halloumi": [1.5, 2.7, 17],
+  "ricotta": [3, 0.2, 7], "parmezaan": [0, 1.6, 19], "roomkaas": [3.5, 0.8, 14],
   "vegan-kaas": [21, 2.0, 20],
   // Brood & ontbijt
   "volkorenbrood": [37, 1.0, 0.5], "tarwebrood": [44, 1.0, 0.4], "witbrood": [47, 1.0, 0.4],
