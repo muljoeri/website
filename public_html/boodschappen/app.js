@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "33";
+const APP_VERSION = "34";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1995,7 +1995,7 @@ function pumpSearch() {
   }
 }
 
-async function runSearchJob({ meal, count, sites }) {
+async function runSearchJob({ meal, count, sites }, retried = false) {
   let added = [];
   let err = "";
   try {
@@ -2008,6 +2008,12 @@ async function runSearchJob({ meal, count, sites }) {
     added = addOnlineRecipes(meal, recipes.slice(0, count + 1), seen, sites);
     if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
   } catch (e) {
+    // Verbinding weggevallen (bijvoorbeeld even geen bereik, of de app op de achtergrond): één keer opnieuw,
+    // zodra de app weer in beeld is.
+    if (e?.connection && !retried) {
+      if (document.visibilityState !== "visible") await new Promise((r) => document.addEventListener("visibilitychange", function on() { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", on); r(); } }));
+      return runSearchJob({ meal, count, sites }, true);
+    }
     err = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen."
       : e?.status === 429 ? "Je API-sleutel zit even aan zijn limiet. Probeer het over een minuut nog eens."
       : (e?.message || "Zoeken lukte niet.");

@@ -16,6 +16,20 @@ async function loadSdk() {
   return AnthropicCtor;
 }
 
+// Elke vraag aan Claude gaat als stream: dan blijven er tijdens het werk steeds wat gegevens binnenkomen.
+// Een iPhone verbreekt een verbinding waar een minuut lang niets over binnenkomt, en zoeken op
+// receptensites duurt vaak langer ("Connection to api.anthropic.com failed: TypeError").
+async function send(client, params) {
+  try {
+    return await client.beta.messages.stream(params).finalMessage();
+  } catch (e) {
+    if (e?.status) throw e; // een echt antwoord van de API (sleutel, limiet...): zoals het is
+    const err = new Error("De verbinding met Claude viel weg. Houd de app open tijdens het zoeken en probeer het nog eens.");
+    err.connection = true;
+    throw err;
+  }
+}
+
 // Verklein telefoonfoto's (vaak 4000px+) tot max 1568px JPEG voordat ze verstuurd worden.
 export function fileToJpegBase64(file, maxSide = 1568) {
   return new Promise((resolve, reject) => {
@@ -118,7 +132,7 @@ export async function extractRecipe(apiKey, { url = "", text = "", images = [], 
   let fetchFailed = false;
   // Een server-tool kan halverwege pauzeren (pause_turn); stuur het antwoord dan terug om verder te gaan.
   for (let round = 0; round < 4; round++) {
-    response = await client.beta.messages.create({
+    response = await send(client, {
       model: MODEL,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -172,7 +186,7 @@ export async function recognizeProducts(apiKey, images) {
     },
   ];
 
-  const response = await client.beta.messages.create({
+  const response = await send(client, {
     model: MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -217,7 +231,7 @@ const NUTRITION_SCHEMA = {
 export async function estimateNutrition(apiKey, names) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const response = await client.beta.messages.create({
+  const response = await send(client, {
     model: MODEL,
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -261,7 +275,7 @@ const CART_MATCH_SCHEMA = {
 export async function matchCartItems(apiKey, listNames, cartNames) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const response = await client.beta.messages.create({
+  const response = await send(client, {
     model: MODEL,
     max_tokens: 2000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -331,7 +345,7 @@ export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], disl
     "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
     "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn. " +
     "Kies tags uit de lijst die echt bij het gerecht passen.\n\nCatalogus:\n" + catalogText;
-  const response = await client.beta.messages.create({
+  const response = await send(client, {
     model: MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -404,7 +418,7 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], l
   let container;
   // Server-tools kunnen pauzeren (pause_turn); stuur het antwoord dan terug om verder te gaan.
   for (let round = 0; round < 6; round++) {
-    response = await client.beta.messages.create({
+    response = await send(client, {
       model: MODEL,
       max_tokens: 20000,
       betas: ["server-side-fallback-2026-07-01"],
