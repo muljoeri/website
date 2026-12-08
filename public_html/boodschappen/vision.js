@@ -200,11 +200,11 @@ const NUTRITION_SCHEMA = {
         properties: {
           name: { type: "string", description: "de productnaam precies zoals gegeven" },
           is_food: { type: "boolean", description: "false voor huishoud- en verzorgingsproducten" },
-          carbs: { type: "number", description: "koolhydraten in gram per 100 g (0 als geen voedsel)" },
+          sugars: { type: "number", description: "suikers (koolhydraten waarvan suikers) in gram per 100 g (0 als geen voedsel)" },
           salt: { type: "number", description: "zout in gram per 100 g (0 als geen voedsel)" },
           satfat: { type: "number", description: "verzadigd vet in gram per 100 g (0 als geen voedsel)" },
         },
-        required: ["name", "is_food", "carbs", "salt", "satfat"],
+        required: ["name", "is_food", "sugars", "salt", "satfat"],
         additionalProperties: false,
       },
     },
@@ -227,7 +227,7 @@ export async function estimateNutrition(apiKey, names) {
       role: "user",
       content:
         "Geef voor elk product hieronder de gemiddelde voedingswaarden per 100 gram zoals die op een " +
-        "Nederlands etiket staan: koolhydraten, zout en verzadigd vet, in gram. Gebruik een typisch " +
+        "Nederlands etiket staan: suikers (koolhydraten waarvan suikers), zout en verzadigd vet, in gram. Gebruik een typisch " +
         "supermarktproduct als de naam algemeen is. Is het geen voedsel (bijvoorbeeld schoonmaakmiddel), " +
         "zet is_food dan op false en de waarden op 0. Neem elke naam precies over.\n\n" +
         names.map((n) => `- ${n}`).join("\n"),

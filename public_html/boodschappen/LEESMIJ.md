@@ -75,7 +75,7 @@ producten die je bijna altijd koopt worden voorgesteld, en producten die je de l
 laatste bestellingen meestal kochten; geschiedenis, recepten en voorraad blijven bewaard.
 
 **Gezondheidscheck:** producten boven je grenzen worden gemarkeerd (standaard per 100 g:
-koolhydraten > 20 g, zout > 1 g, verzadigd vet > 5 g; aan te passen bij Instellingen).
+suikers > 20 g, zout > 1 g, verzadigd vet > 5 g; aan te passen bij Instellingen).
 Op de lijst staat een overzicht. De voedingswaarden zijn gemiddelden; het etiket kan afwijken.
 
 **Recepten:** kies een recept en de app laat per ingrediënt zien of het in huis is, al op de

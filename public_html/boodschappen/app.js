@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "29";
+const APP_VERSION = "30";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -330,12 +330,13 @@ function addCustom(name) {
 
 /* ---------- Voedingswaarden van eigen producten ---------- */
 
-// [koolhydraten, zout, verzadigd vet] per 100 g van een eigen product, of null.
-const customNutrition = (id) => state.custom?.[id]?.nutrition || null;
+// [suikers, zout, verzadigd vet] per 100 g van een eigen product, of null.
+// (Het oude veld "nutrition" had koolhydraten in plaats van suikers; dat wordt opnieuw opgezocht.)
+const customNutrition = (id) => state.custom?.[id]?.per100 || null;
 
 // Eigen producten (in deze lijst) waarvan de voedingswaarden nog onbekend zijn.
 function nutritionUnknown(ids) {
-  return ids.filter((id) => state.custom?.[id] && !state.custom[id].nutrition && state.custom[id].food !== false);
+  return ids.filter((id) => state.custom?.[id] && !state.custom[id].per100 && state.custom[id].food !== false);
 }
 
 const nutri = { timer: null, busy: false, tried: new Set(), error: "" };
@@ -362,7 +363,7 @@ async function lookupNutrition(manual) {
       if (!f) continue;
       const round = (x) => Math.max(0, Math.round(Number(x) * 10) / 10) || 0;
       state.custom[id] = f.is_food
-        ? { ...state.custom[id], nutrition: [round(f.carbs), round(f.salt), round(f.satfat)], food: true, source: "claude" }
+        ? { ...state.custom[id], per100: [round(f.sugars), round(f.salt), round(f.satfat)], food: true, source: "claude" }
         : { ...state.custom[id], food: false };
       n++;
     }
@@ -391,7 +392,7 @@ function nutritionCard(ids) {
         <details class="row nutri-row">
           <summary><span class="name">${esc(item(id).name)}</span> <span class="small muted">zelf invullen</span></summary>
           <div class="nutri-fields">
-            <label>Koolhydraten (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="0"></label>
+            <label>Suikers (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="0"></label>
             <label>Zout (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="1"></label>
             <label>Verzadigd vet (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="2"></label>
           </div>
@@ -1136,7 +1137,7 @@ function healthSummary(ids) {
   if (!state.health?.on) return "";
   const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health, customNutrition(id)) })).filter((x) => x.flags.length);
   const h = state.health;
-  const limits = `koolhydraten ${String(h.carbs).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
+  const limits = `suikers ${String(h.sugar ?? DEFAULT_HEALTH.sugar).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
   if (!flagged.length) {
     const unknown = nutritionUnknown(ids).length;
     return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">${unknown
@@ -2381,10 +2382,10 @@ function renderSettings() {
         </div>
       </div>
       <p class="small muted">Grenzen per 100 gram. Een product wordt gemarkeerd als het er bóven zit.</p>
-      ${[["carbs", "Koolhydraten (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
+      ${[["sugar", "Suikers (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
         <div class="toggle-row">
           <label for="limit-${key}">${label}</label>
-          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key]}" style="width:110px">
+          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key] ?? DEFAULT_HEALTH[key]}" style="width:110px">
         </div>`).join("")}
       <p class="small muted">De voedingswaarden zijn gemiddelden voor een standaardproduct; het echte etiket kan afwijken.</p>
     </div>
@@ -3315,7 +3316,7 @@ document.addEventListener("click", async (ev) => {
         return raw === "" ? NaN : Number(String(raw).replace(",", "."));
       });
       if (vals.some((v) => !Number.isFinite(v) || v < 0 || v > 100)) { toast("Vul alle drie de waarden in (0 tot 100 gram)"); return; }
-      state.custom[id] = { ...state.custom[id], nutrition: vals, food: true, source: "zelf" };
+      state.custom[id] = { ...state.custom[id], per100: vals, food: true, source: "zelf" };
       toast("Voedingswaarden opgeslagen");
       break;
     }

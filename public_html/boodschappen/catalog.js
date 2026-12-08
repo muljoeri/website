@@ -421,84 +421,90 @@ export const STARTER_IDS = [
   "zilvervliesrijst", "pindakaas", "koffie", "wc-papier", "kipfilet",
 ];
 
-// Voedingswaarden per 100 g (of 100 ml), zoals verkocht: [koolhydraten g, zout g, verzadigd vet g].
+// Voedingswaarden per 100 g (of 100 ml), zoals verkocht: [suikers g, zout g, verzadigd vet g].
 // Dit zijn GEMIDDELDE waarden voor een standaardproduct; het echte etiket kan afwijken.
 // Producten zonder waarden (huishouden, verzorging, koffie, thee, kruiden) worden niet gecontroleerd.
 export const NUTRITION = {
   // Groente & fruit
-  "bananen": [20, 0, 0.1], "appels": [11.6, 0, 0], "peren": [12, 0, 0], "mandarijnen": [9, 0, 0],
-  "sinaasappels": [8.5, 0, 0], "citroenen": [3, 0, 0], "aardbeien": [5.7, 0, 0], "blauwe-bessen": [10, 0, 0],
-  "druiven": [16, 0, 0.1], "avocado": [1.9, 0, 2.1], "tomaten": [2.8, 0, 0], "cherrytomaten": [3.5, 0, 0],
-  "komkommer": [1.5, 0, 0], "paprika": [4.5, 0, 0], "uien": [6.5, 0, 0], "rode-uien": [7, 0, 0],
-  "knoflook": [28, 0, 0.1], "aardappelen": [15, 0, 0], "zoete-aardappel": [17, 0.1, 0], "wortels": [6.5, 0.1, 0],
-  "broccoli": [2, 0, 0.1], "bloemkool": [2.5, 0, 0], "courgette": [2.2, 0, 0], "champignons": [0.3, 0, 0.1],
-  "spinazie": [0.5, 0.2, 0.1], "sla": [1.8, 0, 0], "rucola": [2, 0, 0.1], "prei": [3.5, 0, 0],
-  "sperziebonen": [4.5, 0, 0], "gemberwortel": [16, 0, 0.2], "verse-kruiden": [2, 0.1, 0.1],
+  "bananen": [12, 0, 0.1], "appels": [10.4, 0, 0], "peren": [10, 0, 0], "mandarijnen": [9, 0, 0],
+  "sinaasappels": [8.5, 0, 0], "citroenen": [2.5, 0, 0], "aardbeien": [4.9, 0, 0], "blauwe-bessen": [10, 0, 0],
+  "druiven": [16, 0, 0.1], "avocado": [0.7, 0, 2.1], "tomaten": [2.6, 0, 0], "cherrytomaten": [3.5, 0, 0],
+  "komkommer": [1.7, 0, 0], "paprika": [4.2, 0, 0], "uien": [4.2, 0, 0], "rode-uien": [5, 0, 0],
+  "knoflook": [1, 0, 0.1], "aardappelen": [0.8, 0, 0], "zoete-aardappel": [4.2, 0.1, 0], "wortels": [4.7, 0.1, 0],
+  "broccoli": [1.7, 0, 0.1], "bloemkool": [1.9, 0, 0], "courgette": [2.5, 0, 0], "champignons": [0.2, 0, 0.1],
+  "spinazie": [0.4, 0.2, 0.1], "sla": [1.2, 0, 0], "rucola": [2, 0, 0.1], "prei": [3.9, 0, 0],
+  "sperziebonen": [3.3, 0, 0], "gemberwortel": [1.7, 0, 0.2], "verse-kruiden": [0.9, 0.1, 0.1],
   // Zuivel & eieren
   "halfvolle-melk": [4.7, 0.1, 1.1], "volle-melk": [4.6, 0.1, 2.3], "lactosevrije-melk": [4.7, 0.1, 1.0],
-  "haverdrink": [6.7, 0.1, 0.2], "sojadrink": [0.5, 0.1, 0.3], "yoghurt": [4, 0.1, 1.0],
-  "griekse-yoghurt": [3.5, 0.1, 6.5], "kwark": [3.8, 0.1, 0.1], "vla": [15, 0.15, 1.6],
+  "haverdrink": [4, 0.1, 0.2], "sojadrink": [0.5, 0.1, 0.3], "yoghurt": [4, 0.1, 1.0],
+  "griekse-yoghurt": [3.5, 0.1, 6.5], "kwark": [3.8, 0.1, 0.1], "vla": [13, 0.15, 1.6],
   "soja-yoghurt": [2.1, 0.1, 0.4], "roomboter": [0.6, 0.02, 54], "plantaardige-boter": [0.5, 0.8, 20],
-  "slagroom": [3, 0.1, 22], "kookroom": [3.5, 0.1, 10], "haverroom": [6, 0.1, 1.2], "eieren": [0.3, 0.35, 3.1],
+  "slagroom": [3, 0.1, 22], "kookroom": [3.5, 0.1, 10], "haverroom": [2, 0.1, 1.2], "eieren": [0.3, 0.35, 3.1],
   // Kaas
   "jonge-kaas": [0, 2.0, 19], "jonge-kaas-35": [0, 2.3, 14], "belegen-kaas": [0, 2.3, 20],
   "geraspte-kaas": [0, 2.0, 18], "mozzarella": [1, 0.5, 12], "feta": [0.5, 2.8, 14], "jong-belegen-kaas": [0, 1.9, 20], "halloumi": [1.5, 2.7, 17],
   "ricotta": [3, 0.2, 7], "parmezaan": [0, 1.6, 19], "roomkaas": [3.5, 0.8, 14],
-  "vegan-kaas": [21, 2.0, 20],
+  "vegan-kaas": [0.5, 2.0, 20],
   // Brood & ontbijt
-  "volkorenbrood": [37, 1.0, 0.5], "tarwebrood": [44, 1.0, 0.4], "witbrood": [47, 1.0, 0.4],
-  "glutenvrij-brood": [42, 1.0, 0.8], "volkoren-wraps": [45, 1.2, 1.5], "wraps": [50, 1.2, 1.5],
-  "havermout": [60, 0, 1.3], "muesli": [60, 0.1, 1.2], "cruesli": [64, 0.3, 4.5], "beschuit": [70, 1.0, 1.5],
-  "crackers": [62, 1.2, 1.5], "rijstwafels": [79, 0.4, 0.3], "pindakaas": [13, 1.1, 8], "hagelslag": [66, 0.05, 13],
-  "jam": [55, 0, 0], "hummus": [12, 1.1, 1.8], "honing": [81, 0, 0],
+  "volkorenbrood": [2.5, 1.0, 0.5], "tarwebrood": [3, 1.0, 0.4], "witbrood": [3.5, 1.0, 0.4],
+  "glutenvrij-brood": [4, 1.0, 0.8], "volkoren-wraps": [3, 1.2, 1.5], "wraps": [3, 1.2, 1.5],
+  "havermout": [1, 0, 1.3], "muesli": [16, 0.1, 1.2], "cruesli": [21, 0.3, 4.5], "beschuit": [6, 1.0, 1.5],
+  "crackers": [3, 1.2, 1.5], "rijstwafels": [0.5, 0.4, 0.3], "pindakaas": [5, 1.1, 8], "hagelslag": [64, 0.05, 13],
+  "jam": [50, 0, 0], "hummus": [1, 1.1, 1.8], "honing": [81, 0, 0],
   // Pasta, rijst & wereld (droog gewicht)
-  "volkoren-pasta": [62, 0, 0.5], "pasta": [71, 0, 0.3], "spaghetti": [71, 0, 0.3], "volkoren-spaghetti": [62, 0, 0.5],
-  "glutenvrije-pasta": [76, 0, 0.4], "zilvervliesrijst": [75, 0, 0.6], "witte-rijst": [79, 0, 0.2],
-  "basmatirijst": [78, 0, 0.2], "couscous": [62, 0, 0.4], "quinoa": [60, 0, 0.7], "noedels": [70, 0.6, 0.5],
-  "tomatenblokjes": [3.5, 0.2, 0], "passata": [5, 0.1, 0], "pastasaus": [8, 1.1, 0.3], "pesto": [5, 2.5, 6],
-  "kokosmelk": [3, 0.05, 17], "currypasta": [10, 7, 3], "kikkererwten": [13, 0.6, 0.3], "kidneybonen": [12, 0.6, 0.1],
-  "linzen": [11, 0.5, 0.1], "mais": [15, 0.5, 0.2],
+  "volkoren-pasta": [3, 0, 0.5], "pasta": [3, 0, 0.3], "spaghetti": [3, 0, 0.3], "volkoren-spaghetti": [3, 0, 0.5],
+  "glutenvrije-pasta": [1, 0, 0.4], "zilvervliesrijst": [0.5, 0, 0.6], "witte-rijst": [0.3, 0, 0.2],
+  "basmatirijst": [0.3, 0, 0.2], "couscous": [1, 0, 0.4], "quinoa": [5, 0, 0.7], "noedels": [2, 0.6, 0.5],
+  "tomatenblokjes": [3.5, 0.2, 0], "passata": [4.5, 0.1, 0], "pastasaus": [6, 1.1, 0.3], "pesto": [3, 2.5, 6],
+  "kokosmelk": [2, 0.05, 17], "currypasta": [8, 7, 3], "kikkererwten": [0.5, 0.6, 0.3], "kidneybonen": [2, 0.6, 0.1],
+  "linzen": [1, 0.5, 0.1], "mais": [5, 0.5, 0.2],
   // Vlees, vis & vega
   "kipfilet": [0, 0.15, 0.4], "rundergehakt": [0, 0.15, 6.5], "half-om-half-gehakt": [0, 0.15, 7],
-  "speklapjes": [0, 2.5, 13], "rookworst": [2, 2.2, 13], "vleeswaren": [1, 2.2, 0.5], "zalm": [0, 0.15, 2.5],
-  "witvis": [0, 0.2, 0.1], "tonijn": [0, 0.9, 0.3], "vega-gehakt": [5, 1.2, 0.8], "vega-kipstukjes": [3, 1.3, 0.5],
-  "vega-rookworst": [6, 2.0, 6], "vega-beleg": [4, 1.8, 2], "tofu": [1.5, 0.02, 0.9], "tempeh": [4, 0.02, 2.5],
-  "falafel": [25, 1.3, 1.5],
-  "peterselie": [6, 0.1, 0.1], "koriander": [4, 0.05, 0], "kiwi": [10, 0, 0], "limoenen": [8, 0, 0],
-  "amandeldrink": [0.3, 0.1, 0.1], "skyr": [4, 0.1, 0.1], "cottage-cheese": [3, 0.4, 2.5],
-  "zuurdesembrood": [45, 1.1, 0.3], "eiwitbrood": [17, 1.0, 1.0], "naan": [48, 1.0, 1.5], "pitabroodjes": [52, 1.0, 0.3], "granola": [60, 0.1, 3],
-  "vega-smeerworst": [8, 1.6, 5], "zwarte-bonen": [12, 0.5, 0.1], "witte-bonen": [11, 0.5, 0.1], "boterbonen": [11, 0.5, 0.1],
-  "bulgur": [70, 0, 0.2], "vega-balletjes": [8, 1.2, 1], "vega-burgers": [9, 1.2, 1.5], "tahin": [10, 0.1, 8],
-  "olijven": [1, 2.5, 2], "zongedroogde-tomaten": [20, 1.2, 1.5],
+  "speklapjes": [0, 2.5, 13], "rookworst": [1, 2.2, 13], "vleeswaren": [1, 2.2, 0.5], "zalm": [0, 0.15, 2.5],
+  "witvis": [0, 0.2, 0.1], "tonijn": [0, 0.9, 0.3], "vega-gehakt": [1.5, 1.2, 0.8], "vega-kipstukjes": [1, 1.3, 0.5],
+  "vega-rookworst": [2, 2.0, 6], "vega-beleg": [2, 1.8, 2], "tofu": [0.5, 0.02, 0.9], "tempeh": [0.5, 0.02, 2.5],
+  "falafel": [2, 1.3, 1.5],
+  "peterselie": [0.9, 0.1, 0.1], "koriander": [0.9, 0.05, 0], "kiwi": [9, 0, 0], "limoenen": [1.7, 0, 0],
+  "amandeldrink": [0.1, 0.1, 0.1], "skyr": [4, 0.1, 0.1], "cottage-cheese": [3, 0.4, 2.5],
+  "zuurdesembrood": [2, 1.1, 0.3], "eiwitbrood": [2, 1.0, 1.0], "naan": [4, 1.0, 1.5], "pitabroodjes": [2.5, 1.0, 0.3], "granola": [19, 0.1, 3],
+  "vega-smeerworst": [4, 1.6, 5], "zwarte-bonen": [0.5, 0.5, 0.1], "witte-bonen": [1, 0.5, 0.1], "boterbonen": [1, 0.5, 0.1],
+  "bulgur": [0.5, 0, 0.2], "vega-balletjes": [2, 1.2, 1], "vega-burgers": [2, 1.2, 1.5], "tahin": [0.5, 0.1, 8],
+  "olijven": [0, 2.5, 2], "zongedroogde-tomaten": [12, 1.2, 1.5],
   // Voorraad
-  "olijfolie": [0, 0, 14], "zonnebloemolie": [0, 0, 11], "bloem": [72, 0, 0.2], "volkoren-meel": [60, 0, 0.4],
-  "suiker": [100, 0, 0], "zout": [0, 99, 0], "bouillon": [15, 50, 3], "ketchup": [23, 1.8, 0],
-  "mayonaise": [2, 1.2, 6], "vegan-mayo": [3, 1.2, 4], "mosterd": [4, 4.5, 0.5], "sojasaus": [6, 15, 0],
-  "azijn": [0.5, 0, 0], "noten": [10, 0.03, 7], "rozijnen": [66, 0.1, 0.1],
+  "olijfolie": [0, 0, 14], "zonnebloemolie": [0, 0, 11], "bloem": [1, 0, 0.2], "volkoren-meel": [1, 0, 0.4],
+  "suiker": [100, 0, 0], "zout": [0, 99, 0], "bouillon": [8, 50, 3], "ketchup": [22, 1.8, 0],
+  "mayonaise": [2, 1.2, 6], "vegan-mayo": [2, 1.2, 4], "mosterd": [3, 4.5, 0.5], "sojasaus": [1, 15, 0],
+  "azijn": [0.5, 0, 0], "noten": [4, 0.03, 7], "rozijnen": [59, 0.1, 0.1],
   // Diepvries
-  "diepvries-groente": [6, 0.05, 0.1], "diepvries-spinazie": [0.5, 0.2, 0.1], "diepvries-fruit": [9, 0, 0],
-  "diepvries-erwten": [9, 0, 0.1], "pizza": [28, 1.2, 4.8], "friet": [25, 0.1, 1.5], "ijs": [23, 0.15, 7],
+  "diepvries-groente": [3, 0.05, 0.1], "diepvries-spinazie": [0.4, 0.2, 0.1], "diepvries-fruit": [8, 0, 0],
+  "diepvries-erwten": [5, 0, 0.1], "pizza": [3.5, 1.2, 4.8], "friet": [0.5, 0.1, 1.5], "ijs": [21, 0.15, 7],
   // Dranken
-  "water": [0, 0, 0], "bruiswater": [0, 0, 0], "sinaasappelsap": [9, 0, 0], "appelsap": [10.5, 0, 0],
-  "frisdrank": [10.6, 0, 0], "bier": [3, 0, 0], "wijn": [0.5, 0, 0],
+  "water": [0, 0, 0], "bruiswater": [0, 0, 0], "sinaasappelsap": [8.5, 0, 0], "appelsap": [10, 0, 0],
+  "frisdrank": [10.6, 0, 0], "bier": [0.2, 0, 0], "wijn": [0.5, 0, 0],
   // Snacks
-  "chips": [50, 1.3, 3], "chocolade": [33, 0.02, 25], "koekjes": [68, 0.6, 10], "ontbijtkoek": [72, 0.6, 0.2],
-  "popcorn": [58, 1.2, 1.5], "mueslirepen": [64, 0.3, 4],
+  "chips": [0.5, 1.3, 3], "chocolade": [48, 0.02, 25], "koekjes": [30, 0.6, 10], "ontbijtkoek": [36, 0.6, 0.2],
+  "popcorn": [1, 1.2, 1.5], "mueslirepen": [25, 0.3, 4],
+  // Extra voor de gerechten
+  "aubergine": [3.2, 0, 0], "spitskool": [3, 0, 0], "bosui": [2.3, 0, 0], "tauge": [4, 0, 0], "pompoen": [2.8, 0, 0.1],
+  "mango": [14, 0, 0.1], "lasagnebladen": [3, 0, 0.4], "gnocchi": [1, 1.1, 0.2], "risottorijst": [0.5, 0, 0.2],
+  "kipdijfilet": [0, 0.2, 2.5], "garnalen": [0, 1.3, 0.2], "gerookte-zalm": [0, 3, 2], "creme-fraiche": [3, 0.1, 20],
+  "stokbrood": [3, 1.3, 0.3], "bagels": [6, 1.1, 0.3], "bladerdeeg": [1.5, 1, 12], "edamame": [2.5, 0, 0.6],
+  "tortillachips": [1.5, 1.2, 2.5], "dadels": [63, 0, 0],
 };
 
-export const DEFAULT_HEALTH = { on: true, carbs: 20, salt: 1, satfat: 5 };
+export const DEFAULT_HEALTH = { on: true, sugar: 20, salt: 1, satfat: 5 };
 
 const fmt = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 
 // Welke grenzen overschrijdt een product? Geeft labels terug, bijv. ["veel zout (2,3 g)"].
-// extra: voedingswaarden van een eigen product ([koolhydraten, zout, verzadigd vet] per 100 g).
+// extra: voedingswaarden van een eigen product ([suikers, zout, verzadigd vet] per 100 g).
 export function healthFlags(productId, health = DEFAULT_HEALTH, extra = null) {
   if (!health || !health.on) return [];
   const n = NUTRITION[productId] || extra;
   if (!n) return [];
-  const [carbs, salt, satfat] = n;
+  const [sugar, salt, satfat] = n;
   const out = [];
-  if (carbs > health.carbs) out.push(`veel koolhydraten (${fmt(carbs)} g)`);
+  if (sugar > (health.sugar ?? DEFAULT_HEALTH.sugar)) out.push(`veel suiker (${fmt(sugar)} g)`);
   if (salt > health.salt) out.push(`veel zout (${fmt(salt)} g)`);
   if (satfat > health.satfat) out.push(`veel verzadigd vet (${fmt(satfat)} g)`);
   return out;
