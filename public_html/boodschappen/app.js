@@ -4,10 +4,10 @@ import {
   storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
-import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes } from "./vision.js";
+import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes, findOnlineRecipes } from "./vision.js";
 import {
   STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary,
-  MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes,
+  MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes, RECIPE_SITES, DEFAULT_SITES,
 } from "./recipes.js";
 import { knownPhoto, fillPhotos } from "./photos.js";
 import { icon } from "./icons.js";
@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "29";
+const APP_VERSION = "30";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -59,6 +59,8 @@ const defaultState = () => ({
   mealCounts: { ...DEFAULT_MEAL_COUNTS }, // hoeveel avondeten, lunches en tussendoortjes per ronde (gedeeld)
   mealPlan: null,   // gerechten van deze ronde: { deck: { soort: [ids] }, picked: [ids], seed, learned: [ids] } (gedeeld)
   lastMeals: [],    // gerechten van de vorige ronde, om te beoordelen: [{ id, name, rating }] (gedeeld)
+  // Receptensites waar Claude echte recepten zoekt; eigen sites als { name, domain } (gedeeld)
+  recipeSites: { sites: [...DEFAULT_SITES], custom: [], builtin: true, auto: true },
 });
 
 function load() {
@@ -169,7 +171,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -270,7 +272,7 @@ async function startSharing() {
 // Niet opnieuw tekenen terwijl iemand in een zoekveld typt.
 function renderSoon() {
   const active = document.activeElement;
-  const typing = active && active.dataset && (active.dataset.search || ["store-link", "import-url", "new-diet", "new-store-name", "new-store-site"].includes(active.dataset.input));
+  const typing = active && active.dataset && (active.dataset.search || ["store-link", "import-url", "new-diet", "new-store-name", "new-store-site", "new-site"].includes(active.dataset.input));
   if (typing && active.value) { ui.deferRender = true; return; }
   render();
 }
@@ -282,6 +284,9 @@ const ui = {
   fanScroll: {},    // waar je in elke waaier was
   suggesting: null, // soort gerecht waar Claude nu recepten voor bedenkt
   suggestError: "",
+  searching: null,  // soort gerecht waar Claude nu online recepten voor zoekt
+  searchQueue: [],  // soorten die daarna nog aan de beurt zijn
+  searchError: {},  // soort -> foutmelding
   recipeMeal: "alle", // filter in Recepten
   obStep: 0,
   photos: [],       // [{ dataUrl, base64 }]
@@ -325,12 +330,13 @@ function addCustom(name) {
 
 /* ---------- Voedingswaarden van eigen producten ---------- */
 
-// [koolhydraten, zout, verzadigd vet] per 100 g van een eigen product, of null.
-const customNutrition = (id) => state.custom?.[id]?.nutrition || null;
+// [suikers, zout, verzadigd vet] per 100 g van een eigen product, of null.
+// (Het oude veld "nutrition" had koolhydraten in plaats van suikers; dat wordt opnieuw opgezocht.)
+const customNutrition = (id) => state.custom?.[id]?.per100 || null;
 
 // Eigen producten (in deze lijst) waarvan de voedingswaarden nog onbekend zijn.
 function nutritionUnknown(ids) {
-  return ids.filter((id) => state.custom?.[id] && !state.custom[id].nutrition && state.custom[id].food !== false);
+  return ids.filter((id) => state.custom?.[id] && !state.custom[id].per100 && state.custom[id].food !== false);
 }
 
 const nutri = { timer: null, busy: false, tried: new Set(), error: "" };
@@ -357,7 +363,7 @@ async function lookupNutrition(manual) {
       if (!f) continue;
       const round = (x) => Math.max(0, Math.round(Number(x) * 10) / 10) || 0;
       state.custom[id] = f.is_food
-        ? { ...state.custom[id], nutrition: [round(f.carbs), round(f.salt), round(f.satfat)], food: true, source: "claude" }
+        ? { ...state.custom[id], per100: [round(f.sugars), round(f.salt), round(f.satfat)], food: true, source: "claude" }
         : { ...state.custom[id], food: false };
       n++;
     }
@@ -386,7 +392,7 @@ function nutritionCard(ids) {
         <details class="row nutri-row">
           <summary><span class="name">${esc(item(id).name)}</span> <span class="small muted">zelf invullen</span></summary>
           <div class="nutri-fields">
-            <label>Koolhydraten (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="0"></label>
+            <label>Suikers (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="0"></label>
             <label>Zout (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="1"></label>
             <label>Verzadigd vet (g)<input type="text" inputmode="decimal" autocomplete="off" data-nutri="${esc(id)}" data-field="2"></label>
           </div>
@@ -846,6 +852,11 @@ function renderOnboarding() {
         <h2>Wat eten jullie graag?</h2>
         <p class="muted">Kies wat jullie normaal lekker vinden. De app stelt daar gerechten bij voor en leert van wat jullie kiezen.</p>
         ${tasteChips()}
+      </div>
+      <div class="card">
+        <h3>Favoriete receptensites</h3>
+        <p class="small muted">Met een API-sleutel zoekt Claude hier echte recepten die bij jullie passen.</p>
+        ${sitesEditor()}
       </div>`;
   } else if (s === 4) {
     body = `
@@ -1126,7 +1137,7 @@ function healthSummary(ids) {
   if (!state.health?.on) return "";
   const flagged = ids.map((id) => ({ id, flags: healthFlags(id, state.health, customNutrition(id)) })).filter((x) => x.flags.length);
   const h = state.health;
-  const limits = `koolhydraten ${String(h.carbs).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
+  const limits = `suikers ${String(h.sugar ?? DEFAULT_HEALTH.sugar).replace(".", ",")} g, zout ${String(h.salt).replace(".", ",")} g, verzadigd vet ${String(h.satfat).replace(".", ",")} g per 100 g`;
   if (!flagged.length) {
     const unknown = nutritionUnknown(ids).length;
     return `<div class="card tint-mint"><h3>Gezondheidscheck</h3><p class="small" style="margin:0">${unknown
@@ -1640,6 +1651,27 @@ const recipeById = (id) => (recipeMemo ||= new Map(allRecipes().map((r) => [r.id
 const mealCounts = () => ({ ...DEFAULT_MEAL_COUNTS, ...(state.mealCounts || {}) });
 const taste = () => ({ ...emptyTaste(), ...(state.taste || {}) });
 
+const siteSettings = () => ({ sites: [...DEFAULT_SITES], custom: [], builtin: true, auto: true, ...(state.recipeSites || {}) });
+// De gekozen sites als { id, name, domain }.
+function chosenSites() {
+  const st = siteSettings();
+  return [...RECIPE_SITES.filter((x) => st.sites.includes(x.id)), ...(st.custom || []).map((c) => ({ id: "eigen:" + c.domain, ...c }))];
+}
+const siteShort = (list) => list.map((x) => x.name.replace(/ \(.*\)$/, "")).join(", ");
+const canSearchOnline = () => !!state.apiKey && chosenSites().length > 0;
+const isOnline = (r) => !!r.url && /^https?:\/\//.test(r.url);
+
+function sitesEditor() {
+  const st = siteSettings();
+  return `
+    <div class="chips">${RECIPE_SITES.map((x) => `<button type="button" class="chip ${st.sites.includes(x.id) ? "on" : ""}" data-action="site-toggle" data-id="${x.id}" aria-pressed="${st.sites.includes(x.id)}">${esc(x.name)}</button>`).join("")}
+      ${(st.custom || []).map((c) => `<button type="button" class="chip on" data-action="site-remove" data-id="${esc(c.domain)}" aria-label="${esc(c.name)} weghalen">${esc(c.name)} ${icon("x", "inline")}</button>`).join("")}</div>
+    <div class="search" style="margin-top:10px">
+      <input type="text" data-input="new-site" placeholder="Andere site, bijv. rutgerbakt.nl" autocomplete="off" inputmode="url">
+      <button type="button" class="btn small" data-action="site-add">Toevoegen</button>
+    </div>`;
+}
+
 function tasteChips() {
   const base = new Set(taste().base);
   return `<div class="chips">${TASTES.map(([k, l]) => `<button type="button" class="chip ${base.has(k) ? "on" : ""}" data-action="taste-toggle" data-id="${k}" aria-pressed="${base.has(k)}">${esc(l)}</button>`).join("")}</div>`;
@@ -1666,8 +1698,8 @@ function photoBox(r, cls = "") {
   const k = knownPhoto(r);
   return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}">
       <span class="photo-fallback">${icon(MEAL_ICON[r.meal] || "utensils")}</span>
-      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" ${k ? `src="${esc(k.src)}"` : ""}>
-      <a class="photo-credit" ${k?.page ? `href="${esc(k.page)}"` : "hidden"} target="_blank" rel="noopener">Foto: Wikipedia</a>
+      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}>
+      <a class="photo-credit" ${k?.page ? `href="${esc(k.page)}"` : "hidden"} target="_blank" rel="noopener">Foto: ${esc(k?.credit || "Wikipedia")}</a>
     </div>`;
 }
 
@@ -1681,6 +1713,7 @@ function dishCard(r, picked) {
   return `
     <article class="dish ${picked ? "picked" : ""}" data-dish="${esc(r.id)}">
       ${photoBox(r)}
+      ${r.source ? `<span class="dish-source">${esc(r.source)}</span>` : ""}
       ${picked ? `<span class="dish-check" aria-label="Gekozen">${icon("check")}</span>` : ""}
       <div class="dish-body">
         <h4>${esc(r.name)}</h4>
@@ -1703,14 +1736,20 @@ function fanBlock(meal) {
         <h3>${icon(MEAL_ICON[meal], "inline")} ${MEAL_LABEL[meal]}</h3>
         <span class="badge ${picked >= max ? "good" : ""}">${picked} van ${max}</span>
       </div>
+      ${ui.searching === meal ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(siteShort(chosenSites()))}...</p>`
+        : ui.searchQueue.some((q) => q.meal === meal) ? `<p class="small muted search-note">Zo zoekt Claude ook hier nieuwe recepten.</p>` : ""}
+      ${ui.searchError[meal] ? `<p class="small bad search-note">${esc(ui.searchError[meal])}</p>` : ""}
       <div class="fan" data-fan="${meal}">
         ${ids.map((id) => dishCard(recipeById(id), p.picked.includes(id))).join("")}
         <article class="dish more">
           <div class="popup-icon">${icon("refresh-cw")}</div>
           <p class="small">Niets van je gading?</p>
           <button type="button" class="btn small block" data-action="dish-more" data-id="${meal}">Meer gerechten</button>
-          ${state.apiKey ? `<button type="button" class="btn small block primary" data-action="dish-claude" data-id="${meal}" ${ui.suggesting ? "disabled" : ""}>
-            ${busy ? `<span class="spinner"></span> Claude bedenkt...` : `${icon("sparkles", "inline")} Nieuwe met Claude`}</button>` : ""}
+          ${canSearchOnline() ? `<button type="button" class="btn small block primary" data-action="dish-online" data-id="${meal}" ${ui.searching ? "disabled" : ""}>
+            ${ui.searching === meal ? `<span class="spinner"></span> Zoeken...` : `${icon("book-open", "inline")} Zoek online recepten`}</button>`
+          : state.apiKey ? `<button type="button" class="btn small block primary" data-action="dish-claude" data-id="${meal}" ${ui.suggesting ? "disabled" : ""}>
+            ${busy ? `<span class="spinner"></span> Claude bedenkt...` : `${icon("sparkles", "inline")} Nieuwe met Claude`}</button>`
+          : `<p class="small muted">Met een API-sleutel zoekt Claude echte recepten op je favoriete sites.</p>`}
           ${busy || ui.suggestError === "" ? "" : `<p class="small bad">${esc(ui.suggestError)}</p>`}
         </article>
       </div>
@@ -1755,6 +1794,10 @@ function renderGerechten() {
       ${pendingListCard()}
       ${rateCard()}
       ${hero("utensils", "Gerechten kiezen", "Hoeveel wil je deze keer maken? Daarna kies je uit een waaier van gerechten die bij je smaak passen.")}
+      <p class="small muted" style="margin:-4px 6px 12px">${icon("book-open", "inline")} ${canSearchOnline()
+        ? `${siteSettings().auto ? "Claude zoekt er nieuwe recepten bij" : "Recepten"} van ${esc(siteShort(chosenSites()))}.`
+        : state.apiKey ? "Kies bij Instellingen je receptensites, dan zoekt Claude daar echte recepten."
+        : "Met een API-sleutel (Instellingen) zoekt Claude echte recepten op Allerhande, Ottolenghi en andere sites."}</p>
       <div class="card">
         <div class="rows">${MEALS.map(([k, l, ic]) => `
           <div class="row"><span class="row-icon">${icon(ic)}</span><div class="info"><div class="name">${l}</div></div>${qtyCtl("meal", k, counts[k])}</div>`).join("")}</div>
@@ -1823,7 +1866,10 @@ function centerDish(card) {
 
 function buildDeck(meal, skip = [], count) {
   const p = state.mealPlan;
-  return rankRecipes(allRecipes(), meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3) }).map((r) => r.id);
+  const builtin = siteSettings().builtin;
+  const pool = allRecipes().filter((r) => builtin || !r.id.startsWith("std:"));
+  // Echte recepten van je receptensites gaan voor.
+  return rankRecipes(pool, meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3), bonus: (r) => (isOnline(r) ? 2.5 : 0) }).map((r) => r.id);
 }
 
 // Leren van deze ronde: gekozen gerechten tellen positief, overgeslagen (wel bekeken) heel licht negatief.
@@ -1887,6 +1933,98 @@ async function suggestMore(meal) {
   ui.suggesting = null;
   save();
   render();
+}
+
+// Recepten van receptensites die nog "vers" zijn voor deze soort: niet net gegeten en niet afgekeurd.
+function freshOnline(meal) {
+  const t = taste();
+  return allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal && !(t.rec[r.id]?.d > (t.rec[r.id]?.u || 0))
+    && !(t.rec[r.id]?.last && Date.now() - t.rec[r.id].last < 30 * 24 * 3600 * 1000)).length;
+}
+
+// Een recept zoals Claude het teruggaf omzetten naar een recept in de app.
+function toAppRecipe(g, meal, extra = {}) {
+  const ingredients = [];
+  for (const ing of g.ingredients || []) {
+    let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
+    const alt = PRODUCT_BY_ID[id] ? preferredAlternative(PRODUCT_BY_ID[id], state.diets) : null;
+    if (alt) id = alt.id;
+    const ex = ingredients.find((x) => x.id === id);
+    if (ex) ex.amount = [ex.amount, ing.amount].filter(Boolean).join(" + ");
+    else ingredients.push({ id, qty: Math.max(1, Math.min(6, ing.packages || 1)), amount: String(ing.amount || "").slice(0, 40) });
+  }
+  return {
+    name: String(g.name || "").slice(0, 80), meal, servings: g.servings || state.household, minutes: g.minutes || 0,
+    tags: (g.tags || []).filter((x) => TASTE_LABEL[x]).slice(0, 5), ingredients, ...extra,
+  };
+}
+
+const normUrl = (u) => { try { const x = new URL(u); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase(); } catch { return ""; } };
+const shortHashId = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+// Claude zoekt echte recepten voor één soort op de gekozen sites; ze komen in de waaier, vlak na de kaart die je bekijkt.
+async function searchOnline(meal, count) {
+  const sites = chosenSites();
+  if (!state.apiKey || !sites.length) return;
+  ui.searching = meal; ui.searchError = { ...ui.searchError, [meal]: "" }; renderSoon();
+  try {
+    const t = taste();
+    const weights = Object.entries(t.tags).sort((a, b) => b[1] - a[1]);
+    const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
+    const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
+    const known = allRecipes().filter((r) => isOnline(r));
+    const avoid = known.filter((r) => (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
+    const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+    const seenSet = new Set(seen.map(normUrl));
+    const knownUrls = new Set(known.map((r) => normUrl(r.url)));
+    const added = [];
+    for (const g of recipes.slice(0, count + 2)) {
+      const key = normUrl(g.url);
+      let host = "";
+      try { host = new URL(g.url).host.replace(/^www\./, ""); } catch { continue; }
+      const site = sites.find((x) => host === x.domain || host.endsWith("." + x.domain));
+      // Alleen recepten van de gekozen sites, die Claude echt opende, en die we nog niet hebben.
+      if (!site || !key || knownUrls.has(key) || (seenSet.size && !seenSet.has(key))) continue;
+      const rec = toAppRecipe(g, meal, {
+        id: "web:" + shortHashId(key), url: g.url, source: site.name.replace(/ \(.*\)$/, ""), online: true,
+        originalName: String(g.original_name || "").slice(0, 120),
+        steps: (g.steps || []).map((x) => String(x).slice(0, 400)).slice(0, 15),
+        instructions: "",
+        ...(/^https:\/\//.test(g.image_url || "") ? { image: { src: g.image_url.slice(0, 500) } } : {}),
+      });
+      if (!rec.name || !rec.ingredients.length) continue;
+      state.recipes.push(rec);
+      knownUrls.add(key);
+      added.push(rec);
+    }
+    recipeMemo = null;
+    if (!added.length) throw new Error("Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites.");
+    const p = state.mealPlan;
+    if (p?.deck) {
+      // Na de kaart die nu in het midden staat.
+      const fan = app.querySelector(`[data-fan="${meal}"]`);
+      const cards = fan ? [...fan.querySelectorAll(".dish[data-dish]")] : [];
+      const mid = cards.reduce((best, c) => (Math.abs(c._d ?? 9) < Math.abs(best?._d ?? 9) ? c : best), null);
+      const deck = [...(p.deck[meal] || [])];
+      const at = mid ? deck.indexOf(mid.dataset.dish) + 1 : 0;
+      deck.splice(at, 0, ...added.map((r) => r.id));
+      state.mealPlan = { ...p, deck: { ...p.deck, [meal]: deck } };
+    }
+    toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+  } catch (e) {
+    ui.searchError = { ...ui.searchError, [meal]: e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Zoeken lukte niet.") };
+  }
+  ui.searching = null;
+  save();
+  renderSoon();
+  const next = ui.searchQueue.shift();
+  if (next) searchOnline(next.meal, next.count);
+}
+
+function queueOnlineSearch(meal, count) {
+  if (ui.searching === meal || ui.searchQueue.some((q) => q.meal === meal)) return;
+  if (ui.searching) ui.searchQueue.push({ meal, count });
+  else searchOnline(meal, count);
 }
 
 /* ---------- Bestelling afronden ---------- */
@@ -2244,10 +2382,10 @@ function renderSettings() {
         </div>
       </div>
       <p class="small muted">Grenzen per 100 gram. Een product wordt gemarkeerd als het er bóven zit.</p>
-      ${[["carbs", "Koolhydraten (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
+      ${[["sugar", "Suikers (g)", 1], ["salt", "Zout (g)", 0.1], ["satfat", "Verzadigd vet (g)", 0.5]].map(([key, label, step]) => `
         <div class="toggle-row">
           <label for="limit-${key}">${label}</label>
-          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key]}" style="width:110px">
+          <input id="limit-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-input="health-limit" data-id="${key}" value="${state.health[key] ?? DEFAULT_HEALTH[key]}" style="width:110px">
         </div>`).join("")}
       <p class="small muted">De voedingswaarden zijn gemiddelden voor een standaardproduct; het echte etiket kan afwijken.</p>
     </div>
@@ -2343,6 +2481,16 @@ function tasteCard() {
       ${tasteChips()}
       ${learned.length || less.length ? `<p class="small" style="margin-top:12px">${learned.length ? `Geleerd: vaak gekozen <strong>${esc(learned.join(", "))}</strong>. ` : ""}${less.length ? `Minder: ${esc(less.join(", "))}.` : ""}</p>
         <button type="button" class="btn small ghost" data-action="taste-reset">Geleerde smaak wissen</button>` : ""}
+    </div>
+    <div class="card">
+      <h3>${icon("book-open", "inline")} Receptensites</h3>
+      <p class="small muted">Claude zoekt echte recepten op deze sites${state.apiKey ? "" : " (daarvoor is een API-sleutel nodig, zie Fotoherkenning)"}, opent ze en zet ze in de app: foto, ingrediënten en bereiding, met een link naar het volledige recept. Zoeken kost een paar cent per keer via je API-sleutel.</p>
+      ${sitesEditor()}
+      <div class="spacer"></div>
+      <div class="toggle-row"><span class="small">Elke ronde nieuwe recepten zoeken</span>
+        <div class="seg"><button type="button" class="${siteSettings().auto ? "on" : ""}" data-action="sites-auto" data-id="on">Aan</button><button type="button" class="${siteSettings().auto ? "" : "on"}" data-action="sites-auto" data-id="off">Uit</button></div></div>
+      <div class="toggle-row"><span class="small">Ook de ingebouwde recepten van de app</span>
+        <div class="seg"><button type="button" class="${siteSettings().builtin ? "on" : ""}" data-action="sites-builtin" data-id="on">Aan</button><button type="button" class="${siteSettings().builtin ? "" : "on"}" data-action="sites-builtin" data-id="off">Uit</button></div></div>
     </div>`;
 }
 
@@ -2376,7 +2524,7 @@ function renderRecipeList() {
               <h3 style="margin:0">${esc(r.name)}</h3>
               ${ready ? `<span class="badge good">Alles in huis</span>` : ""}
             </div>
-            <div class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""}${r.generated ? " · bedacht door Claude" : r.own ? " · eigen recept" : ""}</div>
+            <div class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""}${r.source ? ` · ${esc(r.source)}` : r.generated ? " · bedacht door Claude" : r.own ? " · eigen recept" : ""}</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -2414,6 +2562,7 @@ function renderRecipeDetail(r) {
     <div class="card tint-butter recipe-head">
       ${photoBox(r, "banner")}
       <h2>${esc(r.name)}</h2>
+      ${r.originalName && r.originalName !== r.name ? `<p class="small muted" style="margin-top:-6px">${esc(r.originalName)}${r.source ? ` · ${esc(r.source)}` : ""}</p>` : ""}
       <p class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""} · ${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}</p>
       ${r.tags?.length ? `<div class="chips" style="margin-bottom:10px">${r.tags.map((t) => `<span class="chip small">${esc(TASTE_LABEL[t] || t)}</span>`).join("")}</div>` : ""}
       <div class="progress"><div style="width:${(s.have / s.total) * 100}%"></div></div>
@@ -2423,8 +2572,10 @@ function renderRecipeDetail(r) {
       <p class="small muted">Klopt iets niet? Tik op "Hebben we" of "Is op".</p>
       <div class="rows">${rows}</div>
     </div>
-    ${r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
-    ${/^https?:\/\//i.test(r.url || "") ? `<p><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">Origineel recept openen</a></p>` : ""}
+    ${r.steps?.length ? `<div class="card"><h3>Bereiding</h3><ol class="recipe-steps">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+        ${r.source ? `<p class="small muted">Kort samengevat. Het volledige recept staat op ${esc(r.source)}.</p>` : ""}</div>`
+      : r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
+    ${/^https?:\/\//i.test(r.url || "") ? `<p><a class="btn ${r.source ? "primary" : "small"}" href="${esc(r.url)}" target="_blank" rel="noopener">${icon("link", "inline")} ${r.source ? `Volledig recept op ${esc(r.source)}` : "Origineel recept openen"}</a></p>` : ""}
     <div class="btn-row">
       <button type="button" class="btn small" data-action="recipe-cooked">Gekookt</button>
       ${r.own
@@ -2526,7 +2677,21 @@ async function importRecipe() {
       if (existing) existing.amount = [existing.amount, ing.amount].filter(Boolean).join(" + ");
       else ingredients.push({ id, qty: Math.max(1, ing.packages || 1), amount: ing.amount || "" });
     }
-    ui.draft = { id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url };
+    let source = "";
+    if (url) {
+      try {
+        const host = new URL(url).host.replace(/^www\./, "");
+        const site = [...RECIPE_SITES, ...(siteSettings().custom || [])].find((x) => host === x.domain || host.endsWith("." + x.domain));
+        source = site ? site.name.replace(/ \(.*\)$/, "") : host;
+      } catch { /* geen geldig adres */ }
+    }
+    ui.draft = {
+      id: null, name: r.name, servings: r.servings || state.household, ingredients, instructions: r.instructions || "", url,
+      meal: ["avond", "lunch", "tussendoor"].includes(r.meal) ? r.meal : "avond", minutes: r.minutes || 0,
+      tags: (r.tags || []).filter((x) => TASTE_LABEL[x]),
+      ...(source ? { source } : {}),
+      ...(url && /^https:\/\//.test(r.image_url || "") ? { image: { src: r.image_url.slice(0, 500) } } : {}),
+    };
     ui.recipeMode = "edit"; ui.importPhotos = []; ui.importText = ""; ui.importUrl = "";
     toast("Recept gelezen. Controleer het even.");
   } catch (e) {
@@ -2839,6 +3004,13 @@ document.addEventListener("click", async (ev) => {
       for (const [k] of MEALS) if (mealCounts()[k] > 0) deck[k] = buildDeck(k);
       state.mealPlan = { ...state.mealPlan, deck };
       ui.fanScroll = {}; ui.viewed = new Set();
+      // Elke ronde een paar nieuwe echte recepten, zolang er niet genoeg verse zijn.
+      if (canSearchOnline() && siteSettings().auto) {
+        for (const [k] of MEALS) {
+          const want = mealCounts()[k];
+          if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(5, Math.max(2, want)));
+        }
+      }
       window.scrollTo(0, 0);
       break;
     }
@@ -2874,6 +3046,31 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "dish-claude": if (!ui.suggesting) suggestMore(id); return;
+    case "dish-online": queueOnlineSearch(id, 3); render(); return;
+    case "site-toggle": {
+      const st = siteSettings();
+      state.recipeSites = { ...st, sites: st.sites.includes(id) ? st.sites.filter((x) => x !== id) : [...st.sites, id] };
+      break;
+    }
+    case "site-remove": {
+      const st = siteSettings();
+      state.recipeSites = { ...st, custom: (st.custom || []).filter((c) => c.domain !== id) };
+      break;
+    }
+    case "site-add": {
+      const raw = (app.querySelector('[data-input="new-site"]')?.value || "").trim().toLowerCase();
+      let host = "";
+      try { host = new URL(/^https?:\/\//.test(raw) ? raw : "https://" + raw).host.replace(/^www\./, ""); } catch { /* ongeldig */ }
+      if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) { toast("Typ het adres van de site, bijv. rutgerbakt.nl"); return; }
+      const st = siteSettings();
+      if (!(st.custom || []).some((c) => c.domain === host) && !RECIPE_SITES.some((x) => x.domain === host)) {
+        const name = host.replace(/\.(nl|com|co\.uk|be|de|org|net)$/, "").replace(/^./, (c) => c.toUpperCase());
+        state.recipeSites = { ...st, custom: [...(st.custom || []), { name, domain: host }] };
+      }
+      break;
+    }
+    case "sites-builtin": state.recipeSites = { ...siteSettings(), builtin: id === "on" }; break;
+    case "sites-auto": state.recipeSites = { ...siteSettings(), auto: id === "on" }; break;
     case "meals-done":
     case "meals-to-scan":
       learnFromPicks();
@@ -3119,7 +3316,7 @@ document.addEventListener("click", async (ev) => {
         return raw === "" ? NaN : Number(String(raw).replace(",", "."));
       });
       if (vals.some((v) => !Number.isFinite(v) || v < 0 || v > 100)) { toast("Vul alle drie de waarden in (0 tot 100 gram)"); return; }
-      state.custom[id] = { ...state.custom[id], nutrition: vals, food: true, source: "zelf" };
+      state.custom[id] = { ...state.custom[id], per100: vals, food: true, source: "zelf" };
       toast("Voedingswaarden opgeslagen");
       break;
     }

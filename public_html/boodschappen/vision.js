@@ -77,8 +77,12 @@ const RECIPE_SCHEMA = {
       },
     },
     instructions: { type: "string", description: "korte bereiding in het Nederlands" },
+    image_url: { type: "string", description: "adres van de hoofdfoto van het recept op de pagina (og:image), of lege string" },
+    minutes: { type: "integer", description: "totale bereidingstijd in minuten, 0 als onbekend" },
+    meal: { type: "string", enum: ["avond", "lunch", "tussendoor"], description: "soort gerecht" },
+    tags: { type: "array", items: { type: "string", enum: ["italiaans", "aziatisch", "mexicaans", "hollands", "mediterraan", "indiaas", "vis", "kip", "vlees", "vega", "snel", "comfort", "licht", "pittig", "zoet", "hartig"] } },
   },
-  required: ["name", "servings", "ingredients", "instructions"],
+  required: ["name", "servings", "ingredients", "instructions", "image_url", "minutes", "meal", "tags"],
   additionalProperties: false,
 };
 
@@ -196,11 +200,11 @@ const NUTRITION_SCHEMA = {
         properties: {
           name: { type: "string", description: "de productnaam precies zoals gegeven" },
           is_food: { type: "boolean", description: "false voor huishoud- en verzorgingsproducten" },
-          carbs: { type: "number", description: "koolhydraten in gram per 100 g (0 als geen voedsel)" },
+          sugars: { type: "number", description: "suikers (koolhydraten waarvan suikers) in gram per 100 g (0 als geen voedsel)" },
           salt: { type: "number", description: "zout in gram per 100 g (0 als geen voedsel)" },
           satfat: { type: "number", description: "verzadigd vet in gram per 100 g (0 als geen voedsel)" },
         },
-        required: ["name", "is_food", "carbs", "salt", "satfat"],
+        required: ["name", "is_food", "sugars", "salt", "satfat"],
         additionalProperties: false,
       },
     },
@@ -223,7 +227,7 @@ export async function estimateNutrition(apiKey, names) {
       role: "user",
       content:
         "Geef voor elk product hieronder de gemiddelde voedingswaarden per 100 gram zoals die op een " +
-        "Nederlands etiket staan: koolhydraten, zout en verzadigd vet, in gram. Gebruik een typisch " +
+        "Nederlands etiket staan: suikers (koolhydraten waarvan suikers), zout en verzadigd vet, in gram. Gebruik een typisch " +
         "supermarktproduct als de naam algemeen is. Is het geen voedsel (bijvoorbeeld schoonmaakmiddel), " +
         "zet is_food dan op false en de waarden op 0. Neem elke naam precies over.\n\n" +
         names.map((n) => `- ${n}`).join("\n"),
@@ -339,4 +343,91 @@ export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], disl
   if (response.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten bedenken.");
   const t = response.content.filter((b) => b.type === "text").map((b) => b.text).pop();
   try { return JSON.parse(t).recipes || []; } catch { throw new Error("Geen bruikbaar antwoord ontvangen."); }
+}
+
+// Echte recepten zoeken op de receptensites van het huishouden (web_search) en openen (web_fetch).
+// Alleen recepten die Claude echt heeft geopend tellen; de app controleert het adres nog eens.
+const ONLINE_SCHEMA = {
+  type: "object",
+  properties: {
+    recipes: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "exact adres van de receptpagina die je met web_fetch hebt geopend" },
+          source: { type: "string", description: "naam van de site, bijv. Allerhande of Ottolenghi" },
+          name: { type: "string", description: "naam van het gerecht in het Nederlands" },
+          original_name: { type: "string", description: "naam zoals op de site" },
+          image_url: { type: "string", description: "adres van de hoofdfoto (og:image) van de pagina, of lege string" },
+          servings: { type: "integer" },
+          minutes: { type: "integer", description: "totale tijd in minuten, 0 als onbekend" },
+          tags: { type: "array", items: { type: "string", enum: TAG_ENUM } },
+          ingredients: RECIPE_SCHEMA.properties.ingredients,
+          steps: { type: "array", items: { type: "string" }, description: "bereiding in korte stappen, in eigen woorden, in het Nederlands" },
+        },
+        required: ["url", "source", "name", "original_name", "image_url", "servings", "minutes", "tags", "ingredients", "steps"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["recipes"],
+  additionalProperties: false,
+};
+
+export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], likes = [], dislikes = [], avoid = [], diets = [], household = 2 }) {
+  const domains = sites.map((x) => x.domain);
+  if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
+  const text =
+    `Zoek ${count} ${MEAL_TEXT[meal] || "gerechten"} voor een huishouden van ${household} personen, op deze receptensites: ` +
+    sites.map((x) => `${x.name} (${x.domain})`).join(", ") + ". Spreid ze over de sites als dat kan.\n" +
+    (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
+    (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
+    (diets.length ? `Voedingswensen: ${diets.join(", ")}. Kies alleen recepten die daarbij passen (of met een eenvoudige vervanging).\n` : "") +
+    (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "") +
+    "Werkwijze: zoek met web_search, open elk recept met web_fetch en neem alleen recepten over die je echt hebt geopend, " +
+    "met het exacte adres van die pagina. Verzin niets: lukt het niet, geef dan minder recepten terug.\n" +
+    "Neem per recept over: ingrediënten met hoeveelheden (reken cups en ounces om naar gram en milliliter), aantal personen, " +
+    "totale tijd en de hoofdfoto (og:image). Schrijf de bereiding in korte stappen in je eigen woorden, in het Nederlands. " +
+    "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
+    "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn.\n\nCatalogus:\n" + catalogText;
+  const tools = [
+    { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 5 },
+    { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: count + 4 },
+  ];
+  const messages = [{ role: "user", content: text }];
+  const seen = new Set();
+  let response;
+  let container;
+  // Server-tools kunnen pauzeren (pause_turn); stuur het antwoord dan terug om verder te gaan.
+  for (let round = 0; round < 6; round++) {
+    response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 20000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      tools,
+      ...(container ? { container } : {}),
+      output_config: { effort: "medium", format: { type: "json_schema", schema: ONLINE_SCHEMA } },
+      messages,
+    });
+    if (response.container?.id) container = response.container.id;
+    // Welke adressen kwamen echt uit zoeken of ophalen?
+    for (const b of response.content) {
+      if (!/_tool_result$/.test(b.type || "")) continue;
+      for (const m of JSON.stringify(b).matchAll(/https?:\/\/[^\s"'\\<>]+/g)) seen.add(m[0]);
+    }
+    if (response.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: response.content });
+  }
+  if (response.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten zoeken.");
+  if (response.stop_reason === "pause_turn") throw new Error("Het zoeken duurde te lang. Probeer het nog een keer.");
+  const texts = response.content.filter((b) => b.type === "text").map((b) => b.text).reverse();
+  for (const t of texts) {
+    try { return { recipes: JSON.parse(t).recipes || [], seen: [...seen] }; } catch { /* volgende proberen */ }
+  }
+  throw new Error("Geen bruikbaar antwoord ontvangen.");
 }

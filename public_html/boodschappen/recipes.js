@@ -23,6 +23,25 @@ export const TASTES = [
 ];
 export const TASTE_LABEL = Object.fromEntries(TASTES);
 
+// Receptensites waar Claude echte recepten zoekt (met een eigen API-sleutel).
+export const RECIPE_SITES = [
+  { id: "allerhande", name: "Allerhande", domain: "ah.nl" },
+  { id: "picnic", name: "Picnic", domain: "picnic.app" },
+  { id: "greenkitchen", name: "Green Kitchen Stories", domain: "greenkitchenstories.com" },
+  { id: "ottolenghi", name: "Ottolenghi", domain: "ottolenghi.co.uk" },
+  { id: "guardian", name: "The Guardian (Ottolenghi, Meera Sodha)", domain: "theguardian.com" },
+  { id: "lekkerensimpel", name: "Lekker en Simpel", domain: "lekkerensimpel.com" },
+  { id: "paulines", name: "Uit Paulines Keuken", domain: "uitpaulineskeuken.nl" },
+  { id: "leukerecepten", name: "Leuke Recepten", domain: "leukerecepten.nl" },
+  { id: "jamie", name: "Jamie Oliver", domain: "jamieoliver.com" },
+  { id: "bbc", name: "BBC Good Food", domain: "bbcgoodfood.com" },
+  { id: "minimalist", name: "Minimalist Baker", domain: "minimalistbaker.com" },
+  { id: "cookieandkate", name: "Cookie and Kate", domain: "cookieandkate.com" },
+  { id: "smitten", name: "Smitten Kitchen", domain: "smittenkitchen.com" },
+  { id: "rainbow", name: "Rainbow Plant Life", domain: "rainbowplantlife.com" },
+];
+export const DEFAULT_SITES = ["allerhande", "picnic", "greenkitchen", "ottolenghi", "guardian"];
+
 // R(id, naam, soort, minuten, kenmerken, Wikipedia-artikel voor de foto, personen, ingrediënten, bereiding)
 const R = (id, name, meal, minutes, tags, wiki, servings, ingredients, instructions) =>
   ({ id: "std:" + id, name, meal, minutes, tags, wiki, servings, ingredients, instructions });
@@ -322,11 +341,11 @@ function jitter(seed, id) {
 }
 
 // De beste recepten van één soort, met wat variatie; "skip" zijn recepten die al in de waaier liggen.
-export function rankRecipes(recipes, meal, taste, { seed = 1, skip = [], count = 10, now = Date.now() } = {}) {
+export function rankRecipes(recipes, meal, taste, { seed = 1, skip = [], count = 10, now = Date.now(), bonus = () => 0 } = {}) {
   const without = new Set(skip);
   return recipes
     .filter((r) => (r.meal || "avond") === meal && !without.has(r.id))
-    .map((r) => ({ r, s: recipeScore(r, taste, now) + jitter(seed, r.id) * 2.5 }))
+    .map((r) => ({ r, s: recipeScore(r, taste, now) + bonus(r) + jitter(seed, r.id) * 2.5 }))
     .sort((a, b) => b.s - a.s)
     .slice(0, count)
     .map(({ r }) => r);
