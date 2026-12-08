@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "37";
+const APP_VERSION = "38";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -2065,8 +2065,8 @@ async function runSearchJob(job, retried = false) {
       const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
       const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
       const avoid = allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
-      const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
-      added = checkOnline(meal, recipes.slice(0, count + 1), seen, sites);
+      const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, toolSites: chosenSites(), likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+      added = checkOnline(meal, recipes.slice(0, count + 1), seen, chosenSites());
       state.recipes.push(...added);
       recipeMemo = null;
       placeFound(meal, added.map((r) => r.id));
@@ -2105,11 +2105,11 @@ async function linkRecipe({ meal, link, sites }) {
   const old = recipeById(link);
   if (!old) return [];
   const { recipes, seen } = await findOnlineRecipes(state.apiKey, {
-    meal, count: 1, sites, diets: dietLabels(), household: state.household,
+    meal, count: 1, sites, toolSites: chosenSites(), diets: dietLabels(), household: state.household,
     dish: { name: old.name, ingredients: old.ingredients.slice(0, 8).map((i) => item(i.id).name.toLowerCase()) },
   });
   state.linkTried = { ...(state.linkTried || {}), [link]: Date.now() };
-  let rec = checkOnline(meal, recipes.slice(0, 1), seen, sites, true)[0];
+  let rec = checkOnline(meal, recipes.slice(0, 1), seen, chosenSites(), true)[0];
   if (!rec) return [];
   const existing = allRecipes().find((r) => isOnline(r) && normUrl(r.url) === normUrl(rec.url));
   if (existing) rec = existing; // dit recept hadden we al: dan dat gebruiken

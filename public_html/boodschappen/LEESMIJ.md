@@ -18,7 +18,8 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
    de naam, de foto die de site bij het recept zet, de ingrediënten, de stappen kort in eigen woorden
    en een knop *Volledig recept op ...*. Deze echte recepten met foto staan altijd vooraan in de waaier;
    de ingebouwde recepten komen daarna. Recepten die Claude niet zelf geopend heeft, of van een andere
-   site, worden weggegooid. Elke zoekronde kost API-gebruik (elke geopende receptpagina telt mee); je kunt automatisch zoeken
+   site, worden weggegooid. Het zoeken gebeurt met Claude Haiku 5.5 (veel goedkoper dan Opus) en het vaste deel van de
+   opdracht wordt tijdelijk onthouden (prompt caching). Elke zoekronde kost wat API-gebruik (elke geopende receptpagina telt mee); je kunt automatisch zoeken
    uitzetten en dan zelf op *Zoek online recepten* tikken (achteraan in de waaier). De ingebouwde
    recepten kun je daar ook uitzetten. Daarna kies je: eerst **Voorraad** fotograferen (optioneel; Claude herkent
    wat er nog is) of meteen door naar Aanvullen.
