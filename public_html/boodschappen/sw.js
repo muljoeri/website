@@ -3,10 +3,10 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "boodschappen-v27";
+const CACHE = "boodschappen-v29";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
-  "sync.js", "icons.js", "firebase-config.js", "manifest.webmanifest",
+  "sync.js", "icons.js", "push.js", "photos.js", "firebase-config.js", "manifest.webmanifest",
   "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
 ];
 const LIBRARIES = ["https://www.gstatic.com/firebasejs/", "https://esm.sh/"];
@@ -55,6 +55,26 @@ self.addEventListener("fetch", (event) => {
       })),
     );
   }
+});
+
+// Pushmelding "Claude is klaar", verstuurd door de computer waarop Claude bestelde.
+// Staat Mulschappen open en in beeld, dan laat de app zelf de vraag zien en is een melding niet nodig.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { /* lege of onleesbare melding */ }
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      if (list.some((c) => c.visibilityState === "visible" && c.url.startsWith(self.registration.scope))) return;
+      return self.registration.showNotification(String(d.title || "Claude is klaar").slice(0, 80), {
+        body: String(d.body || "Open Mulschappen om je bestelling na te kijken.").slice(0, 200),
+        icon: "icon-192.png",
+        badge: "icon-192.png",
+        tag: "claude-klaar",
+        renotify: true,
+        requireInteraction: true,
+      });
+    }),
+  );
 });
 
 // Tik op de melding "Claude is klaar": open Mulschappen (of ga naar het open venster).

@@ -283,3 +283,60 @@ export async function matchCartItems(apiKey, listNames, cartNames) {
     .filter((m) => Number.isInteger(m.cart) && Number.isInteger(m.list) && m.cart >= 0 && m.list >= 0
       && m.cart < cartNames.length && m.list < listNames.length);
 }
+
+// Nieuwe recepten bedenken die passen bij de smaak van het huishouden ("Gerechten kiezen").
+const TAG_ENUM = ["italiaans", "aziatisch", "mexicaans", "hollands", "mediterraan", "indiaas", "vis", "kip", "vlees", "vega",
+  "snel", "comfort", "licht", "pittig", "zoet", "hartig"];
+const SUGGEST_SCHEMA = {
+  type: "object",
+  properties: {
+    recipes: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "naam van het gerecht in het Nederlands" },
+          servings: { type: "integer" },
+          minutes: { type: "integer", description: "totale bereidingstijd in minuten" },
+          tags: { type: "array", items: { type: "string", enum: TAG_ENUM } },
+          wiki_title: { type: "string", description: "titel van het Engelse Wikipedia-artikel over dit soort gerecht (voor een foto), of lege string" },
+          ingredients: RECIPE_SCHEMA.properties.ingredients,
+          instructions: { type: "string", description: "korte bereiding in het Nederlands, 2 tot 4 zinnen" },
+        },
+        required: ["name", "servings", "minutes", "tags", "wiki_title", "ingredients", "instructions"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["recipes"],
+  additionalProperties: false,
+};
+
+const MEAL_TEXT = { avond: "avondgerechten", lunch: "lunchgerechten", tussendoor: "tussendoortjes (snacks voor tussendoor)" };
+
+export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], dislikes = [], avoid = [], diets = [], household = 2 }) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
+  const text =
+    `Bedenk ${count} ${MEAL_TEXT[meal] || "gerechten"} voor een huishouden van ${household} personen in Nederland. ` +
+    "Gewone, haalbare gerechten met ingrediënten uit een Nederlandse supermarkt; varieer in keuken en hoofdingrediënt.\n" +
+    (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
+    (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
+    (diets.length ? `Voedingswensen: ${diets.join(", ")}. Alle gerechten moeten daarbij passen.\n` : "") +
+    (avoid.length ? `Deze gerechten kennen ze al, bedenk iets anders: ${avoid.join("; ")}.\n` : "") +
+    "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
+    "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn. " +
+    "Kies tags uit de lijst die echt bij het gerecht passen.\n\nCatalogus:\n" + catalogText;
+  const response = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: { type: "json_schema", schema: SUGGEST_SCHEMA } },
+    messages: [{ role: "user", content: text }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten bedenken.");
+  const t = response.content.filter((b) => b.type === "text").map((b) => b.text).pop();
+  try { return JSON.parse(t).recipes || []; } catch { throw new Error("Geen bruikbaar antwoord ontvangen."); }
+}

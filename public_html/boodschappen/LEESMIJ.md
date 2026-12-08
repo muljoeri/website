@@ -2,16 +2,24 @@
 
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 
-1. **Scannen**: foto's van koelkast en voorraad maken; Claude herkent wat er nog is.
-2. **Aanvullen**: gebruikelijke boodschappen die niet (genoeg) gezien zijn, worden voorgesteld.
+1. **Gerechten**: eerst vraagt de app hoe de gerechten van vorige keer waren (duim omhoog of omlaag).
+   Dan kies je hoeveel avondeten, lunches en tussendoortjes je wilt (standaard 4, 2 en 1) en kies je
+   uit een waaier van gerechten met foto. Die waaier past bij je smaak: bij de eerste keer kies je wat je
+   lekker vindt, en daarna leert de app van wat je kiest, wat je overslaat en hoe het smaakte. Er zitten
+   ruim 60 recepten in de app; met een API-sleutel bedenkt Claude er nieuwe bij (*Nieuwe met Claude*,
+   achteraan in de waaier). Daarna kies je: eerst **Voorraad** fotograferen (optioneel; Claude herkent
+   wat er nog is) of meteen door naar Aanvullen.
+2. **Aanvullen**: de ingrediënten van je gerechten (wat niet in huis is) en de gebruikelijke boodschappen
+   worden voorgesteld. Voorraad zoals olie en sauzen staat op 0, met de vraag of je het nog hebt.
    Daarna vraagt de app: "Mis je nog bijvulproducten?" met de producten die je *af en toe* koopt.
 3. **Lijst** controleren en aanvullen met plus/min en een zoekbalk met generieke namen
    ("volkoren pasta", "jonge kaas 35+"), met het aantal producten, een prijsschatting en de gezondheidscheck.
 4. **Bestellen met Claude**: "Open in Claude" opent de Claude-app of claude.ai met een kant-en-klare
    opdracht. Claude vult het mandje in Chrome op je computer (Claude in Chrome), ook als je de opdracht
    vanaf je telefoon geeft. De opdracht staat ook op je klembord. Als laatste stap opent Claude een
-   Mulschappen-link in Chrome; je telefoon toont dan "Claude is klaar" en leest bij Albert Heijn meteen
-   je mandje in. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
+   Mulschappen-link in Chrome; je telefoon krijgt dan de melding "Claude is klaar" en Mulschappen vraagt
+   "Is je bestelling compleet?". Zo heb je bedenktijd om je mandje na te kijken; pas als je *Ja* zegt,
+   wordt bij Albert Heijn je mandje ingelezen. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
    met een website (kies bij Instellingen > Bestellen bij).
 
 **Vaste lijst: vaak en af en toe.** Bij Instellingen staat je vaste lijst in twee delen: wat je bijna
@@ -25,6 +33,12 @@ download `mulkuik-extensie.zip`) leest Mulschappen bij het afronden je AH-winkel
 telefoon: een computer met Chrome en Mulschappen open doet het lezen. Je ziet wat je bij AH hebt vervangen
 of toegevoegd; dat wordt je nieuwe vaste product en telt mee als gekocht. Wat niet in je mandje lag,
 blijft op je lijst. De extensie bestelt en betaalt niets.
+
+**Meldingen:** zet bij Instellingen > Meldingen de meldingen aan op je telefoon (op een iPhone alleen als
+Mulschappen op je beginscherm staat). Je krijgt dan "Claude is klaar", ook als Mulschappen dicht is. De
+melding wordt verstuurd door de computer waarop Claude klaar is, via de Chrome-extensie (versie 0.2.0 of
+nieuwer); er is geen eigen server voor nodig. Het bericht is versleuteld met de sleutels van je gedeelde
+lijst (Web Push).
 
 **Voedingswensen bij zoeken:** typ je "pasta" of "brood", dan staat het product dat bij je wensen
 past bovenaan (bijv. volkoren pasta, eiwitrijk brood); het gewone product staat er klein onder.
@@ -169,10 +183,11 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
+| Gerechten kiezen en smaak leren | Werkt; ruim 60 recepten, nieuwe recepten bedenken met API-sleutel |
 | Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsschatting op de lijst | **Schattingen**, geen live prijzen (zie hieronder) |
-| Winkelmandje vullen | Met Claude in Chrome op je computer; bij AH daarna automatisch inlezen met de extensie |
+| Winkelmandje vullen | Met Claude in Chrome op je computer; melding als Claude klaar is, en bij AH je mandje inlezen met de extensie |
 
 ### Waarom geen live prijzen en automatisch winkelmandje?
 
@@ -188,7 +203,10 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `app.js` - schermen en logica
 - `catalog.js` - generieke productcatalogus, voedingslabels, voedingswaarden, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
-- `recipes.js` - standaardrecepten en de controle of ingrediënten in huis zijn
+- `recipes.js` - standaardrecepten, smaak leren en gerechten voorstellen, en de controle of ingrediënten in huis zijn
+- `photos.js` - foto's bij recepten: de hoofdfoto van het Wikipedia-artikel over het gerecht, met bronvermelding.
+  Je telefoon haalt die zelf op bij Wikipedia; zonder foto toont de app een gekleurde kaart.
+- `push.js` - meldingen als Claude klaar is (Web Push via de Chrome-extensie)
 - `textlist.js` - een getypt of geplakt lijstje omzetten naar producten
 - `vision.js` - fotoherkenning en recepten uitlezen met Claude
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
@@ -200,6 +218,6 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 
 ## Vormgeving
 
-Rustige, ronde vormen in pastelkleuren van een fruitschaal. Elke stap heeft zijn eigen kleur: Scannen
-druif, Aanvullen abrikoos, Lijst peer, Bestellen framboos; Recepten citroen en Instellingen bosbes.
+Rustige, ronde vormen in pastelkleuren van een fruitschaal. Elke stap heeft zijn eigen kleur: Gerechten
+druif, Aanvullen (en Voorraad) abrikoos, Lijst peer, Bestellen framboos; Recepten citroen en Instellingen bosbes.
 De icoontjes komen uit [Lucide](https://lucide.dev) (ISC-licentie, zie `icons.js`).

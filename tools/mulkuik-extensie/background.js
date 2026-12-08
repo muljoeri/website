@@ -26,6 +26,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (p) { pending.delete(sender.tab.id); p.resolve(msg.result); }
       return false;
     }
+    case "push":
+      sendPush(msg.requests).then(sendResponse);
+      return true;
     case "cart-url":
       chrome.storage.local.set({ cartUrl: msg.url });
       return false;
@@ -57,4 +60,27 @@ async function run(mode) {
     if (tab) chrome.tabs.remove(tab.id).catch(() => {});
     busy = null;
   }
+}
+
+// Melding "Claude is klaar" naar de telefoons van het huishouden. Mulschappen maakt het versleutelde
+// bericht; de extensie verstuurt het alleen, en alleen naar de pushdiensten van browsers.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+const PUSH_HEADERS = ["TTL", "Urgency", "Content-Encoding", "Content-Type", "Authorization"];
+
+async function sendPush(requests) {
+  const list = Array.isArray(requests) ? requests.slice(0, 10) : [];
+  return Promise.all(list.map(async (r) => {
+    let url;
+    try { url = new URL(r.endpoint); } catch { return { endpoint: r?.endpoint, status: 0, error: "Ongeldig adres" }; }
+    if (url.protocol !== "https:" || !PUSH_HOSTS.test(url.hostname)) return { endpoint: r.endpoint, status: 0, error: "Geen pushdienst" };
+    const headers = {};
+    for (const h of PUSH_HEADERS) if (typeof r.headers?.[h] === "string") headers[h] = r.headers[h];
+    try {
+      const body = Uint8Array.from(atob(String(r.body || "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const res = await fetch(url.href, { method: "POST", headers, body, credentials: "omit" });
+      return { endpoint: r.endpoint, status: res.status };
+    } catch (e) {
+      return { endpoint: r.endpoint, status: 0, error: String(e.message || e) };
+    }
+  }));
 }

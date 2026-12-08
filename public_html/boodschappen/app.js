@@ -4,9 +4,14 @@ import {
   storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
-import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems } from "./vision.js";
-import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
+import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes } from "./vision.js";
+import {
+  STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary,
+  MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes,
+} from "./recipes.js";
+import { knownPhoto, fillPhotos } from "./photos.js";
 import { icon } from "./icons.js";
+import { pushSupported, makeVapidKeys, subscribePush, buildPushRequest } from "./push.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
@@ -16,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "27";
+const APP_VERSION = "29";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -28,7 +33,7 @@ const defaultState = () => ({
   usual: {},        // id -> gebruikelijke hoeveelheid
   custom: {},       // id -> { name } voor eigen producten buiten de catalogus
   apiKey: "",
-  step: "scan",
+  step: "gerechten",
   scan: { seen: {}, extra: [] }, // seen: id -> "ruim" | "weinig"
   proposals: [],    // [{ id, qty, reason }]
   cart: {},         // id -> aantal
@@ -48,6 +53,12 @@ const defaultState = () => ({
   agentSent: 0,     // wanneer deze telefoon de opdracht naar Claude stuurde (per apparaat)
   agentDone: null,  // melding van Claude dat het mandje klaar is: { id, at, added, skipped, stopped } (gedeeld)
   cartSync: null,    // AH-mandje uitlezen via de extensie op een computer: { bridge, request, status, result }
+  pushKey: null,    // sleutels voor meldingen van het huishouden: { pub, d, x, y } (gedeeld)
+  pushSubs: {},     // toestel -> { endpoint, p256dh, auth, key, at }: wie een melding wil (gedeeld)
+  taste: emptyTaste(), // wat jullie lekker vinden en wat de app daarvan leerde (gedeeld)
+  mealCounts: { ...DEFAULT_MEAL_COUNTS }, // hoeveel avondeten, lunches en tussendoortjes per ronde (gedeeld)
+  mealPlan: null,   // gerechten van deze ronde: { deck: { soort: [ids] }, picked: [ids], seed, learned: [ids] } (gedeeld)
+  lastMeals: [],    // gerechten van de vorige ronde, om te beoordelen: [{ id, name, rating }] (gedeeld)
 });
 
 function load() {
@@ -56,6 +67,8 @@ function load() {
     if (raw) {
       const st = mergeBuiltinDiets(mergeBuiltinStores(repairCustom({ ...defaultState(), ...JSON.parse(raw) })));
       if (st.step === "vergelijk") st.step = "bestellen"; // de stap Vergelijken bestaat niet meer
+      // Een nieuwe ronde begint nu met gerechten kiezen; foto's maken is optioneel.
+      if (st.step === "scan" && !Object.keys(st.cart || {}).length && !Object.keys(st.scan?.seen || {}).length) st.step = "gerechten";
       return st;
     }
   } catch (e) { /* kapotte opslag: begin opnieuw */ }
@@ -156,7 +169,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -265,6 +278,11 @@ function renderSoon() {
 // Niet-bewaarde schermstatus
 const ui = {
   view: "main",     // main | settings
+  viewed: new Set(), // gerechten die in het midden van de waaier stonden (om van te leren)
+  fanScroll: {},    // waar je in elke waaier was
+  suggesting: null, // soort gerecht waar Claude nu recepten voor bedenkt
+  suggestError: "",
+  recipeMeal: "alle", // filter in Recepten
   obStep: 0,
   photos: [],       // [{ dataUrl, base64 }]
   scanning: false,
@@ -782,7 +800,7 @@ function learnedCard() {
 
 function renderOnboarding() {
   const s = ui.obStep;
-  const total = 5;
+  const total = 6;
   const bar = `<div class="progress" aria-hidden="true"><div style="width:${((s + 1) / total) * 100}%"></div></div><div class="spacer"></div>`;
   let body = "";
   if (s === 0) {
@@ -802,7 +820,7 @@ function renderOnboarding() {
         ${state.history.length ? `<p>Je loopt de vragen opnieuw door. Jullie vaste boodschappen, recepten en bestelgeschiedenis blijven bewaard.</p>` : ""}
         <p>Deze app helpt je om sneller boodschappen te doen:</p>
         <div class="rows">
-          ${[["camera", "Maak foto's van koelkast en voorraad"], ["shopping-basket", "Vul aan wat je normaal koopt maar niet meer hebt"], ["clipboard-list", "Controleer en vul je lijstje aan"], ["sparkles", "Claude legt alles in je winkelmandje"]]
+          ${[["utensils", "Kies je gerechten voor deze ronde"], ["shopping-basket", "Vul aan wat je normaal koopt maar niet meer hebt"], ["clipboard-list", "Controleer en vul je lijstje aan"], ["sparkles", "Claude legt alles in je winkelmandje"]]
             .map(([name, t]) => `<div class="row"><span class="row-icon">${icon(name)}</span><div class="info">${t}</div></div>`).join("")}
         </div>
         <div class="spacer"></div>
@@ -825,12 +843,19 @@ function renderOnboarding() {
   } else if (s === 3) {
     body = `
       <div class="card tint-butter">
+        <h2>Wat eten jullie graag?</h2>
+        <p class="muted">Kies wat jullie normaal lekker vinden. De app stelt daar gerechten bij voor en leert van wat jullie kiezen.</p>
+        ${tasteChips()}
+      </div>`;
+  } else if (s === 4) {
+    body = `
+      <div class="card tint-butter">
         <h2>Gebruikelijke boodschappen</h2>
         <p class="muted">Wat halen jullie bijna elke week? Plak of typ je vaste lijstje, of kies producten. Gebruik plus en min voor de normale hoeveelheid.</p>
       </div>
       ${learnedCard()}
       <div class="card">${usualEditor()}</div>`;
-  } else if (s === 4) {
+  } else if (s === 5) {
     body = `
       <div class="card tint-sky">
         <h2>Waar bestel je?</h2>
@@ -864,7 +889,7 @@ function themeSwitch() {
 /* ---------- Hoofdscherm ---------- */
 
 const STEPS = [
-  ["scan", "Scannen", "camera"],
+  ["gerechten", "Gerechten", "utensils"],
   ["aanvullen", "Aanvullen", "shopping-basket"],
   ["lijst", "Lijst", "clipboard-list"],
   ["bestellen", "Bestellen", "shopping-cart"],
@@ -875,7 +900,8 @@ function brand() {
 }
 
 function renderStepper() {
-  const idx = Math.max(0, STEPS.findIndex(([k]) => k === state.step));
+  // Voorraad fotograferen hoort bij Aanvullen.
+  const idx = Math.max(0, STEPS.findIndex(([k]) => k === (state.step === "scan" ? "aanvullen" : state.step)));
   return `<nav class="stepper" aria-label="Stappen" style="--progress:${(idx / (STEPS.length - 1)) * 100}%">${STEPS.map(([k, label, name], i) => `
       <button type="button" class="step ${i === idx ? "active" : ""} ${i < idx ? "done" : ""}" data-action="goto" data-id="${k}" ${i === idx ? 'aria-current="step"' : ""}>
         <span class="dot">${icon(i < idx ? "check" : name)}</span><span class="lbl">${label}</span></button>`).join("")}</nav>`;
@@ -898,18 +924,10 @@ function renderScan() {
           </div>`).join("")}</div>`;
   const seenCount = Object.keys(seen).length;
   const checked = frequent.filter((id) => seen[id]).length;
-  const inCart = Object.keys(state.cart).length;
   return `
     ${installCard("main")}
-    ${inCart ? `
-      <div class="card tint-butter">
-        <p style="margin:0 0 10px">Er staat nog een lijst klaar met <strong>${inCart}</strong> ${inCart === 1 ? "product" : "producten"}.</p>
-        <div class="btn-row">
-          <button type="button" class="btn small primary" data-action="goto" data-id="lijst">Verder met die lijst</button>
-          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde beginnen</button>
-        </div>
-      </div>` : ""}
-    ${hero("camera", "Wat is er nog in huis?", "Maak een paar foto's: koelkast open, voorraadkast, fruitschaal. De app kijkt wat er nog is.")}
+    ${pendingListCard()}
+    ${hero("camera", "Wat is er nog in huis?", "Optioneel: maak een paar foto's van koelkast, voorraadkast en fruitschaal. De app kijkt wat er nog is en stelt minder voor.")}
     <div class="card">
       ${photoPicker("photos", ui.photos.length)}
       ${ui.photos.length ? `<div class="thumbs">${ui.photos.map((p, i) => `
@@ -940,7 +958,22 @@ function renderScan() {
         <div class="chips">${state.scan.extra.map((n) => `<span class="chip">${esc(n)}</span>`).join("")}</div>` : ""}
       ${seenCount ? `<div class="spacer"></div><button type="button" class="btn small ghost" data-action="reset-scan">Alles op 'niet gezien' zetten</button>` : ""}
     </div>
-    ${bottomBar(`<button type="button" class="btn primary" data-action="to-aanvullen">Volgende: aanvullen</button>`)}`;
+    ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="gerechten">Terug</button>
+      <button type="button" class="btn primary" data-action="to-aanvullen">Volgende: aanvullen</button>`)}`;
+}
+
+// Er staat nog een lijst van een vorige keer.
+function pendingListCard() {
+  const inCart = Object.keys(state.cart).length;
+  if (!inCart) return "";
+  return `
+      <div class="card tint-butter">
+        <p style="margin:0 0 10px">Er staat nog een lijst klaar met <strong>${inCart}</strong> ${inCart === 1 ? "product" : "producten"}.</p>
+        <div class="btn-row">
+          <button type="button" class="btn small primary" data-action="goto" data-id="lijst">Verder met die lijst</button>
+          <button type="button" class="btn small" data-action="new-round">Nieuwe ronde beginnen</button>
+        </div>
+      </div>`;
 }
 
 function computeProposals() {
@@ -956,6 +989,12 @@ function computeProposals() {
   for (const d of dueItems(state.history)) {
     if (d.id in state.usual || seen[d.id] === "ruim") continue;
     out.push({ id: d.id, qty: d.qty, reason: d.reason });
+  }
+  // Ingrediënten van de gekozen gerechten. Voorraad (olie, kruiden, sauzen) staat op 0: heb je het nog?
+  for (const [id, n] of mealIngredients()) {
+    const ex = out.find((p) => p.id === id);
+    if (ex) { ex.forMeals = n.names; ex.qty = Math.max(ex.qty, n.qty); continue; }
+    out.push({ id, qty: n.basic ? 0 : n.qty, reason: n.basic ? "Nog in huis?" : "Voor recept", forMeals: n.names });
   }
   state.proposals = out;
 }
@@ -1028,7 +1067,14 @@ function renderAanvullen() {
   const forUsual = suggestForUsual(state.history, state.usual);
   const notBought = suggestRemoveFromUsual(state.history, state.usual);
   return `
-    ${hero("shopping-basket", "Aanvullen", "Deze producten koop je normaal, maar ze zijn (bijna) op of niet gezien. Hoeveel wil je? Zet op 0 als het niet nodig is.")}
+    <div class="card step-card">
+      <div class="hero">
+        <div class="hero-text"><h2>Aanvullen</h2>
+          <p class="muted small">Wat je voor je gerechten nodig hebt en wat je normaal koopt. Hoeveel wil je? Zet op 0 als het niet nodig is.</p></div>
+        <div class="hero-icon">${icon("shopping-basket")}</div>
+      </div>
+      ${state.step === "aanvullen" ? `<div class="btn-row" style="margin-top:10px"><button type="button" class="btn small ghost" data-action="goto" data-id="scan">${icon("camera", "inline")} Voorraad fotograferen</button></div>` : ""}
+    </div>
     ${scanNotes()}
     <div class="card">
       ${props.length ? `<div class="rows">${props.map((p) => `
@@ -1036,7 +1082,8 @@ function renderAanvullen() {
             <span class="row-icon">${catIcon(item(p.id).cat)}</span>
             <div class="info">
               <div class="name">${esc(item(p.id).name)}</div>
-              <div class="meta"><span class="badge ${p.reason === "Bijna op" ? "warn" : p.reason === "Niet gezien" ? "sky" : "good"}">${esc(p.reason)}</span> ${esc(item(p.id).unit)}</div>
+              <div class="meta"><span class="badge ${p.reason === "Bijna op" ? "warn" : p.reason === "Niet gezien" ? "sky" : p.forMeals && !state.usual[p.id] ? "meal" : "good"}">${esc(p.reason)}</span> ${esc(item(p.id).unit)}</div>
+              ${p.forMeals?.length ? `<div class="meta small">${icon("utensils", "inline")} ${esc(p.forMeals.join(", "))}</div>` : ""}
             </div>
             ${qtyCtl("prop", p.id, p.qty)}
           </div>`).join("")}</div>
@@ -1059,7 +1106,7 @@ function renderAanvullen() {
         <p class="small muted">Deze vaste boodschappen zaten in geen van jullie laatste 4 bestellingen. Tik om ze van de vaste lijst te halen.</p>
         <div class="chips">${notBought.map((id) => `<button type="button" class="chip" data-action="drop-usual" data-id="${esc(id)}">${esc(item(id).name)}</button>`).join("")}</div>
       </div>` : ""}
-    ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="scan">Terug</button>
+    ${bottomBar(`<button type="button" class="btn" data-action="goto" data-id="gerechten">Terug</button>
       <button type="button" class="btn primary" data-action="props-to-cart">Zet op boodschappenlijst</button>`)}`;
 }
 
@@ -1216,7 +1263,9 @@ function agentDoneTick() {
       // Meteen versturen: Claude sluit dit tabblad misschien direct.
       if (syncState.householdId && sync.loaded) {
         clearTimeout(sync.timer);
-        flushSync().then(() => toast(syncState.error ? `Melden lukte niet: ${syncState.error}` : "Gemeld op je telefoon. Je kunt dit tabblad sluiten."));
+        Promise.all([flushSync(), sendAgentPush(state.agentDone)])
+          .then(() => { clearTimeout(sync.timer); return flushSync(); }) // opgeruimde, verlopen aanmeldingen
+          .then(() => toast(syncState.error ? `Melden lukte niet: ${syncState.error}` : "Gemeld op je telefoon. Je kunt dit tabblad sluiten."));
       } else {
         toast(syncState.householdId ? "Gemeld op je telefoon. Je kunt dit tabblad sluiten." : "Claude is klaar.");
       }
@@ -1229,23 +1278,153 @@ function agentDoneTick() {
   if (d.at <= (Number(localStorage.getItem(AGENT_SEEN_KEY)) || 0)) return;
   localStorage.setItem(AGENT_SEEN_KEY, String(d.at));
   ui.agentPopup = d;
-  // Op de telefoon die de opdracht gaf: meteen het AH-mandje inlezen.
-  if (state.agentSent && d.at > state.agentSent && orderStore().id === "ah" && canReadCart() && !ui.cartRead) {
+  // Op de telefoon die de opdracht gaf: naar Bestellen. Het mandje pas inlezen als de bestelling compleet is.
+  if (agentMine(d)) {
     ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
-    startCartRead(true);
     save();
   }
-  const body = agentDoneText(d);
+  const body = agentPushText(d).body;
   try { navigator.vibrate?.([200, 100, 200]); } catch { /* geen trilfunctie */ }
   if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
-    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(d.stopped ? "Claude moest stoppen" : "Claude is klaar", { body, icon: "icon-192.png", tag: "claude-klaar" })).catch(() => {});
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(d.stopped ? "Claude moest stoppen" : "Claude is klaar", { body, icon: "icon-192.png", badge: "icon-192.png", tag: "claude-klaar" })).catch(() => {});
   }
   renderSoon();
 }
 
-// Toestemming voor een melding als Claude klaar is (alleen zolang Mulschappen op de achtergrond open is).
+// Gaf dit toestel de opdracht voor deze melding?
+const agentMine = (d) => !!(d && state.agentSent && d.at > state.agentSent);
+
+// Toestemming voor een melding als Claude klaar is. Met een gedeelde lijst meldt dit toestel zich
+// ook aan voor pushmeldingen: dan komt de melding ook als Mulschappen dicht is.
 function askNotifications() {
-  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  if (!("Notification" in window)) return Promise.resolve(false);
+  const asked = Notification.permission === "default" ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+  return asked.then((p) => p === "granted" && enablePush()).catch(() => false);
+}
+
+/* ---------- Pushmeldingen ---------- */
+
+const DEVICE_KEY = "mulschappen-toestel";
+const deviceId = (() => {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id || !/^[a-z0-9]{8,24}$/.test(id)) { id = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); localStorage.setItem(DEVICE_KEY, id); }
+  return id;
+})();
+const push = { busy: false, checked: false, error: "" };
+
+// Zet dit toestel in de gedeelde lijst van wie een melding krijgt (alleen met een gedeelde lijst).
+async function enablePush() {
+  if (push.busy || !pushSupported() || Notification.permission !== "granted") return false;
+  if (!syncState.householdId || !sync.loaded) return false;
+  push.busy = true;
+  try {
+    if (!state.pushKey?.pub) state.pushKey = await makeVapidKeys();
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await subscribePush(reg, state.pushKey.pub);
+    const old = state.pushSubs?.[deviceId];
+    if (!old || old.endpoint !== sub.endpoint || old.key !== sub.key || old.p256dh !== sub.p256dh) {
+      state.pushSubs = { ...(state.pushSubs || {}), [deviceId]: sub };
+      save();
+    }
+    push.error = "";
+    return true;
+  } catch (e) {
+    push.error = e.message || String(e);
+    return false;
+  } finally {
+    push.busy = false;
+    renderSoon();
+  }
+}
+
+async function disablePush() {
+  try { const reg = await navigator.serviceWorker.ready; await (await reg.pushManager.getSubscription())?.unsubscribe(); } catch { /* al uit */ }
+  const subs = { ...(state.pushSubs || {}) };
+  delete subs[deviceId];
+  state.pushSubs = subs;
+  save();
+}
+
+// Na het laden van de gedeelde lijst: klopt de aanmelding van dit toestel nog (nieuwe sleutel, verlopen)?
+function pushCheckTick() {
+  if (push.checked || !sync.loaded || !syncState.householdId) return;
+  push.checked = true;
+  if (state.pushSubs?.[deviceId] && pushSupported() && Notification.permission === "granted") enablePush();
+}
+
+function agentPushText(d) {
+  const store = orderStore();
+  const what = agentDoneText(d);
+  if (d.stopped) return { title: "Claude moest stoppen", body: `${what} Kijk in de Claude-app waarom.` };
+  return { title: "Claude is klaar", body: `${what} Is je bestelling bij ${store.name} compleet?` };
+}
+
+// Op de computer die de klaar-link opende: de telefoons een melding sturen, via de extensie.
+async function sendAgentPush(d) {
+  const subs = Object.entries(state.pushSubs || {}).filter(([dev, s]) => dev !== deviceId && s?.endpoint && s.key === state.pushKey?.pub);
+  if (!subs.length || !state.pushKey?.d || !ext.available || !ext.push) return;
+  const payload = { ...agentPushText(d), at: d.at };
+  try {
+    const requests = await Promise.all(subs.map(([, s]) => buildPushRequest(s, state.pushKey, payload)));
+    const id = Math.random().toString(36).slice(2, 10);
+    // Wachten op het antwoord van de extensie (hooguit een paar seconden).
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => { delete ext.pushSent[id]; resolve(); }, 5000);
+      ext.pushSent[id] = { sent: subs.map(([dev, s]) => [dev, s.endpoint]), done: () => { clearTimeout(timer); resolve(); } };
+      window.postMessage({ source: "mulkuik-app", type: "push", id, requests }, location.origin);
+    });
+  } catch (e) {
+    console.warn("Melding versturen lukte niet", e);
+  }
+}
+
+// Antwoord van de pushdiensten: verlopen aanmeldingen (404/410) weghalen.
+function onExtPushResult(msg) {
+  const job = ext.pushSent[msg.id];
+  if (!job) return;
+  delete ext.pushSent[msg.id];
+  const { sent, done } = job;
+  const gone = new Set((msg.results || []).filter((r) => r.status === 404 || r.status === 410).map((r) => r.endpoint));
+  const subs = { ...(state.pushSubs || {}) };
+  let changed = false;
+  for (const [dev, endpoint] of sent) if (gone.has(endpoint) && subs[dev]?.endpoint === endpoint) { delete subs[dev]; changed = true; }
+  if (changed) { state.pushSubs = subs; save(); }
+  const failed = (msg.results || []).filter((r) => !(r.status >= 200 && r.status < 300) && !gone.has(r.endpoint));
+  if (failed.length) console.warn("Melding niet bezorgd", failed);
+  done();
+}
+
+function notifyCard() {
+  const supported = pushSupported();
+  const perm = "Notification" in window ? Notification.permission : "denied";
+  const on = !!state.pushSubs?.[deviceId] && perm === "granted";
+  const others = Object.keys(state.pushSubs || {}).filter((d) => d !== deviceId).length;
+  const bridgeOld = cs().bridge && !/^(0\.[2-9]|0\.\d{2,}|[1-9])/.test(cs().bridge.version || "");
+  let text, btn = "";
+  if (!supported) {
+    text = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
+      ? "Op een iPhone werken meldingen alleen als Mulschappen op je beginscherm staat: Delen > Zet op beginscherm. Open de app daarna vanaf je beginscherm."
+      : "Deze browser kan geen meldingen ontvangen.";
+  } else if (!syncState.householdId) {
+    text = "Meldingen werken met een gedeelde lijst: de computer waarop Claude bestelt, stuurt de melding naar je telefoon. Zet hierboven eerst Samen gebruiken aan.";
+  } else if (perm === "denied") {
+    text = "Meldingen staan uit voor Mulschappen. Zet ze aan in de instellingen van je browser of telefoon.";
+  } else if (on) {
+    text = "Aan: je krijgt een melding op dit toestel als Claude klaar is, ook als Mulschappen dicht is.";
+    btn = `<button type="button" class="btn small" data-action="push-off">Uitzetten</button>`;
+  } else {
+    text = "Krijg een melding op dit toestel als Claude klaar is met bestellen, ook als Mulschappen dicht is.";
+    btn = `<button type="button" class="btn small primary" data-action="push-on" ${push.busy ? "disabled" : ""}>${push.busy ? `<span class="spinner"></span> Bezig...` : "Meldingen aanzetten"}</button>`;
+  }
+  return `
+    <div class="card">
+      <h3>${icon("bell", "inline")} Meldingen</h3>
+      <p class="small">${text}</p>
+      ${push.error ? `<p class="small bad">Aanzetten lukte niet: ${esc(push.error)}</p>` : ""}
+      ${bridgeOld ? `<p class="small muted">De extensie op je computer is nog een oude versie (${esc(cs().bridge.version)}). Download de zip opnieuw en laad hem opnieuw in Chrome, anders komt de melding alleen als Mulschappen openstaat.</p>` : ""}
+      ${others ? `<p class="small muted">${others} ander${others === 1 ? " toestel krijgt" : "e toestellen krijgen"} ook meldingen.</p>` : ""}
+      ${btn ? `<div class="btn-row">${btn}</div>` : ""}
+    </div>`;
 }
 
 function agentDoneText(d) {
@@ -1261,21 +1440,33 @@ function agentPopup() {
   const store = orderStore();
   const reading = !!ui.cartRead;
   const canRead = store.id === "ah" && canReadCart();
+  const mine = agentMine(d);
+  let question = "", buttons;
+  if (reading) {
+    question = `<p class="small muted">Je mandje wordt nu ingelezen. Je ziet zo wat erin ligt.</p>`;
+    buttons = `<button type="button" class="btn primary" data-action="popup-close">Bekijken</button>`;
+  } else if (mine && !d.stopped) {
+    question = `
+      <div class="popup-question">
+        <h3>Is je bestelling bij ${esc(store.name)} compleet?</h3>
+        <p class="small muted">${canRead
+          ? "Neem rustig de tijd om je mandje na te kijken. Klopt alles, dan leest Mulschappen je mandje in en onthoudt wat er is gekozen."
+          : `Kijk je mandje na bij ${esc(store.name)} en reken af. Klaar? Dan rond je hier af.`}</p>
+      </div>`;
+    buttons = `<button type="button" class="btn" data-action="popup-later">Nog niet</button>
+      <button type="button" class="btn primary" data-action="${canRead ? "popup-read" : "popup-finish"}">${canRead ? "Ja, mandje inlezen" : "Ja, afronden"}</button>`;
+  } else {
+    question = `<p class="small muted">${d.stopped ? "Waarom Claude stopte, zie je in de Claude-app. " : ""}${mine ? "Kijk je mandje na en ga verder bij Bestellen." : `Wie de opdracht gaf, rondt de bestelling af.`}</p>`;
+    buttons = `<button type="button" class="btn primary" data-action="popup-close">Oké</button>`;
+  }
   return `
     <div class="popup-backdrop">
       <div class="popup card" role="dialog" aria-modal="true" aria-labelledby="popup-title">
         <div class="popup-icon ${d.stopped ? "apricot" : "pear"}">${icon(d.stopped ? "hand" : "circle-check")}</div>
         <h2 id="popup-title">${d.stopped ? "Claude moest stoppen" : "Claude is klaar"}</h2>
         <p>${esc(agentDoneText(d))}</p>
-        <p class="small muted">${reading
-          ? "Je mandje wordt nu ingelezen. Je ziet zo wat erin ligt."
-          : canRead ? "Lees je mandje in, dan onthoudt Mulschappen wat er is gekozen."
-          : `Kijk je mandje na bij ${esc(store.name)}, reken af en tik dan op Afronden.`}${d.stopped ? " Waarom Claude stopte, zie je in de Claude-app." : ""}</p>
-        <div class="btn-row">
-          ${reading ? `<button type="button" class="btn primary" data-action="popup-close">Bekijken</button>`
-            : canRead ? `<button type="button" class="btn primary" data-action="popup-read">Mandje inlezen</button>`
-            : `<button type="button" class="btn primary" data-action="popup-close">Oké</button>`}
-        </div>
+        ${question}
+        <div class="btn-row">${buttons}</div>
       </div>
     </div>`;
 }
@@ -1378,7 +1569,7 @@ function renderBestellen() {
   const nodes = [
     ["send", "Opdracht naar Claude", sent ? `Verstuurd om ${time(sent)}` : `${open.length} producten, in Chrome op je computer`, st(1)],
     ["sparkles", `Claude vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done)) : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
-    ["shopping-basket", canRead ? "Mandje inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? "Je ziet wat erin ligt en wat je vervangt" : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
+    ["shopping-basket", canRead ? "Nakijken, inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? (ui.cartRead ? "Je ziet wat erin ligt en wat je vervangt" : "Is je bestelling compleet? Lees dan je mandje in.") : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
   ];
   const openBtn = (cls, label) => `<a class="btn ${cls}" href="${esc(link || "https://claude.ai/new")}" target="_blank" rel="noopener" data-action="open-claude">${label}</a>`;
   let bar;
@@ -1409,7 +1600,7 @@ function renderBestellen() {
           <ol class="steps small">
             <li>Tik op <strong>Open in Claude</strong>. De opdracht staat ook op je klembord: staat hij er niet in, lang drukken en Plakken.</li>
             <li>Zorg dat Claude Chrome op je computer mag gebruiken en dat je daar bent ingelogd bij ${esc(store.name)}.</li>
-            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je hier een melding${canRead ? " en wordt je mandje vanzelf ingelezen" : ""}.</li>
+            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je een melding en vraagt Mulschappen of je bestelling compleet is${canRead ? ". Daarna lees je je mandje in" : ""}.</li>
           </ol>
         </details>
         <div class="btn-row"><button type="button" class="btn small ghost" data-action="copy-agent">Kopieer opdracht</button></div>` : ""}
@@ -1440,11 +1631,270 @@ function renderBestellen() {
     ${bar}`;
 }
 
+/* ---------- Gerechten kiezen ---------- */
+
+const MEAL_LABEL = Object.fromEntries(MEALS.map(([k, l]) => [k, l]));
+const MEAL_ICON = Object.fromEntries(MEALS.map(([k, , i]) => [k, i]));
+let recipeMemo = null;
+const recipeById = (id) => (recipeMemo ||= new Map(allRecipes().map((r) => [r.id, r]))).get(id) || null;
+const mealCounts = () => ({ ...DEFAULT_MEAL_COUNTS, ...(state.mealCounts || {}) });
+const taste = () => ({ ...emptyTaste(), ...(state.taste || {}) });
+
+function tasteChips() {
+  const base = new Set(taste().base);
+  return `<div class="chips">${TASTES.map(([k, l]) => `<button type="button" class="chip ${base.has(k) ? "on" : ""}" data-action="taste-toggle" data-id="${k}" aria-pressed="${base.has(k)}">${esc(l)}</button>`).join("")}</div>`;
+}
+
+// Ingrediënten van de gekozen gerechten die nog niet in huis zijn: id -> { qty, names, basic }.
+function mealIngredients() {
+  const out = new Map();
+  for (const id of state.mealPlan?.picked || []) {
+    const r = recipeById(id);
+    if (!r) continue;
+    for (const ing of r.ingredients) {
+      if (ingredientStatus(ing.id, state.pantry, {}).status === "huis") continue;
+      const cur = out.get(ing.id) || { max: 0, n: 0, names: [], basic: item(ing.id).cat === "Voorraad" };
+      cur.max = Math.max(cur.max, ing.qty || 1); cur.n++; cur.names.push(r.name);
+      out.set(ing.id, cur);
+    }
+  }
+  // Voor meerdere gerechten iets meer, maar niet alles optellen (een net uien is genoeg voor twee recepten).
+  return new Map([...out].map(([id, c]) => [id, { qty: Math.min(6, c.max + Math.floor((c.n - 1) / 2)), names: c.names, basic: c.basic }]));
+}
+
+function photoBox(r, cls = "") {
+  const k = knownPhoto(r);
+  return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}">
+      <span class="photo-fallback">${icon(MEAL_ICON[r.meal] || "utensils")}</span>
+      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" ${k ? `src="${esc(k.src)}"` : ""}>
+      <a class="photo-credit" ${k?.page ? `href="${esc(k.page)}"` : "hidden"} target="_blank" rel="noopener">Foto: Wikipedia</a>
+    </div>`;
+}
+
+function dishMeta(r) {
+  const tags = (r.tags || []).filter((t) => !["zoet", "hartig"].includes(t)).slice(0, 2).map((t) => TASTE_LABEL[t] || t);
+  return [r.minutes ? `${icon("clock", "inline")} ${r.minutes} min` : "", ...tags.map(esc)].filter(Boolean).join(" · ");
+}
+
+function dishCard(r, picked) {
+  const ing = r.ingredients.slice(0, 6).map((i) => item(i.id).name.toLowerCase()).join(", ");
+  return `
+    <article class="dish ${picked ? "picked" : ""}" data-dish="${esc(r.id)}">
+      ${photoBox(r)}
+      ${picked ? `<span class="dish-check" aria-label="Gekozen">${icon("check")}</span>` : ""}
+      <div class="dish-body">
+        <h4>${esc(r.name)}</h4>
+        <div class="small muted dish-meta">${dishMeta(r)}${r.generated ? ` · ${icon("sparkles", "inline")} nieuw` : ""}</div>
+        <div class="small dish-ing">${esc(ing)}</div>
+        <button type="button" class="btn small block ${picked ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${picked}">${picked ? `${icon("check", "inline")} Gekozen` : "Kiezen"}</button>
+      </div>
+    </article>`;
+}
+
+function fanBlock(meal) {
+  const p = state.mealPlan;
+  const max = mealCounts()[meal];
+  const ids = (p.deck?.[meal] || []).filter((id) => recipeById(id));
+  const picked = p.picked.filter((id) => recipeById(id)?.meal === meal).length;
+  const busy = ui.suggesting === meal;
+  return `
+    <section class="meal-block">
+      <div class="meal-head">
+        <h3>${icon(MEAL_ICON[meal], "inline")} ${MEAL_LABEL[meal]}</h3>
+        <span class="badge ${picked >= max ? "good" : ""}">${picked} van ${max}</span>
+      </div>
+      <div class="fan" data-fan="${meal}">
+        ${ids.map((id) => dishCard(recipeById(id), p.picked.includes(id))).join("")}
+        <article class="dish more">
+          <div class="popup-icon">${icon("refresh-cw")}</div>
+          <p class="small">Niets van je gading?</p>
+          <button type="button" class="btn small block" data-action="dish-more" data-id="${meal}">Meer gerechten</button>
+          ${state.apiKey ? `<button type="button" class="btn small block primary" data-action="dish-claude" data-id="${meal}" ${ui.suggesting ? "disabled" : ""}>
+            ${busy ? `<span class="spinner"></span> Claude bedenkt...` : `${icon("sparkles", "inline")} Nieuwe met Claude`}</button>` : ""}
+          ${busy || ui.suggestError === "" ? "" : `<p class="small bad">${esc(ui.suggestError)}</p>`}
+        </article>
+      </div>
+    </section>`;
+}
+
+function rateCard() {
+  const open = (state.lastMeals || []).filter((m) => !m.rating);
+  if (!open.length) return "";
+  return `
+    <div class="card rate-card">
+      <h3>Hoe waren de gerechten van vorige keer?</h3>
+      <p class="small muted">Daar leert de app van: wat je lekker vond, komt vaker terug.</p>
+      <div class="rows">${(state.lastMeals || []).map((m) => {
+        const r = recipeById(m.id) || { id: m.id, name: m.name, meal: "avond" };
+        return `
+        <div class="row rate-row ${m.rating ? "done" : ""}">
+          ${photoBox(r, "thumb")}
+          <div class="info"><div class="name">${esc(m.name)}</div></div>
+          <div class="rate-btns">
+            <button type="button" class="btn small icon-btn ${m.rating === 1 ? "on" : ""}" data-action="rate" data-id="${esc(m.id)}" data-level="up" aria-label="Lekker" ${m.rating ? "disabled" : ""}>${icon("thumbs-up")}</button>
+            <button type="button" class="btn small icon-btn ${m.rating === -1 ? "on" : ""}" data-action="rate" data-id="${esc(m.id)}" data-level="down" aria-label="Niet lekker" ${m.rating ? "disabled" : ""}>${icon("thumbs-down")}</button>
+          </div>
+        </div>`;
+      }).join("")}</div>
+      <div class="btn-row"><button type="button" class="btn small ghost" data-action="rate-skip">Overslaan</button></div>
+    </div>`;
+}
+
+function renderGerechten() {
+  if (!taste().asked) {
+    return `
+      ${hero("utensils", "Wat eet je graag?", "Kies wat je normaal lekker vindt. De app stelt daar gerechten bij voor en leert van wat je kiest.")}
+      <div class="card">${tasteChips()}</div>
+      ${bottomBar(`<button type="button" class="btn primary" data-action="taste-done">Verder</button>`)}`;
+  }
+  const p = state.mealPlan;
+  const counts = mealCounts();
+  if (!p?.deck) {
+    const total = MEALS.reduce((n, [k]) => n + counts[k], 0);
+    return `
+      ${pendingListCard()}
+      ${rateCard()}
+      ${hero("utensils", "Gerechten kiezen", "Hoeveel wil je deze keer maken? Daarna kies je uit een waaier van gerechten die bij je smaak passen.")}
+      <div class="card">
+        <div class="rows">${MEALS.map(([k, l, ic]) => `
+          <div class="row"><span class="row-icon">${icon(ic)}</span><div class="info"><div class="name">${l}</div></div>${qtyCtl("meal", k, counts[k])}</div>`).join("")}</div>
+      </div>
+      ${bottomBar(`<button type="button" class="btn" data-action="meals-skip">Zonder gerechten</button>
+        <button type="button" class="btn primary" data-action="meals-show" ${total ? "" : "disabled"}>Laat gerechten zien</button>`)}`;
+  }
+  const picked = p.picked.map(recipeById).filter(Boolean);
+  const wanted = MEALS.reduce((n, [k]) => n + counts[k], 0);
+  return `
+    <div class="card step-card">
+      <div class="hero">
+        <div class="hero-text"><h2>Gerechten kiezen</h2>
+          <p class="muted small">Veeg door de waaier en tik op Kiezen.</p></div>
+        <div class="hero-icon">${icon("utensils")}</div>
+      </div>
+      <div class="btn-row" style="margin-top:10px"><button type="button" class="btn small ghost" data-action="meals-counts">Aantallen aanpassen</button></div>
+    </div>
+    ${MEALS.filter(([k]) => counts[k] > 0).map(([k]) => fanBlock(k)).join("")}
+    ${picked.length ? `
+      <div class="card">
+        <h3>Je keuze <span class="badge">${picked.length} van ${wanted}</span></h3>
+        <div class="chips">${picked.map((r) => `<button type="button" class="chip on" data-action="dish-pick" data-id="${esc(r.id)}" aria-label="${esc(r.name)} weghalen">${esc(r.name)} ${icon("x", "inline")}</button>`).join("")}</div>
+      </div>` : ""}
+    ${bottomBar(`<button type="button" class="btn" data-action="meals-to-scan">${icon("camera", "inline")} Voorraad</button>
+      <button type="button" class="btn primary" data-action="meals-done">${picked.length ? "Naar aanvullen" : "Zonder gerechten verder"}</button>`)}`;
+}
+
+// Waaier: hoe verder een kaart van het midden, hoe kleiner en schuiner. Scrollpositie blijft bewaard.
+function setupFans() {
+  for (const fan of app.querySelectorAll("[data-fan]")) {
+    const saved = ui.fanScroll[fan.dataset.fan];
+    if (saved) fan.scrollLeft = saved;
+    if (ui.fanTarget?.fan === fan.dataset.fan) {
+      const left = ui.fanTarget.left;
+      requestAnimationFrame(() => fan.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    }
+    let raf = 0;
+    fan.addEventListener("scroll", () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; ui.fanScroll[fan.dataset.fan] = fan.scrollLeft; layoutFan(fan); });
+    }, { passive: true });
+    layoutFan(fan);
+  }
+}
+
+function layoutFan(fan) {
+  const box = fan.getBoundingClientRect();
+  const mid = box.left + box.width / 2;
+  for (const card of fan.children) {
+    const r = card.getBoundingClientRect();
+    const d = Math.max(-3, Math.min(3, (r.left + r.width / 2 - mid) / (r.width * 0.8 || 1)));
+    card._d = d;
+    card.style.setProperty("--d", d.toFixed(3));
+    card.style.setProperty("--ad", Math.abs(d).toFixed(3));
+    card.style.zIndex = String(50 - Math.round(Math.abs(d) * 10));
+    if (Math.abs(d) < 0.35 && card.dataset.dish) ui.viewed.add(card.dataset.dish);
+  }
+}
+
+function centerDish(card) {
+  const fan = card.parentElement;
+  const target = card.offsetLeft + card.offsetWidth / 2 - fan.clientWidth / 2;
+  fan.scrollTo({ left: target, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+function buildDeck(meal, skip = [], count) {
+  const p = state.mealPlan;
+  return rankRecipes(allRecipes(), meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3) }).map((r) => r.id);
+}
+
+// Leren van deze ronde: gekozen gerechten tellen positief, overgeslagen (wel bekeken) heel licht negatief.
+function learnFromPicks() {
+  const p = state.mealPlan;
+  if (!p?.deck) return;
+  const done = new Set(p.learned || []);
+  let t = taste();
+  for (const id of p.picked) {
+    const r = recipeById(id);
+    if (r && !done.has(id)) { t = learnTaste(t, r, "pick"); done.add(id); }
+  }
+  for (const id of ui.viewed) {
+    const r = recipeById(id);
+    if (r && !done.has(id) && !p.picked.includes(id)) { t = learnTaste(t, r, "pass"); done.add(id); }
+  }
+  state.taste = t;
+  state.mealPlan = { ...p, learned: [...done] };
+}
+
+// Claude bedenkt nieuwe recepten voor één soort; ze komen achteraan in de waaier en bij je recepten.
+async function suggestMore(meal) {
+  ui.suggesting = meal; ui.suggestError = ""; render();
+  try {
+    const t = taste();
+    const weights = Object.entries(t.tags).sort((a, b) => b[1] - a[1]);
+    const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
+    const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
+    const avoid = allRecipes().filter((r) => (r.meal || "avond") === meal).map((r) => r.name).slice(0, 80);
+    const out = await suggestRecipes(state.apiKey, { meal, count: 4, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+    const added = [];
+    for (const g of out.slice(0, 6)) {
+      const ingredients = [];
+      for (const ing of g.ingredients || []) {
+        let id = ing.product_id && PRODUCT_BY_ID[ing.product_id] ? ing.product_id : addCustom(ing.name);
+        const alt = PRODUCT_BY_ID[id] ? preferredAlternative(PRODUCT_BY_ID[id], state.diets) : null;
+        if (alt) id = alt.id;
+        const ex = ingredients.find((x) => x.id === id);
+        if (ex) ex.amount = [ex.amount, ing.amount].filter(Boolean).join(" + ");
+        else ingredients.push({ id, qty: Math.max(1, Math.min(6, ing.packages || 1)), amount: ing.amount || "" });
+      }
+      if (!g.name || !ingredients.length) continue;
+      const rec = {
+        id: "claude:" + Date.now().toString(36) + added.length, name: String(g.name).slice(0, 80), meal, generated: true,
+        servings: g.servings || state.household, minutes: g.minutes || 0,
+        tags: (g.tags || []).filter((x) => TASTE_LABEL[x]).slice(0, 5),
+        ...(g.wiki_title ? { wiki: "en:" + String(g.wiki_title).slice(0, 80) } : {}),
+        ingredients, instructions: g.instructions || "", url: "",
+      };
+      state.recipes.push(rec);
+      added.push(rec.id);
+    }
+    recipeMemo = null;
+    if (!added.length) throw new Error("Claude kwam niet met bruikbare recepten. Probeer het nog eens.");
+    const p = state.mealPlan;
+    state.mealPlan = { ...p, deck: { ...p.deck, [meal]: [...(p.deck[meal] || []), ...added] } };
+    toast(`${added.length} nieuwe ${added.length === 1 ? "gerecht" : "gerechten"} achteraan in de waaier`);
+  } catch (e) {
+    ui.suggestError = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Bedenken lukte niet.");
+  }
+  ui.suggesting = null;
+  save();
+  render();
+}
+
 /* ---------- Bestelling afronden ---------- */
 
 // Slaat de bestelling op in de geschiedenis. Met "onlyIds" telt alleen wat echt gekocht is;
 // de rest blijft op de lijst staan voor de volgende keer.
 function finishOrder(onlyIds = null) {
+  learnFromPicks();
   const all = Object.entries(state.cart).filter(([, q]) => q > 0);
   const bought = onlyIds ? all.filter(([id]) => onlyIds.has(id)) : all;
   if (!bought.length) { toast("Je lijst is leeg"); return false; }
@@ -1454,7 +1904,11 @@ function finishOrder(onlyIds = null) {
   for (const id of Object.keys(items)) state.pantry[id] = { level: "ruim", date: Date.now(), source: "gekocht" };
   const rest = onlyIds ? Object.fromEntries(all.filter(([id]) => !onlyIds.has(id))) : {};
   state.cart = rest; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
-  state.step = "scan"; ui.photos = []; state.orderActive = null; state.agentSent = 0;
+  state.step = "gerechten"; ui.photos = []; state.orderActive = null; state.agentSent = 0;
+  // Gekozen gerechten: volgende keer vraagt de app hoe ze waren.
+  const eaten = (state.mealPlan?.picked || []).map((id) => recipeById(id)).filter(Boolean);
+  if (eaten.length) state.lastMeals = eaten.map((r) => ({ id: r.id, name: r.name, rating: 0 }));
+  state.mealPlan = null; ui.viewed = new Set(); ui.fanScroll = {};
   const left = Object.keys(rest).length;
   toast(`Opgeslagen. De app leert van deze bestelling.${left ? ` ${left} niet gekochte producten staan nog op je lijst.` : ""}`);
   window.scrollTo(0, 0);
@@ -1465,7 +1919,7 @@ function finishOrder(onlyIds = null) {
 
 // De extensie "Mulschappen koppeling" draait in Chrome op een computer. Een telefoon zet een verzoek in de
 // gedeelde lijst; de computer met de extensie leest het mandje op ah.nl en zet het resultaat terug.
-const ext = { available: false, version: "", handling: null };
+const ext = { available: false, version: "", handling: null, push: false, pushSent: {} };
 const CART_REQUEST_MAX_AGE = 5 * 60 * 1000;
 const CART_NO_ANSWER_MS = 45 * 1000;
 const CART_READ_MAX_MS = 150 * 1000;
@@ -1480,9 +1934,11 @@ window.addEventListener("message", (ev) => {
     const first = !ext.available;
     ext.available = true;
     ext.version = String(msg.version || "").slice(0, 20);
+    ext.push = msg.push === true;
     if (first) renderSoon();
   }
   if (msg.type === "cart") onExtCart(msg);
+  if (msg.type === "push-result") onExtPushResult(msg);
 });
 window.postMessage({ source: "mulkuik-app", type: "ping" }, location.origin);
 
@@ -1732,7 +2188,9 @@ function renderSettings() {
     </div>
     ${installCard("settings")}
     ${sharingCard()}
+    ${notifyCard()}
     <div class="card">${themeSwitch()}</div>
+    ${tasteCard()}
     <div class="card tint-peach">
       <h3>Huishouden</h3>
       <div class="row"><div class="info"><div class="name">Personen in huis</div></div>${qtyCtl("household", "household", state.household)}</div>
@@ -1875,8 +2333,22 @@ function renderRecipesSection() {
   return renderRecipeList();
 }
 
+function tasteCard() {
+  const learned = Object.entries(taste().tags).filter(([, w]) => w > 0.9).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => TASTE_LABEL[k] || k);
+  const less = Object.entries(taste().tags).filter(([, w]) => w < -0.9).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k]) => TASTE_LABEL[k] || k);
+  return `
+    <div class="card tint-butter">
+      <h3>${icon("utensils", "inline")} Smaak</h3>
+      <p class="small muted">Wat jullie lekker vinden. De app kiest daar de gerechten bij en leert van wat jullie kiezen en hoe het smaakte.</p>
+      ${tasteChips()}
+      ${learned.length || less.length ? `<p class="small" style="margin-top:12px">${learned.length ? `Geleerd: vaak gekozen <strong>${esc(learned.join(", "))}</strong>. ` : ""}${less.length ? `Minder: ${esc(less.join(", "))}.` : ""}</p>
+        <button type="button" class="btn small ghost" data-action="taste-reset">Geleerde smaak wissen</button>` : ""}
+    </div>`;
+}
+
 function renderRecipeList() {
   const list = allRecipes()
+    .filter((r) => ui.recipeMeal === "alle" || (r.meal || "avond") === ui.recipeMeal)
     .map((r) => ({ r, s: recipeSummary(r, state.pantry, state.cart) }))
     .sort((a, b) => (b.s.have / b.s.total) - (a.s.have / a.s.total) || a.r.name.localeCompare(b.r.name));
   const pantryEmpty = !Object.keys(state.pantry).length;
@@ -1890,15 +2362,23 @@ function renderRecipeList() {
         <button type="button" class="btn" data-action="recipe-import">Uit link, foto of tekst</button>
       </div>
     </div>
+    <div class="seg recipe-filter" role="group" aria-label="Soort gerecht">
+      ${[["alle", "Alles"], ...MEALS.map(([k, l]) => [k, k === "tussendoor" ? "Tussendoor" : l])].map(([k, l]) => `<button type="button" class="${ui.recipeMeal === k ? "on" : ""}" data-action="recipe-meal" data-id="${k}">${l}</button>`).join("")}
+    </div>
     ${list.map(({ r, s }) => {
       const ready = s.missing === 0 && s.onList === 0;
       return `
       <button type="button" class="card recipe-card" data-action="recipe-open" data-id="${esc(r.id)}">
-        <div class="toggle-row">
-          <h3 style="margin:0">${esc(r.name)}</h3>
-          ${ready ? `<span class="badge good">Alles in huis</span>` : ""}
+        <div class="recipe-card-top">
+          ${photoBox(r, "thumb")}
+          <div class="info">
+            <div class="toggle-row">
+              <h3 style="margin:0">${esc(r.name)}</h3>
+              ${ready ? `<span class="badge good">Alles in huis</span>` : ""}
+            </div>
+            <div class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""}${r.generated ? " · bedacht door Claude" : r.own ? " · eigen recept" : ""}</div>
+          </div>
         </div>
-        <div class="small muted">${r.servings} personen${r.own ? " · eigen recept" : ""}</div>
         <div class="spacer"></div>
         <div class="progress"><div style="width:${(s.have / s.total) * 100}%"></div></div>
         <div class="small" style="margin-top:6px">${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}${s.missing ? ` · ${s.missing} nodig` : ""}</div>
@@ -1931,9 +2411,11 @@ function renderRecipeDetail(r) {
   return `
     <button type="button" class="btn small" data-action="recipe-back">Alle recepten</button>
     <div class="spacer"></div>
-    <div class="card tint-butter">
+    <div class="card tint-butter recipe-head">
+      ${photoBox(r, "banner")}
       <h2>${esc(r.name)}</h2>
-      <p class="small muted">${r.servings} personen · ${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}</p>
+      <p class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""} · ${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}</p>
+      ${r.tags?.length ? `<div class="chips" style="margin-bottom:10px">${r.tags.map((t) => `<span class="chip small">${esc(TASTE_LABEL[t] || t)}</span>`).join("")}</div>` : ""}
       <div class="progress"><div style="width:${(s.have / s.total) * 100}%"></div></div>
     </div>
     <div class="card">
@@ -2059,13 +2541,16 @@ async function importRecipe() {
 
 function render() {
   ui.deferRender = false;
+  recipeMemo = null;
+  // Waar je in de waaiers was gebleven.
+  for (const f of app.querySelectorAll("[data-fan]")) ui.fanScroll[f.dataset.fan] = f.scrollLeft;
   applyTheme();
   document.documentElement.dataset.step = !state.onboarded ? "start" : ui.view === "settings" ? "instellingen" : ui.section === "recipes" ? "recepten" : state.step;
   let html;
   if (!state.onboarded) html = renderOnboarding();
   else if (ui.view === "settings") html = renderSettings();
   else {
-    const views = { scan: renderScan, aanvullen: renderAanvullen, lijst: renderLijst, bestellen: renderBestellen };
+    const views = { gerechten: renderGerechten, scan: renderScan, aanvullen: renderAanvullen, lijst: renderLijst, bestellen: renderBestellen };
     html = `
       <div class="topbar">
         ${brand()}
@@ -2076,11 +2561,16 @@ function render() {
         <button type="button" class="${ui.section === "shop" ? "on" : ""}" data-action="section" data-id="shop">${icon("shopping-cart", "inline")} Boodschappen</button>
         <button type="button" class="${ui.section === "recipes" ? "on" : ""}" data-action="section" data-id="recipes">${icon("book-open", "inline")} Recepten</button>
       </div>
-      ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderScan)()}`}`;
+      ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderGerechten)()}`}`;
   }
-  app.innerHTML = html + (ui.agentPopup ? agentPopup() : refillPopup());
+  app.innerHTML = html;
+  setupFans();
+  ui.fanTarget = null;
+  fillPhotos(app, recipeById);
+  renderPopup();
   queueMicrotask(bridgeTick);
   queueMicrotask(agentDoneTick);
+  queueMicrotask(pushCheckTick);
   if (ui.refocus) {
     const input = app.querySelector(`[data-search="${ui.refocus}"]`);
     if (input) input.focus({ preventScroll: true });
@@ -2088,10 +2578,32 @@ function render() {
   }
 }
 
+// Popups staan in een eigen laag buiten #app: zo blijven ze stil staan als de rest opnieuw wordt getekend,
+// en ze schuiven alleen in beeld als ze net opengaan.
+const popupRoot = document.getElementById("popup-root") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "popup-root" }));
+let popupHtml = "";
+function renderPopup() {
+  const html = ui.agentPopup ? agentPopup() : refillPopup();
+  if (html === popupHtml) return;
+  const opening = !popupHtml && !!html;
+  const scroll = popupRoot.querySelector(".popup")?.scrollTop || 0;
+  popupRoot.innerHTML = html;
+  popupHtml = html;
+  const box = popupRoot.querySelector(".popup");
+  if (box) box.scrollTop = scroll;
+  if (opening) {
+    popupRoot.firstElementChild?.classList.add("opening");
+    popupRoot.querySelector(".btn.primary:not([disabled])")?.focus({ preventScroll: true });
+  }
+  document.documentElement.classList.toggle("popup-open", !!html);
+}
+
 /* ---------- Acties ---------- */
 
 function changeQty(scope, id, delta) {
-  if (scope === "household") {
+  if (scope === "meal") {
+    state.mealCounts = { ...DEFAULT_MEAL_COUNTS, ...state.mealCounts, [id]: Math.max(0, Math.min(7, (state.mealCounts?.[id] ?? 0) + delta)) };
+  } else if (scope === "household") {
     state.household = Math.max(1, Math.min(12, state.household + delta));
   } else if (scope === "usual") {
     const n = (state.usual[id] || 0) + delta;
@@ -2204,6 +2716,9 @@ function download(name, text) {
 }
 
 document.addEventListener("click", async (ev) => {
+  // Tik op een kaart naast het midden van de waaier: die kaart naar voren halen.
+  const dish = ev.target.closest(".dish");
+  if (dish && !ev.target.closest("[data-action], a") && Math.abs(dish._d || 0) > 0.35) { centerDish(dish); return; }
   const el = ev.target.closest("[data-action]");
   if (!el) {
     // Klik buiten zoekresultaten: sluit ze
@@ -2285,12 +2800,85 @@ document.addEventListener("click", async (ev) => {
       for (const p of starterSuggestions()) state.usual[p.id] = defaultQty(p.id);
       break;
     case "ob-next":
-      if (ui.obStep === 3 && !Object.keys(state.usual).length) { toast("Voeg minstens één product toe"); return; }
-      if (ui.obStep >= 4) {
-        state.onboarded = true; state.step = "scan"; toast("Klaar. Maak je eerste foto's.");
+      if (ui.obStep === 4 && !Object.keys(state.usual).length) { toast("Voeg minstens één product toe"); return; }
+      if (ui.obStep === 3) state.taste = { ...emptyTaste(), ...state.taste, asked: true };
+      if (ui.obStep >= 5) {
+        state.onboarded = true; state.step = "gerechten"; toast("Klaar. Kies je eerste gerechten.");
         if (syncState.user && !syncState.householdId) startSharing().then(render).catch((e) => toast(e.message));
       }
       else ui.obStep++;
+      window.scrollTo(0, 0);
+      break;
+    case "taste-toggle": {
+      const t = taste();
+      const base = t.base.includes(id) ? t.base.filter((x) => x !== id) : [...t.base, id];
+      state.taste = { ...t, base };
+      break;
+    }
+    case "taste-done": state.taste = { ...taste(), asked: true }; window.scrollTo(0, 0); break;
+    case "taste-reset":
+      if (!confirm("Wat de app over jullie smaak heeft geleerd wissen? Je gekozen smaken blijven staan.")) return;
+      state.taste = { ...taste(), tags: {}, rec: {} };
+      toast("Geleerde smaak gewist");
+      break;
+    case "rate": {
+      const m = (state.lastMeals || []).find((x) => x.id === id);
+      if (!m || m.rating) return;
+      const up = el.dataset.level === "up";
+      const r = recipeById(id);
+      if (r) state.taste = learnTaste(taste(), r, up ? "up" : "down");
+      state.lastMeals = state.lastMeals.map((x) => (x.id === id ? { ...x, rating: up ? 1 : -1 } : x));
+      if (state.lastMeals.every((x) => x.rating)) toast("Dank je. Daar houdt de app rekening mee.");
+      break;
+    }
+    case "rate-skip": state.lastMeals = []; break;
+    case "meals-show": {
+      const seed = Math.floor(Math.random() * 1e9);
+      state.mealPlan = { deck: {}, picked: state.mealPlan?.picked || [], seed, learned: state.mealPlan?.learned || [] };
+      const deck = {};
+      for (const [k] of MEALS) if (mealCounts()[k] > 0) deck[k] = buildDeck(k);
+      state.mealPlan = { ...state.mealPlan, deck };
+      ui.fanScroll = {}; ui.viewed = new Set();
+      window.scrollTo(0, 0);
+      break;
+    }
+    case "meals-counts": state.mealPlan = { ...state.mealPlan, deck: null }; window.scrollTo(0, 0); break;
+    case "meals-skip":
+      state.mealPlan = { deck: null, picked: [], seed: 1, learned: [] };
+      refreshProposals(); state.step = "aanvullen"; window.scrollTo(0, 0);
+      break;
+    case "dish-pick": {
+      const p = state.mealPlan;
+      if (!p) return;
+      if (p.picked.includes(id)) { state.mealPlan = { ...p, picked: p.picked.filter((x) => x !== id) }; break; }
+      const r = recipeById(id);
+      if (!r) return;
+      const meal = r.meal || "avond";
+      const max = mealCounts()[meal];
+      if (p.picked.filter((x) => (recipeById(x)?.meal || "avond") === meal).length >= max) {
+        toast(`Je hebt al ${max} bij ${MEAL_LABEL[meal].toLowerCase()}. Haal er eerst een weg of pas het aantal aan.`);
+        return;
+      }
+      state.mealPlan = { ...p, picked: [...p.picked, id] };
+      // Volgende kaart in beeld schuiven.
+      const card = app.querySelector(`.dish[data-dish="${CSS.escape(id)}"]`);
+      if (card?.nextElementSibling) { const f = card.parentElement; ui.fanTarget = { fan: f.dataset.fan, left: card.nextElementSibling.offsetLeft + card.nextElementSibling.offsetWidth / 2 - f.clientWidth / 2 }; }
+      break;
+    }
+    case "dish-more": {
+      const p = state.mealPlan;
+      const cur = p.deck[id] || [];
+      const more = buildDeck(id, cur, 5);
+      if (!more.length) { toast(state.apiKey ? "Alle gerechten gehad. Laat Claude nieuwe bedenken." : "Je hebt alle gerechten gezien. Voeg eigen recepten toe bij Recepten."); return; }
+      state.mealPlan = { ...p, deck: { ...p.deck, [id]: [...cur, ...more] } };
+      break;
+    }
+    case "dish-claude": if (!ui.suggesting) suggestMore(id); return;
+    case "meals-done":
+    case "meals-to-scan":
+      learnFromPicks();
+      if (action === "meals-to-scan") { state.step = "scan"; }
+      else { refreshProposals(); state.step = "aanvullen"; }
       window.scrollTo(0, 0);
       break;
     case "ob-back": ui.obStep = Math.max(0, ui.obStep - 1); break;
@@ -2396,9 +2984,9 @@ document.addEventListener("click", async (ev) => {
     }
     case "agent-manual-done":
       // Claude meldde zich niet (de klaar-link niet geopend): zelf verder.
-      if (orderStore().id === "ah" && canReadCart()) startCartRead(true);
-      else state.agentDone = { id: "zelf", at: Date.now(), added: null, skipped: null, stopped: false };
-      localStorage.setItem(AGENT_SEEN_KEY, String(Date.now()));
+      state.agentDone = { id: "zelf", at: Date.now(), added: null, skipped: null, stopped: false };
+      localStorage.setItem(AGENT_SEEN_KEY, String(state.agentDone.at));
+      ui.agentPopup = state.agentDone;
       break;
     case "agent-reset":
       state.agentSent = 0; ui.cartRead = null;
@@ -2418,6 +3006,19 @@ document.addEventListener("click", async (ev) => {
     case "cart-read": startCartRead(false); break;
     case "order-sort": state.orderSort = id === "az" ? "az" : "afdeling"; break;
     case "popup-close": ui.agentPopup = null; break;
+    case "popup-later":
+      ui.agentPopup = null; ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
+      toast("Is je bestelling compleet? Tik dan op Mandje inlezen en afronden.");
+      break;
+    case "popup-finish":
+      ui.agentPopup = null; ui.view = "main"; ui.section = "shop";
+      if (!finishOrder()) return;
+      break;
+    case "push-on":
+      if (!(await askNotifications())) toast(push.error ? "Meldingen aanzetten lukte niet" : "Meldingen staan niet aan");
+      else toast("Meldingen staan aan");
+      break;
+    case "push-off": await disablePush(); toast("Meldingen staan uit"); break;
     case "popup-read":
       ui.agentPopup = null; ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
       startCartRead(true);
@@ -2544,8 +3145,9 @@ document.addEventListener("click", async (ev) => {
     case "new-round":
       if (Object.keys(state.cart).length && !confirm("De huidige lijst wissen en een nieuwe ronde beginnen? Vaste boodschappen, recepten en geschiedenis blijven bewaard.")) return;
       state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] };
-      state.agentSent = 0; state.step = "scan"; ui.photos = []; ui.view = "main"; ui.section = "shop"; state.orderActive = null;
-      toast("Nieuwe ronde. Begin met foto's van je voorraad.");
+      state.agentSent = 0; state.step = "gerechten"; ui.photos = []; ui.view = "main"; ui.section = "shop"; state.orderActive = null;
+      state.mealPlan = null; ui.viewed = new Set(); ui.fanScroll = {};
+      toast("Nieuwe ronde. Kies je gerechten.");
       window.scrollTo(0, 0);
       break;
     case "restart-setup":
@@ -2556,6 +3158,7 @@ document.addEventListener("click", async (ev) => {
     case "section":
       ui.section = id; ui.recipeMode = "list"; window.scrollTo(0, 0);
       break;
+    case "recipe-meal": ui.recipeMeal = id; break;
     case "recipe-open": ui.recipeId = id; ui.recipeMode = "detail"; window.scrollTo(0, 0); break;
     case "recipe-back": ui.recipeMode = "list"; ui.draft = null; window.scrollTo(0, 0); break;
     case "recipe-new":
