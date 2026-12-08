@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary,
   MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes, RECIPE_SITES, DEFAULT_SITES,
 } from "./recipes.js";
-import { knownPhoto, fillPhotos } from "./photos.js";
+import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import { pushSupported, makeVapidKeys, subscribePush, buildPushRequest } from "./push.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "31";
+const APP_VERSION = "32";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1698,8 +1698,8 @@ function photoBox(r, cls = "") {
   const k = knownPhoto(r);
   return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}">
       <span class="photo-fallback">${icon(MEAL_ICON[r.meal] || "utensils")}</span>
-      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}${k?.alt ? ` data-alt="${esc(k.alt)}"` : ""}>
-      <a class="photo-credit" ${k?.page ? `href="${esc(k.page)}"` : "hidden"} target="_blank" rel="noopener">Foto: ${esc(k?.credit || "Wikipedia")}</a>
+      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}>
+      ${k?.credit ? `<a class="photo-credit" ${k.page ? `href="${esc(k.page)}"` : ""} target="_blank" rel="noopener">Foto: ${esc(k.credit)}</a>` : ""}
     </div>`;
 }
 
@@ -1868,8 +1868,10 @@ function buildDeck(meal, skip = [], count) {
   const p = state.mealPlan;
   const builtin = siteSettings().builtin;
   const pool = allRecipes().filter((r) => builtin || !r.id.startsWith("std:"));
-  // Echte recepten van je receptensites gaan voor.
-  return rankRecipes(pool, meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3), bonus: (r) => (isOnline(r) ? 2.5 : 0) }).map((r) => r.id);
+  // Echte recepten met foto (van je receptensites of via een link) gaan altijd voor;
+  // de rest komt pas daarna, als aanvulling.
+  const real = (r) => isOnline(r) || !!r.image?.src;
+  return rankRecipes(pool, meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3), bonus: (r) => (real(r) ? 100 : 0) }).map((r) => r.id);
 }
 
 // Leren van deze ronde: gekozen gerechten tellen positief, overgeslagen (wel bekeken) heel licht negatief.
@@ -1916,7 +1918,6 @@ async function suggestMore(meal) {
         id: "claude:" + Date.now().toString(36) + added.length, name: String(g.name).slice(0, 80), meal, generated: true,
         servings: g.servings || state.household, minutes: g.minutes || 0,
         tags: (g.tags || []).filter((x) => TASTE_LABEL[x]).slice(0, 5),
-        ...(g.wiki_title ? { wiki: "en:" + String(g.wiki_title).slice(0, 80) } : {}),
         ingredients, instructions: g.instructions || "", url: "",
       };
       state.recipes.push(rec);
@@ -2731,7 +2732,6 @@ function render() {
   app.innerHTML = html;
   setupFans();
   ui.fanTarget = null;
-  fillPhotos(app, recipeById);
   renderPopup();
   queueMicrotask(bridgeTick);
   queueMicrotask(agentDoneTick);
@@ -3008,7 +3008,7 @@ document.addEventListener("click", async (ev) => {
       if (canSearchOnline() && siteSettings().auto) {
         for (const [k] of MEALS) {
           const want = mealCounts()[k];
-          if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(5, Math.max(2, want)));
+          if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(6, want + 2));
         }
       }
       window.scrollTo(0, 0);

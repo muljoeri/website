@@ -4,14 +4,15 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 
 1. **Gerechten**: eerst vraagt de app hoe de gerechten van vorige keer waren (duim omhoog of omlaag).
    Dan kies je hoeveel avondeten, lunches en tussendoortjes je wilt (standaard 4, 2 en 1) en kies je
-   uit een waaier van gerechten met foto. Die waaier past bij je smaak: bij de eerste keer kies je wat je
+   uit een waaier van gerechten. Die waaier past bij je smaak: bij de eerste keer kies je wat je
    lekker vindt, en daarna leert de app van wat je kiest, wat je overslaat en hoe het smaakte. Er zitten
-   ruim 60 recepten in de app. Met een API-sleutel zoekt Claude er echte recepten bij van jullie
+   ruim 60 recepten in de app (zonder foto). Met een API-sleutel zoekt Claude er echte recepten bij van jullie
    receptensites (standaard Allerhande, Picnic, Green Kitchen Stories, Ottolenghi en The Guardian; aan
    te passen bij Instellingen > Receptensites). Claude opent elk recept echt op die site; de app bewaart
-   de naam, de foto van de site, de ingrediënten, de stappen kort in eigen woorden en een knop
-   *Volledig recept op ...*. Recepten die Claude niet zelf geopend heeft, of van een andere site,
-   worden weggegooid. Zo'n zoekronde kost een paar cent aan API-gebruik; je kunt automatisch zoeken
+   de naam, de foto die de site bij het recept zet, de ingrediënten, de stappen kort in eigen woorden
+   en een knop *Volledig recept op ...*. Deze echte recepten met foto staan altijd vooraan in de waaier;
+   de ingebouwde recepten komen daarna. Recepten die Claude niet zelf geopend heeft, of van een andere
+   site, worden weggegooid. Elke zoekronde kost API-gebruik (elke geopende receptpagina telt mee); je kunt automatisch zoeken
    uitzetten en dan zelf op *Zoek online recepten* tikken (achteraan in de waaier). De ingebouwde
    recepten kun je daar ook uitzetten. Daarna kies je: eerst **Voorraad** fotograferen (optioneel; Claude herkent
    wat er nog is) of meteen door naar Aanvullen.
@@ -210,9 +211,9 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `catalog.js` - generieke productcatalogus, voedingslabels, voedingswaarden, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
 - `recipes.js` - standaardrecepten, smaak leren en gerechten voorstellen, en de controle of ingrediënten in huis zijn
-- `photos.js` - foto's bij recepten: bij recepten van een receptensite de foto van die site, bij de ingebouwde
-  recepten de hoofdfoto van het Wikipedia-artikel over het gerecht, met bronvermelding. Je telefoon haalt
-  die zelf op; zonder foto (of als de site hem weigert) toont de app een gekleurde kaart.
+- `photos.js` - foto's bij recepten: alleen de echte foto van het recept, van de receptensite waar het vandaan
+  komt (geen Wikipedia, geen gegenereerde plaatjes). Zonder foto, of als de site hem weigert, toont de app
+  een gekleurde kaart.
 - `push.js` - meldingen als Claude klaar is (Web Push via de Chrome-extensie)
 - `textlist.js` - een getypt of geplakt lijstje omzetten naar producten
 - `vision.js` - fotoherkenning, recepten uitlezen en recepten zoeken op receptensites met Claude
