@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "30";
+const APP_VERSION = "31";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1698,7 +1698,7 @@ function photoBox(r, cls = "") {
   const k = knownPhoto(r);
   return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}">
       <span class="photo-fallback">${icon(MEAL_ICON[r.meal] || "utensils")}</span>
-      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}>
+      <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}${k?.alt ? ` data-alt="${esc(k.alt)}"` : ""}>
       <a class="photo-credit" ${k?.page ? `href="${esc(k.page)}"` : "hidden"} target="_blank" rel="noopener">Foto: ${esc(k?.credit || "Wikipedia")}</a>
     </div>`;
 }
