@@ -388,15 +388,21 @@ const ONLINE_SCHEMA = {
   additionalProperties: false,
 };
 
-export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], likes = [], dislikes = [], avoid = [], diets = [], household = 2 }) {
+// Met "dish" ({ name, ingredients }) zoekt Claude één echt recept dat zo goed mogelijk op dat gerecht lijkt.
+export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], likes = [], dislikes = [], avoid = [], diets = [], household = 2, dish = null }) {
   const domains = sites.map((x) => x.domain);
   if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
+  const siteText = sites.map((x) => `${x.name} (${x.domain})`).join(", ");
   const text =
-    `Zoek ${count} ${MEAL_TEXT[meal] || "gerechten"} voor een huishouden van ${household} personen, op deze receptensites: ` +
-    sites.map((x) => `${x.name} (${x.domain})`).join(", ") + ". Spreid ze over de sites als dat kan.\n" +
+    (dish
+      ? `Zoek één echt recept voor het gerecht "${dish.name}"` + (dish.ingredients?.length ? ` (met onder meer ${dish.ingredients.join(", ")})` : "") +
+        ` op deze receptensites: ${siteText}. Kies het recept dat er het meest op lijkt; op details mag het afwijken. ` +
+        `Vind je niets dat er echt op lijkt, geef dan een lege lijst. Huishouden: ${household} personen.\n`
+      : `Zoek ${count} ${MEAL_TEXT[meal] || "gerechten"} voor een huishouden van ${household} personen, op deze receptensites: ` +
+        siteText + ". Spreid ze over de sites als dat kan.\n") +
     (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
     (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
     (diets.length ? `Voedingswensen: ${diets.join(", ")}. Kies alleen recepten die daarbij passen (of met een eenvoudige vervanging).\n` : "") +

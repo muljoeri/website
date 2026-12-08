@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "35";
+const APP_VERSION = "36";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -61,6 +61,7 @@ const defaultState = () => ({
   lastMeals: [],    // gerechten van de vorige ronde, om te beoordelen: [{ id, name, rating }] (gedeeld)
   // Receptensites waar Claude echte recepten zoekt; eigen sites als { name, domain } (gedeeld)
   recipeSites: { sites: [...DEFAULT_SITES], custom: [], builtin: true, auto: true },
+  linkTried: {}, // recept-id -> wanneer Claude er een echt recept bij zocht
 });
 
 function load() {
@@ -171,7 +172,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -284,7 +285,8 @@ const ui = {
   fanScroll: {},    // waar je in elke waaier was
   suggesting: null, // soort gerecht waar Claude nu recepten voor bedenkt
   suggestError: "",
-  searching: {},    // soort -> { open: lopende zoekopdrachten, found: gevonden recepten, err }
+  searching: {},    // soort -> { open: lopende opdrachten, found: gevonden recepten, err, search: zoekt nieuwe }
+  linking: new Set(), // bekende gerechten waar Claude nu een echt recept bij zoekt
   searchError: {},  // soort -> foutmelding
   recipeMeal: "alle", // filter in Recepten
   obStep: 0,
@@ -2000,7 +2002,7 @@ let searchRunning = 0;
 
 function queueOnlineSearch(meal, count) {
   const sites = chosenSites();
-  if (!state.apiKey || !sites.length || ui.searching[meal]) return;
+  if (!state.apiKey || !sites.length || ui.searching[meal]?.search) return;
   const parts = Math.max(1, Math.min(sites.length, Math.ceil(count / 2)));
   const groups = Array.from({ length: parts }, () => []);
   const off = Math.floor(Math.random() * sites.length); // elke ronde een andere verdeling
@@ -2011,7 +2013,8 @@ function queueOnlineSearch(meal, count) {
     left -= n;
     searchJobs.push({ meal, count: n, sites: groups[i] });
   }
-  ui.searching = { ...ui.searching, [meal]: { open: parts, found: 0, err: "" } };
+  const cur = ui.searching[meal] || { open: 0, found: 0, err: "" };
+  ui.searching = { ...ui.searching, [meal]: { ...cur, open: cur.open + parts, search: true } };
   ui.searchError = { ...ui.searchError, [meal]: "" };
   pumpSearch();
   renderSoon();
@@ -2025,55 +2028,119 @@ function pumpSearch() {
   }
 }
 
-async function runSearchJob({ meal, count, sites }, retried = false) {
+const hasRealPhoto = (r) => !!r?.image?.src;
+const LINK_RETRY_MS = 30 * 24 * 3600 * 1000;
+
+// Bekende gerechten in de waaier zonder echte foto: Claude zoekt er een echt recept bij (hooguit "max" per soort).
+// Alleen ingebouwde recepten en recepten die Claude bedacht; jullie eigen recepten blijven zoals ze zijn.
+function queueLinks(meal, max = 3) {
+  const sites = chosenSites();
+  if (!state.apiKey || !sites.length) return 0;
+  const tried = state.linkTried || {};
+  const list = (state.mealPlan?.deck?.[meal] || []).map((id) => recipeById(id)).filter((r) => r && isKnown(r)
+    && !hasRealPhoto(r) && !isOnline(r) && (r.id.startsWith("std:") || r.id.startsWith("claude:"))
+    && !ui.linking.has(r.id) && !(tried[r.id] && Date.now() - tried[r.id] < LINK_RETRY_MS)).slice(0, max);
+  for (const r of list) { ui.linking.add(r.id); searchJobs.push({ meal, link: r.id, sites }); }
+  if (list.length) {
+    const cur = ui.searching[meal] || { open: 0, found: 0, err: "" };
+    ui.searching = { ...ui.searching, [meal]: { ...cur, open: cur.open + list.length } };
+    pumpSearch();
+    renderSoon();
+  }
+  return list.length;
+}
+
+async function runSearchJob(job, retried = false) {
+  const { meal, count, sites, link } = job;
   let added = [];
   let err = "";
   try {
-    const t = taste();
-    const weights = Object.entries(t.tags).sort((a, b) => b[1] - a[1]);
-    const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
-    const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
-    const avoid = allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
-    const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
-    added = addOnlineRecipes(meal, recipes.slice(0, count + 1), seen, sites);
-    if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+    if (link) {
+      added = await linkRecipe(job);
+    } else {
+      const t = taste();
+      const weights = Object.entries(t.tags).sort((a, b) => b[1] - a[1]);
+      const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
+      const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
+      const avoid = allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
+      const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+      added = checkOnline(meal, recipes.slice(0, count + 1), seen, sites);
+      state.recipes.push(...added);
+      recipeMemo = null;
+      placeFound(meal, added.map((r) => r.id));
+      if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+    }
   } catch (e) {
     // Verbinding weggevallen (bijvoorbeeld even geen bereik, of de app op de achtergrond): één keer opnieuw,
     // zodra de app weer in beeld is.
     if (e?.connection && !retried) {
       if (document.visibilityState !== "visible") await new Promise((r) => document.addEventListener("visibilitychange", function on() { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", on); r(); } }));
-      return runSearchJob({ meal, count, sites }, true);
+      return runSearchJob(job, true);
     }
     err = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen."
       : e?.status === 429 ? "Je API-sleutel zit even aan zijn limiet. Probeer het over een minuut nog eens."
       : (e?.message || "Zoeken lukte niet.");
   }
+  if (link) ui.linking.delete(link);
   const cur = ui.searching[meal] || { open: 1, found: 0, err: "" };
   const open = cur.open - 1;
   const found = cur.found + added.length;
   if (open > 0) {
-    ui.searching = { ...ui.searching, [meal]: { open, found, err: cur.err || err } };
+    ui.searching = { ...ui.searching, [meal]: { ...cur, open, found, err: cur.err || err } };
   } else {
     const { [meal]: _done, ...rest } = ui.searching;
     ui.searching = rest;
-    if (!found) ui.searchError = { ...ui.searchError, [meal]: cur.err || err || "Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites." };
+    const why = cur.err || err;
+    if (!found && (why || cur.search)) ui.searchError = { ...ui.searchError, [meal]: why || "Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites." };
   }
   save();
   renderSoon();
 }
 
-// Gevonden recepten controleren en in de app zetten. Geeft de toegevoegde recepten terug.
-function addOnlineRecipes(meal, recipes, seen, sites) {
+// Een bekend gerecht koppelen aan een echt recept: het echte recept (met foto, ingrediënten en link) neemt
+// zijn plaats in, inclusief hoe vaak jullie het kozen en hoe het smaakte.
+async function linkRecipe({ meal, link, sites }) {
+  const old = recipeById(link);
+  if (!old) return [];
+  const { recipes, seen } = await findOnlineRecipes(state.apiKey, {
+    meal, count: 1, sites, diets: dietLabels(), household: state.household,
+    dish: { name: old.name, ingredients: old.ingredients.slice(0, 8).map((i) => item(i.id).name.toLowerCase()) },
+  });
+  state.linkTried = { ...(state.linkTried || {}), [link]: Date.now() };
+  let rec = checkOnline(meal, recipes.slice(0, 1), seen, sites, true)[0];
+  if (!rec) return [];
+  const existing = allRecipes().find((r) => isOnline(r) && normUrl(r.url) === normUrl(rec.url));
+  if (existing) rec = existing; // dit recept hadden we al: dan dat gebruiken
+  else state.recipes.push({ ...rec, linkedFrom: link });
+  // Geschiedenis overnemen, het oude gerecht opbergen.
+  const t = taste();
+  const merged = { ...(t.rec[link] || {}) };
+  for (const [k, v] of Object.entries(t.rec[rec.id] || {})) merged[k] = k === "last" ? Math.max(v || 0, merged.last || 0) : (v || 0) + (merged[k] || 0);
+  state.taste = { ...t, rec: { ...t.rec, [rec.id]: merged } };
+  if (link.startsWith("std:")) state.hiddenRecipes = [...new Set([...(state.hiddenRecipes || []), link])];
+  else state.recipes = state.recipes.filter((r) => r.id !== link);
+  const swap = (ids) => [...new Set((ids || []).map((x) => (x === link ? rec.id : x)))];
+  const p = state.mealPlan;
+  if (p) state.mealPlan = { ...p, picked: swap(p.picked), deck: Object.fromEntries(Object.entries(p.deck || {}).map(([k, ids]) => [k, swap(ids)])) };
+  state.lastMeals = (state.lastMeals || []).map((m) => (m.id === link ? { ...m, id: rec.id } : m));
+  recipeMemo = null;
+  toast(`${old.name}: nu met het echte recept van ${rec.source}`);
+  return [rec];
+}
+
+// Gevonden recepten controleren. Geeft de goedgekeurde recepten terug (nog niet bewaard).
+// Met "allowKnown" mag een recept dat we al hebben ook (om een gerecht aan te koppelen).
+function checkOnline(meal, recipes, seen, sites, allowKnown = false) {
   const seenSet = new Set(seen.map(normUrl));
   const knownUrls = new Set(allRecipes().filter((r) => isOnline(r)).map((r) => normUrl(r.url)));
-  const added = [];
+  const out = [];
   for (const g of recipes) {
     const key = normUrl(g.url);
     let host = "";
     try { host = new URL(g.url).host.replace(/^www\./, ""); } catch { continue; }
     const site = sites.find((x) => host === x.domain || host.endsWith("." + x.domain));
     // Alleen recepten van de gekozen sites, die Claude echt opende, en die we nog niet hebben.
-    if (!site || !key || knownUrls.has(key) || (seenSet.size && !seenSet.has(key))) continue;
+    if (!site || !key || (!allowKnown && knownUrls.has(key)) || (seenSet.size && !seenSet.has(key))) continue;
     const rec = toAppRecipe(g, meal, {
       id: "web:" + shortHashId(key), url: g.url, source: site.name.replace(/ \(.*\)$/, ""), online: true,
       originalName: String(g.original_name || "").slice(0, 120),
@@ -2082,23 +2149,34 @@ function addOnlineRecipes(meal, recipes, seen, sites) {
       ...(/^https:\/\//.test(g.image_url || "") ? { image: { src: g.image_url.slice(0, 500) } } : {}),
     });
     if (!rec.name || !rec.ingredients.length) continue;
-    state.recipes.push(rec);
     knownUrls.add(key);
-    added.push(rec);
+    out.push(rec);
   }
-  recipeMemo = null;
+  return out;
+}
+
+// Nieuw gevonden recepten in de waaier zetten, na de kaart die nu in het midden staat. Ze nemen eerst de
+// plaats in van nieuwe kaarten zonder foto (die nog niet gekozen zijn); de bekende gerechten blijven staan.
+function placeFound(meal, ids) {
   const p = state.mealPlan;
-  if (added.length && p?.deck) {
-    // Na de kaart die nu in het midden staat.
-    const fan = app.querySelector(`[data-fan="${meal}"]`);
-    const cards = fan ? [...fan.querySelectorAll(".dish[data-dish]")] : [];
-    const mid = cards.reduce((best, c) => (Math.abs(c._d ?? 9) < Math.abs(best?._d ?? 9) ? c : best), null);
-    const deck = [...(p.deck[meal] || [])];
-    const at = mid ? deck.indexOf(mid.dataset.dish) + 1 : 0;
-    deck.splice(at, 0, ...added.map((r) => r.id));
-    state.mealPlan = { ...p, deck: { ...p.deck, [meal]: deck } };
+  if (!ids.length || !p?.deck) return;
+  const fan = app.querySelector(`[data-fan="${meal}"]`);
+  const cards = fan ? [...fan.querySelectorAll(".dish[data-dish]")] : [];
+  const mid = cards.reduce((best, c) => (Math.abs(c._d ?? 9) < Math.abs(best?._d ?? 9) ? c : best), null);
+  const deck = [...(p.deck[meal] || [])];
+  const at = mid ? deck.indexOf(mid.dataset.dish) + 1 : 0;
+  const extra = [];
+  for (const id of ids) {
+    const j = deck.findIndex((x, i) => {
+      if (i < at || p.picked.includes(x)) return false;
+      const r = recipeById(x);
+      return !!r && !isKnown(r) && !hasRealPhoto(r) && !isOnline(r);
+    });
+    if (j >= 0) deck[j] = id;
+    else extra.push(id);
   }
-  return added;
+  deck.splice(at, 0, ...extra);
+  state.mealPlan = { ...p, deck: { ...p.deck, [meal]: deck } };
 }
 
 /* ---------- Bestelling afronden ---------- */
@@ -3082,6 +3160,7 @@ document.addEventListener("click", async (ev) => {
         for (const [k] of MEALS) {
           const want = mealCounts()[k];
           if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(6, want + 2));
+          if (want > 0) queueLinks(k);
         }
       }
       window.scrollTo(0, 0);
@@ -3119,7 +3198,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "dish-claude": if (!ui.suggesting) suggestMore(id); return;
-    case "dish-online": queueOnlineSearch(id, 3); render(); return;
+    case "dish-online": queueOnlineSearch(id, 3); queueLinks(id); render(); return;
     case "site-toggle": {
       const st = siteSettings();
       state.recipeSites = { ...st, sites: st.sites.includes(id) ? st.sites.filter((x) => x !== id) : [...st.sites, id] };
