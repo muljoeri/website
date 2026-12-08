@@ -4,7 +4,9 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 
 1. **Gerechten**: eerst vraagt de app hoe de gerechten van vorige keer waren (duim omhoog of omlaag).
    Dan kies je hoeveel avondeten, lunches en tussendoortjes je wilt (standaard 4, 2 en 1) en kies je
-   uit een waaier van gerechten. Die waaier past bij je smaak: bij de eerste keer kies je wat je
+   uit een waaier van gerechten. De waaier is altijd een mix: ongeveer een op de drie kaarten is
+   **Bekend** (al eens gekozen, lekker gevonden of een eigen recept), de rest is **Nieuw** (vooral nieuw
+   gevonden recepten van jullie receptensites); dat staat als label op elke kaart. Die waaier past bij je smaak: bij de eerste keer kies je wat je
    lekker vindt, en daarna leert de app van wat je kiest, wat je overslaat en hoe het smaakte. Er zitten
    ruim 60 recepten in de app (zonder foto). Met een API-sleutel zoekt Claude er echte recepten bij van jullie
    receptensites (standaard Allerhande, Picnic, Green Kitchen Stories, Ottolenghi en The Guardian; aan

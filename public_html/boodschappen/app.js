@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "34";
+const APP_VERSION = "35";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1708,6 +1708,7 @@ function dishMeta(r) {
 }
 
 function dishCard(r, picked) {
+  const known = knownInfo(r);
   const ing = r.ingredients.slice(0, 6).map((i) => item(i.id).name.toLowerCase()).join(", ");
   return `
     <article class="dish ${picked ? "picked" : ""}" data-dish="${esc(r.id)}">
@@ -1715,8 +1716,10 @@ function dishCard(r, picked) {
       ${r.source ? `<span class="dish-source">${esc(r.source)}</span>` : ""}
       ${picked ? `<span class="dish-check" aria-label="Gekozen">${icon("check")}</span>` : ""}
       <div class="dish-body">
+        ${known !== null ? `<span class="dish-kind known">${icon("repeat", "inline")} Bekend · ${esc(known)}</span>`
+          : `<span class="dish-kind new">${icon("sparkles", "inline")} Nieuw${isOnline(r) ? " gevonden" : ""}</span>`}
         <h4>${esc(r.name)}</h4>
-        <div class="small muted dish-meta">${dishMeta(r)}${r.generated ? ` · ${icon("sparkles", "inline")} nieuw` : ""}</div>
+        <div class="small muted dish-meta">${dishMeta(r)}</div>
         <div class="small dish-ing">${esc(ing)}</div>
         <button type="button" class="btn small block ${picked ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${picked}">${picked ? `${icon("check", "inline")} Gekozen` : "Kiezen"}</button>
       </div>
@@ -1809,7 +1812,7 @@ function renderGerechten() {
     <div class="card step-card">
       <div class="hero">
         <div class="hero-text"><h2>Gerechten kiezen</h2>
-          <p class="muted small">Veeg door de waaier en tik op Kiezen.</p></div>
+          <p class="muted small">Veeg door de waaier en tik op Kiezen. Je ziet steeds een mix van bekende gerechten en nieuwe.</p></div>
         <div class="hero-icon">${icon("utensils")}</div>
       </div>
       <div class="btn-row" style="margin-top:10px"><button type="button" class="btn small ghost" data-action="meals-counts">Aantallen aanpassen</button></div>
@@ -1862,14 +1865,41 @@ function centerDish(card) {
   fan.scrollTo({ left: target, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
+// Bekend: uit je eigen receptenbank, dus al eens gekozen, goed beoordeeld of zelf toegevoegd. Nieuw: de rest.
+function knownInfo(r) {
+  const h = taste().rec[r.id] || {};
+  if ((h.d || 0) > (h.u || 0)) return null; // afgekeurd: geen "bekende favoriet"
+  if (h.u) return "vond je lekker";
+  if (h.p) return h.p === 1 ? "1× gekozen" : `${h.p}× gekozen`;
+  if (String(r.id).startsWith("eigen-recept:")) return "eigen recept";
+  return null;
+}
+const isKnown = (r) => knownInfo(r) !== null;
+const isDisliked = (r) => { const h = taste().rec[r.id] || {}; return (h.d || 0) > (h.u || 0); };
+
+// De waaier: altijd een mix van bekende gerechten en nieuwe. Ongeveer elke derde kaart is bekend
+// (minstens twee als die er zijn); bij de nieuwe gaan echte recepten met foto voor.
 function buildDeck(meal, skip = [], count) {
   const p = state.mealPlan;
+  const n = count ?? Math.max(6, mealCounts()[meal] * 3);
   const builtin = siteSettings().builtin;
-  const pool = allRecipes().filter((r) => builtin || !r.id.startsWith("std:"));
-  // Echte recepten met foto (van je receptensites of via een link) gaan altijd voor;
-  // de rest komt pas daarna, als aanvulling.
+  const pool = allRecipes().filter((r) => builtin || !r.id.startsWith("std:") || isKnown(r));
+  const t = taste();
+  const opts = { seed: p.seed, skip, count: n };
   const real = (r) => isOnline(r) || !!r.image?.src;
-  return rankRecipes(pool, meal, taste(), { seed: p.seed, skip, count: count ?? Math.max(6, mealCounts()[meal] * 3), bonus: (r) => (real(r) ? 100 : 0) }).map((r) => r.id);
+  const known = rankRecipes(pool.filter((r) => isKnown(r)), meal, t, opts);
+  const fresh = rankRecipes(pool.filter((r) => !isKnown(r) && !isDisliked(r)), meal, t, { ...opts, bonus: (r) => (real(r) ? 100 : 0) });
+  const share = Math.min(known.length, Math.max(2, Math.round(n / 3)));
+  const out = [];
+  let k = 0;
+  let f = 0;
+  for (let i = 0; out.length < n && (k < share || f < fresh.length); i++) {
+    // Patroon nieuw, bekend, nieuw, nieuw, bekend, ... (zo zie je ze allebei meteen)
+    if (k < share && (i % 3 === 1 || f >= fresh.length)) out.push(known[k++]);
+    else out.push(fresh[f++]);
+  }
+  while (out.length < n && k < known.length) out.push(known[k++]);
+  return out.map((r) => r.id);
 }
 
 // Leren van deze ronde: gekozen gerechten tellen positief, overgeslagen (wel bekeken) heel licht negatief.

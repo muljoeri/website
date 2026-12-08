@@ -15,6 +15,12 @@ export function knownPhoto(recipe) {
   return { src, page: recipe.url || "", credit: recipe.source || "" };
 }
 
+// Pas als de foto echt binnen is, de bronvermelding laten zien.
+document.addEventListener("load", (e) => {
+  const img = e.target;
+  if (img?.matches?.("img[data-photo]")) img.closest(".photo")?.classList.add("loaded");
+}, true);
+
 // Een foto die niet laadt (verhuisd, of de site staat het niet toe): terug naar de gekleurde kaart.
 document.addEventListener("error", (e) => {
   const img = e.target;
