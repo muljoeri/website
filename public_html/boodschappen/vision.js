@@ -387,15 +387,16 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], l
     (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
     (diets.length ? `Voedingswensen: ${diets.join(", ")}. Kies alleen recepten die daarbij passen (of met een eenvoudige vervanging).\n` : "") +
     (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "") +
-    "Werkwijze: zoek met web_search, open elk recept met web_fetch en neem alleen recepten over die je echt hebt geopend, " +
-    "met het exacte adres van die pagina. Verzin niets: lukt het niet, geef dan minder recepten terug.\n" +
+    "Werkwijze, en werk vlot: doe één of hooguit twee zoekopdrachten met web_search, open dan meteen de beste treffers met " +
+    "web_fetch (geen overzichtspagina's, alleen receptpagina's) en stop zodra je er genoeg hebt. Neem alleen recepten over die je " +
+    "echt hebt geopend, met het exacte adres van die pagina. Verzin niets: lukt het niet, geef dan minder recepten terug.\n" +
     "Neem per recept over: ingrediënten met hoeveelheden (reken cups en ounces om naar gram en milliliter), aantal personen, " +
-    "totale tijd en de hoofdfoto (og:image). Schrijf de bereiding in korte stappen in je eigen woorden, in het Nederlands. " +
+    "totale tijd en de hoofdfoto (og:image). Schrijf de bereiding in hooguit 8 korte stappen in je eigen woorden, in het Nederlands. " +
     "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
     "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn.\n\nCatalogus:\n" + catalogText;
   const tools = [
-    { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 5 },
-    { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: count + 4 },
+    { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 3 },
+    { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: count + 2 },
   ];
   const messages = [{ role: "user", content: text }];
   const seen = new Set();
@@ -410,7 +411,8 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], l
       fallbacks: "default",
       tools,
       ...(container ? { container } : {}),
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ONLINE_SCHEMA } },
+      // Overnemen en samenvatten vraagt weinig denkwerk; lage inspanning maakt het zoeken een stuk sneller.
+      output_config: { effort: "low", format: { type: "json_schema", schema: ONLINE_SCHEMA } },
       messages,
     });
     if (response.container?.id) container = response.container.id;

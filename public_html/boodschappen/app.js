@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "32";
+const APP_VERSION = "33";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -284,8 +284,7 @@ const ui = {
   fanScroll: {},    // waar je in elke waaier was
   suggesting: null, // soort gerecht waar Claude nu recepten voor bedenkt
   suggestError: "",
-  searching: null,  // soort gerecht waar Claude nu online recepten voor zoekt
-  searchQueue: [],  // soorten die daarna nog aan de beurt zijn
+  searching: {},    // soort -> { open: lopende zoekopdrachten, found: gevonden recepten, err }
   searchError: {},  // soort -> foutmelding
   recipeMeal: "alle", // filter in Recepten
   obStep: 0,
@@ -1736,8 +1735,7 @@ function fanBlock(meal) {
         <h3>${icon(MEAL_ICON[meal], "inline")} ${MEAL_LABEL[meal]}</h3>
         <span class="badge ${picked >= max ? "good" : ""}">${picked} van ${max}</span>
       </div>
-      ${ui.searching === meal ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(siteShort(chosenSites()))}...</p>`
-        : ui.searchQueue.some((q) => q.meal === meal) ? `<p class="small muted search-note">Zo zoekt Claude ook hier nieuwe recepten.</p>` : ""}
+      ${ui.searching[meal] ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(siteShort(chosenSites()))}...${ui.searching[meal].found ? ` ${ui.searching[meal].found} gevonden, er komen er nog meer.` : ""}</p>` : ""}
       ${ui.searchError[meal] ? `<p class="small bad search-note">${esc(ui.searchError[meal])}</p>` : ""}
       <div class="fan" data-fan="${meal}">
         ${ids.map((id) => dishCard(recipeById(id), p.picked.includes(id))).join("")}
@@ -1745,8 +1743,8 @@ function fanBlock(meal) {
           <div class="popup-icon">${icon("refresh-cw")}</div>
           <p class="small">Niets van je gading?</p>
           <button type="button" class="btn small block" data-action="dish-more" data-id="${meal}">Meer gerechten</button>
-          ${canSearchOnline() ? `<button type="button" class="btn small block primary" data-action="dish-online" data-id="${meal}" ${ui.searching ? "disabled" : ""}>
-            ${ui.searching === meal ? `<span class="spinner"></span> Zoeken...` : `${icon("book-open", "inline")} Zoek online recepten`}</button>`
+          ${canSearchOnline() ? `<button type="button" class="btn small block primary" data-action="dish-online" data-id="${meal}" ${ui.searching[meal] ? "disabled" : ""}>
+            ${ui.searching[meal] ? `<span class="spinner"></span> Zoeken...` : `${icon("book-open", "inline")} Zoek online recepten`}</button>`
           : state.apiKey ? `<button type="button" class="btn small block primary" data-action="dish-claude" data-id="${meal}" ${ui.suggesting ? "disabled" : ""}>
             ${busy ? `<span class="spinner"></span> Claude bedenkt...` : `${icon("sparkles", "inline")} Nieuwe met Claude`}</button>`
           : `<p class="small muted">Met een API-sleutel zoekt Claude echte recepten op je favoriete sites.</p>`}
@@ -1964,68 +1962,107 @@ const normUrl = (u) => { try { const x = new URL(u); return (x.host.replace(/^ww
 const shortHashId = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 // Claude zoekt echte recepten voor één soort op de gekozen sites; ze komen in de waaier, vlak na de kaart die je bekijkt.
-async function searchOnline(meal, count) {
+// Sneller: de zoektocht wordt verdeeld over een paar kleine opdrachten (elk 1 tot 2 recepten op een eigen deel van
+// de sites) die tegelijk lopen. Wat binnen is, staat meteen in de waaier.
+const SEARCH_PARALLEL = 3; // hooguit zoveel opdrachten tegelijk (meer loopt sneller tegen de limiet van je API-sleutel aan)
+const searchJobs = [];
+let searchRunning = 0;
+
+function queueOnlineSearch(meal, count) {
   const sites = chosenSites();
-  if (!state.apiKey || !sites.length) return;
-  ui.searching = meal; ui.searchError = { ...ui.searchError, [meal]: "" }; renderSoon();
+  if (!state.apiKey || !sites.length || ui.searching[meal]) return;
+  const parts = Math.max(1, Math.min(sites.length, Math.ceil(count / 2)));
+  const groups = Array.from({ length: parts }, () => []);
+  const off = Math.floor(Math.random() * sites.length); // elke ronde een andere verdeling
+  sites.forEach((site, i) => groups[(i + off) % parts].push(site));
+  let left = count;
+  for (let i = 0; i < parts; i++) {
+    const n = Math.ceil(left / (parts - i));
+    left -= n;
+    searchJobs.push({ meal, count: n, sites: groups[i] });
+  }
+  ui.searching = { ...ui.searching, [meal]: { open: parts, found: 0, err: "" } };
+  ui.searchError = { ...ui.searchError, [meal]: "" };
+  pumpSearch();
+  renderSoon();
+}
+
+function pumpSearch() {
+  while (searchRunning < SEARCH_PARALLEL && searchJobs.length) {
+    const job = searchJobs.shift();
+    searchRunning++;
+    runSearchJob(job).finally(() => { searchRunning--; pumpSearch(); });
+  }
+}
+
+async function runSearchJob({ meal, count, sites }) {
+  let added = [];
+  let err = "";
   try {
     const t = taste();
     const weights = Object.entries(t.tags).sort((a, b) => b[1] - a[1]);
     const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
     const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
-    const known = allRecipes().filter((r) => isOnline(r));
-    const avoid = known.filter((r) => (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
+    const avoid = allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
     const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
-    const seenSet = new Set(seen.map(normUrl));
-    const knownUrls = new Set(known.map((r) => normUrl(r.url)));
-    const added = [];
-    for (const g of recipes.slice(0, count + 2)) {
-      const key = normUrl(g.url);
-      let host = "";
-      try { host = new URL(g.url).host.replace(/^www\./, ""); } catch { continue; }
-      const site = sites.find((x) => host === x.domain || host.endsWith("." + x.domain));
-      // Alleen recepten van de gekozen sites, die Claude echt opende, en die we nog niet hebben.
-      if (!site || !key || knownUrls.has(key) || (seenSet.size && !seenSet.has(key))) continue;
-      const rec = toAppRecipe(g, meal, {
-        id: "web:" + shortHashId(key), url: g.url, source: site.name.replace(/ \(.*\)$/, ""), online: true,
-        originalName: String(g.original_name || "").slice(0, 120),
-        steps: (g.steps || []).map((x) => String(x).slice(0, 400)).slice(0, 15),
-        instructions: "",
-        ...(/^https:\/\//.test(g.image_url || "") ? { image: { src: g.image_url.slice(0, 500) } } : {}),
-      });
-      if (!rec.name || !rec.ingredients.length) continue;
-      state.recipes.push(rec);
-      knownUrls.add(key);
-      added.push(rec);
-    }
-    recipeMemo = null;
-    if (!added.length) throw new Error("Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites.");
-    const p = state.mealPlan;
-    if (p?.deck) {
-      // Na de kaart die nu in het midden staat.
-      const fan = app.querySelector(`[data-fan="${meal}"]`);
-      const cards = fan ? [...fan.querySelectorAll(".dish[data-dish]")] : [];
-      const mid = cards.reduce((best, c) => (Math.abs(c._d ?? 9) < Math.abs(best?._d ?? 9) ? c : best), null);
-      const deck = [...(p.deck[meal] || [])];
-      const at = mid ? deck.indexOf(mid.dataset.dish) + 1 : 0;
-      deck.splice(at, 0, ...added.map((r) => r.id));
-      state.mealPlan = { ...p, deck: { ...p.deck, [meal]: deck } };
-    }
-    toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+    added = addOnlineRecipes(meal, recipes.slice(0, count + 1), seen, sites);
+    if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
   } catch (e) {
-    ui.searchError = { ...ui.searchError, [meal]: e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Zoeken lukte niet.") };
+    err = e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen."
+      : e?.status === 429 ? "Je API-sleutel zit even aan zijn limiet. Probeer het over een minuut nog eens."
+      : (e?.message || "Zoeken lukte niet.");
   }
-  ui.searching = null;
+  const cur = ui.searching[meal] || { open: 1, found: 0, err: "" };
+  const open = cur.open - 1;
+  const found = cur.found + added.length;
+  if (open > 0) {
+    ui.searching = { ...ui.searching, [meal]: { open, found, err: cur.err || err } };
+  } else {
+    const { [meal]: _done, ...rest } = ui.searching;
+    ui.searching = rest;
+    if (!found) ui.searchError = { ...ui.searchError, [meal]: cur.err || err || "Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites." };
+  }
   save();
   renderSoon();
-  const next = ui.searchQueue.shift();
-  if (next) searchOnline(next.meal, next.count);
 }
 
-function queueOnlineSearch(meal, count) {
-  if (ui.searching === meal || ui.searchQueue.some((q) => q.meal === meal)) return;
-  if (ui.searching) ui.searchQueue.push({ meal, count });
-  else searchOnline(meal, count);
+// Gevonden recepten controleren en in de app zetten. Geeft de toegevoegde recepten terug.
+function addOnlineRecipes(meal, recipes, seen, sites) {
+  const seenSet = new Set(seen.map(normUrl));
+  const knownUrls = new Set(allRecipes().filter((r) => isOnline(r)).map((r) => normUrl(r.url)));
+  const added = [];
+  for (const g of recipes) {
+    const key = normUrl(g.url);
+    let host = "";
+    try { host = new URL(g.url).host.replace(/^www\./, ""); } catch { continue; }
+    const site = sites.find((x) => host === x.domain || host.endsWith("." + x.domain));
+    // Alleen recepten van de gekozen sites, die Claude echt opende, en die we nog niet hebben.
+    if (!site || !key || knownUrls.has(key) || (seenSet.size && !seenSet.has(key))) continue;
+    const rec = toAppRecipe(g, meal, {
+      id: "web:" + shortHashId(key), url: g.url, source: site.name.replace(/ \(.*\)$/, ""), online: true,
+      originalName: String(g.original_name || "").slice(0, 120),
+      steps: (g.steps || []).map((x) => String(x).slice(0, 400)).slice(0, 15),
+      instructions: "",
+      ...(/^https:\/\//.test(g.image_url || "") ? { image: { src: g.image_url.slice(0, 500) } } : {}),
+    });
+    if (!rec.name || !rec.ingredients.length) continue;
+    state.recipes.push(rec);
+    knownUrls.add(key);
+    added.push(rec);
+  }
+  recipeMemo = null;
+  const p = state.mealPlan;
+  if (added.length && p?.deck) {
+    // Na de kaart die nu in het midden staat.
+    const fan = app.querySelector(`[data-fan="${meal}"]`);
+    const cards = fan ? [...fan.querySelectorAll(".dish[data-dish]")] : [];
+    const mid = cards.reduce((best, c) => (Math.abs(c._d ?? 9) < Math.abs(best?._d ?? 9) ? c : best), null);
+    const deck = [...(p.deck[meal] || [])];
+    const at = mid ? deck.indexOf(mid.dataset.dish) + 1 : 0;
+    deck.splice(at, 0, ...added.map((r) => r.id));
+    state.mealPlan = { ...p, deck: { ...p.deck, [meal]: deck } };
+  }
+  return added;
 }
 
 /* ---------- Bestelling afronden ---------- */
