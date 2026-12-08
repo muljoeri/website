@@ -42,7 +42,7 @@ export const RECIPE_SITES = [
 ];
 export const DEFAULT_SITES = ["allerhande", "picnic", "greenkitchen", "ottolenghi", "guardian"];
 
-// R(id, naam, soort, minuten, kenmerken, Wikipedia-artikel voor de foto, personen, ingrediënten, bereiding)
+// R(id, naam, soort, minuten, kenmerken, Wikipedia-artikel (wordt niet meer gebruikt), personen, ingrediënten, bereiding)
 const R = (id, name, meal, minutes, tags, wiki, servings, ingredients, instructions) =>
   ({ id: "std:" + id, name, meal, minutes, tags, wiki, servings, ingredients, instructions });
 
