@@ -22,12 +22,15 @@ function keyFor(recipe) {
 
 // Wat al bekend is: { src, page } of null (nog niet geladen of geen foto).
 export function knownPhoto(recipe) {
+  // Recepten van een receptensite hebben hun eigen foto.
+  if (recipe.image?.src) return { src: recipe.image.src, page: recipe.url || "", credit: recipe.source || "" };
   const hit = cache[keyFor(recipe)];
   return hit && hit.src ? hit : null;
 }
 
 // Haal de foto op (hooguit drie tegelijk). Geeft { src, page } of null.
 export function loadPhoto(recipe) {
+  if (recipe.image?.src) return Promise.resolve(knownPhoto(recipe));
   const key = keyFor(recipe);
   if (!key) return Promise.resolve(null);
   const hit = cache[key];
@@ -81,4 +84,11 @@ function show(img, ph) {
   img.closest(".photo")?.classList.add("has-photo");
   const credit = img.closest(".photo")?.querySelector(".photo-credit");
   if (credit && ph.page) { credit.href = ph.page; credit.hidden = false; }
+  if (credit && ph.credit) credit.textContent = `Foto: ${ph.credit}`;
 }
+
+// Een foto die niet laadt (verhuisd, of de site staat het niet toe): terug naar de gekleurde kaart.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img?.matches?.("img[data-photo]")) img.closest(".photo")?.classList.remove("has-photo");
+}, true);

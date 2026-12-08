@@ -6,8 +6,14 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
    Dan kies je hoeveel avondeten, lunches en tussendoortjes je wilt (standaard 4, 2 en 1) en kies je
    uit een waaier van gerechten met foto. Die waaier past bij je smaak: bij de eerste keer kies je wat je
    lekker vindt, en daarna leert de app van wat je kiest, wat je overslaat en hoe het smaakte. Er zitten
-   ruim 60 recepten in de app; met een API-sleutel bedenkt Claude er nieuwe bij (*Nieuwe met Claude*,
-   achteraan in de waaier). Daarna kies je: eerst **Voorraad** fotograferen (optioneel; Claude herkent
+   ruim 60 recepten in de app. Met een API-sleutel zoekt Claude er echte recepten bij van jullie
+   receptensites (standaard Allerhande, Picnic, Green Kitchen Stories, Ottolenghi en The Guardian; aan
+   te passen bij Instellingen > Receptensites). Claude opent elk recept echt op die site; de app bewaart
+   de naam, de foto van de site, de ingrediënten, de stappen kort in eigen woorden en een knop
+   *Volledig recept op ...*. Recepten die Claude niet zelf geopend heeft, of van een andere site,
+   worden weggegooid. Zo'n zoekronde kost een paar cent aan API-gebruik; je kunt automatisch zoeken
+   uitzetten en dan zelf op *Zoek online recepten* tikken (achteraan in de waaier). De ingebouwde
+   recepten kun je daar ook uitzetten. Daarna kies je: eerst **Voorraad** fotograferen (optioneel; Claude herkent
    wat er nog is) of meteen door naar Aanvullen.
 2. **Aanvullen**: de ingrediënten van je gerechten (wat niet in huis is) en de gebruikelijke boodschappen
    worden voorgesteld. Voorraad zoals olie en sauzen staat op 0, met de vraag of je het nog hebt.
@@ -183,7 +189,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Fotoherkenning | Werkt met een eigen Anthropic API-sleutel (Instellingen, per apparaat). Zonder sleutel vink je zelf aan wat je ziet. |
 | Lijst met plus/min en zoekbalk | Werkt (ca. 180 generieke producten + eigen producten) |
 | Samen gebruiken met Google-account | Werkt na het instellen van Firebase |
-| Gerechten kiezen en smaak leren | Werkt; ruim 60 recepten, nieuwe recepten bedenken met API-sleutel |
+| Gerechten kiezen en smaak leren | Werkt; ruim 60 recepten, echte recepten zoeken op receptensites met API-sleutel |
 | Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsschatting op de lijst | **Schattingen**, geen live prijzen (zie hieronder) |
@@ -204,11 +210,12 @@ server, en kan zonder waarschuwing stoppen met werken. Daarom zit dit er niet in
 - `catalog.js` - generieke productcatalogus, voedingslabels, voedingswaarden, winkels en prijsschattingen
 - `learn.js` - het lerende deel (aankoopritme, voorstellen)
 - `recipes.js` - standaardrecepten, smaak leren en gerechten voorstellen, en de controle of ingrediënten in huis zijn
-- `photos.js` - foto's bij recepten: de hoofdfoto van het Wikipedia-artikel over het gerecht, met bronvermelding.
-  Je telefoon haalt die zelf op bij Wikipedia; zonder foto toont de app een gekleurde kaart.
+- `photos.js` - foto's bij recepten: bij recepten van een receptensite de foto van die site, bij de ingebouwde
+  recepten de hoofdfoto van het Wikipedia-artikel over het gerecht, met bronvermelding. Je telefoon haalt
+  die zelf op; zonder foto (of als de site hem weigert) toont de app een gekleurde kaart.
 - `push.js` - meldingen als Claude klaar is (Web Push via de Chrome-extensie)
 - `textlist.js` - een getypt of geplakt lijstje omzetten naar producten
-- `vision.js` - fotoherkenning en recepten uitlezen met Claude
+- `vision.js` - fotoherkenning, recepten uitlezen en recepten zoeken op receptensites met Claude
 - `sync.js` - inloggen met Google en synchroniseren via Firebase
 - `firebase-config.js` - de gegevens van jouw Firebase-project (zelf invullen)
 - `firestore.rules` - beveiligingsregels voor de database
