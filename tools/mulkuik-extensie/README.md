@@ -8,6 +8,10 @@ keuze, en Mulschappen weet precies wat je hebt gekocht.
 leest wat erin staat en sluit het tabblad weer. Dat gebeurt alleen als jij in Mulschappen op
 *Mandje inlezen* of *Mandje inlezen en afronden* tikt.
 
+Daarnaast verstuurt de extensie de melding **Claude is klaar** naar je telefoon, ook als Mulschappen daar
+dicht is. Mulschappen maakt die melding versleuteld klaar; de extensie stuurt hem alleen door naar de
+meldingendienst van je telefoon (Google, Apple, Mozilla of Microsoft).
+
 ## Installeren (eenmalig, op je computer)
 
 1. Download **[mulkuik-extensie.zip](https://muljoeri.github.io/website/public_html/boodschappen/mulkuik-extensie.zip)**
@@ -30,13 +34,16 @@ leest wat erin staat en sluit het tabblad weer. Dat gebeurt alleen als jij in Mu
 5. Test het: klik op het extensie-icoon en dan op **Test: lees mijn mandje**. Je ziet dan wat er in je
    mandje ligt.
 
-Daarna leest Mulschappen je AH-mandje vanzelf in zodra Claude klaar is.
+Zet op je telefoon in Mulschappen bij *Instellingen > Meldingen* de meldingen aan. Op een iPhone
+werkt dat alleen als Mulschappen op je beginscherm staat (Delen > *Zet op beginscherm*).
 
 ## Gebruiken
 
 1. Tik in Mulschappen bij Bestellen op **Open in Claude**. Claude vult je mandje bij AH in Chrome.
-2. Is Claude klaar, dan krijg je op je telefoon de melding *Claude is klaar* en leest je computer je
-   mandje in (een paar seconden).
+2. Is Claude klaar, dan krijg je op je telefoon de melding *Claude is klaar*. Mulschappen vraagt dan:
+   *Is je bestelling bij Albert Heijn compleet?* Kijk je mandje rustig na. Klopt het, tik dan op
+   **Ja, mandje inlezen**; je computer leest je mandje dan in (een paar seconden). Nog niet klaar? Tik
+   op **Nog niet** en later bij Bestellen op **Mandje inlezen en afronden**.
 3. Mulschappen laat zien wat er in je mandje ligt en wat anders is dan je lijst. Vervang je nog iets in
    de AH-app? Tik dan op **Opnieuw inlezen**.
 4. Tik op **Opslaan en afronden** en reken af in de AH-app. **Lees je mandje in vóór je afrekent**:
@@ -54,7 +61,12 @@ Daarna leest Mulschappen je AH-mandje vanzelf in zodra Claude klaar is.
   worden aangepast. Daarna download je de zip opnieuw en klik je bij `chrome://extensions` op het
   ronde pijltje (*Opnieuw laden*).
 
+- *Geen melding op je telefoon*: staan de meldingen aan in Mulschappen (Instellingen > Meldingen) en
+  heb je de nieuwste versie van de extensie (0.2.0 of hoger, zie `chrome://extensions`)? De melding
+  wordt verstuurd door de computer waarop Claude klaar is.
+
 ## Privacy
 
-De extensie werkt alleen op ah.nl en op de Mulschappen-pagina. Wat hij leest (productnamen, aantallen en
+De extensie werkt alleen op ah.nl en op de Mulschappen-pagina, en verstuurt verder alleen de melding
+*Claude is klaar* naar de meldingendienst van je telefoon. Wat hij leest (productnamen, aantallen en
 productlinks) gaat alleen naar je eigen Mulschappen-lijst. Geen wachtwoorden, geen betaalgegevens.

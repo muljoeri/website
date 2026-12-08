@@ -7,6 +7,7 @@ import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textl
 import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems } from "./vision.js";
 import { STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary } from "./recipes.js";
 import { icon } from "./icons.js";
+import { pushSupported, makeVapidKeys, subscribePush, buildPushRequest } from "./push.js";
 import { dueItems, suggestForUsual, adaptUsual, itemStats, suggestRemoveFromUsual, learnedUsual } from "./learn.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
@@ -16,7 +17,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "27";
+const APP_VERSION = "28";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -48,6 +49,8 @@ const defaultState = () => ({
   agentSent: 0,     // wanneer deze telefoon de opdracht naar Claude stuurde (per apparaat)
   agentDone: null,  // melding van Claude dat het mandje klaar is: { id, at, added, skipped, stopped } (gedeeld)
   cartSync: null,    // AH-mandje uitlezen via de extensie op een computer: { bridge, request, status, result }
+  pushKey: null,    // sleutels voor meldingen van het huishouden: { pub, d, x, y } (gedeeld)
+  pushSubs: {},     // toestel -> { endpoint, p256dh, auth, key, at }: wie een melding wil (gedeeld)
 });
 
 function load() {
@@ -156,7 +159,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -1216,7 +1219,9 @@ function agentDoneTick() {
       // Meteen versturen: Claude sluit dit tabblad misschien direct.
       if (syncState.householdId && sync.loaded) {
         clearTimeout(sync.timer);
-        flushSync().then(() => toast(syncState.error ? `Melden lukte niet: ${syncState.error}` : "Gemeld op je telefoon. Je kunt dit tabblad sluiten."));
+        Promise.all([flushSync(), sendAgentPush(state.agentDone)])
+          .then(() => { clearTimeout(sync.timer); return flushSync(); }) // opgeruimde, verlopen aanmeldingen
+          .then(() => toast(syncState.error ? `Melden lukte niet: ${syncState.error}` : "Gemeld op je telefoon. Je kunt dit tabblad sluiten."));
       } else {
         toast(syncState.householdId ? "Gemeld op je telefoon. Je kunt dit tabblad sluiten." : "Claude is klaar.");
       }
@@ -1229,23 +1234,153 @@ function agentDoneTick() {
   if (d.at <= (Number(localStorage.getItem(AGENT_SEEN_KEY)) || 0)) return;
   localStorage.setItem(AGENT_SEEN_KEY, String(d.at));
   ui.agentPopup = d;
-  // Op de telefoon die de opdracht gaf: meteen het AH-mandje inlezen.
-  if (state.agentSent && d.at > state.agentSent && orderStore().id === "ah" && canReadCart() && !ui.cartRead) {
+  // Op de telefoon die de opdracht gaf: naar Bestellen. Het mandje pas inlezen als de bestelling compleet is.
+  if (agentMine(d)) {
     ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
-    startCartRead(true);
     save();
   }
-  const body = agentDoneText(d);
+  const body = agentPushText(d).body;
   try { navigator.vibrate?.([200, 100, 200]); } catch { /* geen trilfunctie */ }
   if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
-    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(d.stopped ? "Claude moest stoppen" : "Claude is klaar", { body, icon: "icon-192.png", tag: "claude-klaar" })).catch(() => {});
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(d.stopped ? "Claude moest stoppen" : "Claude is klaar", { body, icon: "icon-192.png", badge: "icon-192.png", tag: "claude-klaar" })).catch(() => {});
   }
   renderSoon();
 }
 
-// Toestemming voor een melding als Claude klaar is (alleen zolang Mulschappen op de achtergrond open is).
+// Gaf dit toestel de opdracht voor deze melding?
+const agentMine = (d) => !!(d && state.agentSent && d.at > state.agentSent);
+
+// Toestemming voor een melding als Claude klaar is. Met een gedeelde lijst meldt dit toestel zich
+// ook aan voor pushmeldingen: dan komt de melding ook als Mulschappen dicht is.
 function askNotifications() {
-  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  if (!("Notification" in window)) return Promise.resolve(false);
+  const asked = Notification.permission === "default" ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+  return asked.then((p) => p === "granted" && enablePush()).catch(() => false);
+}
+
+/* ---------- Pushmeldingen ---------- */
+
+const DEVICE_KEY = "mulschappen-toestel";
+const deviceId = (() => {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id || !/^[a-z0-9]{8,24}$/.test(id)) { id = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); localStorage.setItem(DEVICE_KEY, id); }
+  return id;
+})();
+const push = { busy: false, checked: false, error: "" };
+
+// Zet dit toestel in de gedeelde lijst van wie een melding krijgt (alleen met een gedeelde lijst).
+async function enablePush() {
+  if (push.busy || !pushSupported() || Notification.permission !== "granted") return false;
+  if (!syncState.householdId || !sync.loaded) return false;
+  push.busy = true;
+  try {
+    if (!state.pushKey?.pub) state.pushKey = await makeVapidKeys();
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await subscribePush(reg, state.pushKey.pub);
+    const old = state.pushSubs?.[deviceId];
+    if (!old || old.endpoint !== sub.endpoint || old.key !== sub.key || old.p256dh !== sub.p256dh) {
+      state.pushSubs = { ...(state.pushSubs || {}), [deviceId]: sub };
+      save();
+    }
+    push.error = "";
+    return true;
+  } catch (e) {
+    push.error = e.message || String(e);
+    return false;
+  } finally {
+    push.busy = false;
+    renderSoon();
+  }
+}
+
+async function disablePush() {
+  try { const reg = await navigator.serviceWorker.ready; await (await reg.pushManager.getSubscription())?.unsubscribe(); } catch { /* al uit */ }
+  const subs = { ...(state.pushSubs || {}) };
+  delete subs[deviceId];
+  state.pushSubs = subs;
+  save();
+}
+
+// Na het laden van de gedeelde lijst: klopt de aanmelding van dit toestel nog (nieuwe sleutel, verlopen)?
+function pushCheckTick() {
+  if (push.checked || !sync.loaded || !syncState.householdId) return;
+  push.checked = true;
+  if (state.pushSubs?.[deviceId] && pushSupported() && Notification.permission === "granted") enablePush();
+}
+
+function agentPushText(d) {
+  const store = orderStore();
+  const what = agentDoneText(d);
+  if (d.stopped) return { title: "Claude moest stoppen", body: `${what} Kijk in de Claude-app waarom.` };
+  return { title: "Claude is klaar", body: `${what} Is je bestelling bij ${store.name} compleet?` };
+}
+
+// Op de computer die de klaar-link opende: de telefoons een melding sturen, via de extensie.
+async function sendAgentPush(d) {
+  const subs = Object.entries(state.pushSubs || {}).filter(([dev, s]) => dev !== deviceId && s?.endpoint && s.key === state.pushKey?.pub);
+  if (!subs.length || !state.pushKey?.d || !ext.available || !ext.push) return;
+  const payload = { ...agentPushText(d), at: d.at };
+  try {
+    const requests = await Promise.all(subs.map(([, s]) => buildPushRequest(s, state.pushKey, payload)));
+    const id = Math.random().toString(36).slice(2, 10);
+    // Wachten op het antwoord van de extensie (hooguit een paar seconden).
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => { delete ext.pushSent[id]; resolve(); }, 5000);
+      ext.pushSent[id] = { sent: subs.map(([dev, s]) => [dev, s.endpoint]), done: () => { clearTimeout(timer); resolve(); } };
+      window.postMessage({ source: "mulkuik-app", type: "push", id, requests }, location.origin);
+    });
+  } catch (e) {
+    console.warn("Melding versturen lukte niet", e);
+  }
+}
+
+// Antwoord van de pushdiensten: verlopen aanmeldingen (404/410) weghalen.
+function onExtPushResult(msg) {
+  const job = ext.pushSent[msg.id];
+  if (!job) return;
+  delete ext.pushSent[msg.id];
+  const { sent, done } = job;
+  const gone = new Set((msg.results || []).filter((r) => r.status === 404 || r.status === 410).map((r) => r.endpoint));
+  const subs = { ...(state.pushSubs || {}) };
+  let changed = false;
+  for (const [dev, endpoint] of sent) if (gone.has(endpoint) && subs[dev]?.endpoint === endpoint) { delete subs[dev]; changed = true; }
+  if (changed) { state.pushSubs = subs; save(); }
+  const failed = (msg.results || []).filter((r) => !(r.status >= 200 && r.status < 300) && !gone.has(r.endpoint));
+  if (failed.length) console.warn("Melding niet bezorgd", failed);
+  done();
+}
+
+function notifyCard() {
+  const supported = pushSupported();
+  const perm = "Notification" in window ? Notification.permission : "denied";
+  const on = !!state.pushSubs?.[deviceId] && perm === "granted";
+  const others = Object.keys(state.pushSubs || {}).filter((d) => d !== deviceId).length;
+  const bridgeOld = cs().bridge && !/^(0\.[2-9]|0\.\d{2,}|[1-9])/.test(cs().bridge.version || "");
+  let text, btn = "";
+  if (!supported) {
+    text = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
+      ? "Op een iPhone werken meldingen alleen als Mulschappen op je beginscherm staat: Delen > Zet op beginscherm. Open de app daarna vanaf je beginscherm."
+      : "Deze browser kan geen meldingen ontvangen.";
+  } else if (!syncState.householdId) {
+    text = "Meldingen werken met een gedeelde lijst: de computer waarop Claude bestelt, stuurt de melding naar je telefoon. Zet hierboven eerst Samen gebruiken aan.";
+  } else if (perm === "denied") {
+    text = "Meldingen staan uit voor Mulschappen. Zet ze aan in de instellingen van je browser of telefoon.";
+  } else if (on) {
+    text = "Aan: je krijgt een melding op dit toestel als Claude klaar is, ook als Mulschappen dicht is.";
+    btn = `<button type="button" class="btn small" data-action="push-off">Uitzetten</button>`;
+  } else {
+    text = "Krijg een melding op dit toestel als Claude klaar is met bestellen, ook als Mulschappen dicht is.";
+    btn = `<button type="button" class="btn small primary" data-action="push-on" ${push.busy ? "disabled" : ""}>${push.busy ? `<span class="spinner"></span> Bezig...` : "Meldingen aanzetten"}</button>`;
+  }
+  return `
+    <div class="card">
+      <h3>${icon("bell", "inline")} Meldingen</h3>
+      <p class="small">${text}</p>
+      ${push.error ? `<p class="small bad">Aanzetten lukte niet: ${esc(push.error)}</p>` : ""}
+      ${bridgeOld ? `<p class="small muted">De extensie op je computer is nog een oude versie (${esc(cs().bridge.version)}). Download de zip opnieuw en laad hem opnieuw in Chrome, anders komt de melding alleen als Mulschappen openstaat.</p>` : ""}
+      ${others ? `<p class="small muted">${others} ander${others === 1 ? " toestel krijgt" : "e toestellen krijgen"} ook meldingen.</p>` : ""}
+      ${btn ? `<div class="btn-row">${btn}</div>` : ""}
+    </div>`;
 }
 
 function agentDoneText(d) {
@@ -1261,21 +1396,33 @@ function agentPopup() {
   const store = orderStore();
   const reading = !!ui.cartRead;
   const canRead = store.id === "ah" && canReadCart();
+  const mine = agentMine(d);
+  let question = "", buttons;
+  if (reading) {
+    question = `<p class="small muted">Je mandje wordt nu ingelezen. Je ziet zo wat erin ligt.</p>`;
+    buttons = `<button type="button" class="btn primary" data-action="popup-close">Bekijken</button>`;
+  } else if (mine && !d.stopped) {
+    question = `
+      <div class="popup-question">
+        <h3>Is je bestelling bij ${esc(store.name)} compleet?</h3>
+        <p class="small muted">${canRead
+          ? "Neem rustig de tijd om je mandje na te kijken. Klopt alles, dan leest Mulschappen je mandje in en onthoudt wat er is gekozen."
+          : `Kijk je mandje na bij ${esc(store.name)} en reken af. Klaar? Dan rond je hier af.`}</p>
+      </div>`;
+    buttons = `<button type="button" class="btn" data-action="popup-later">Nog niet</button>
+      <button type="button" class="btn primary" data-action="${canRead ? "popup-read" : "popup-finish"}">${canRead ? "Ja, mandje inlezen" : "Ja, afronden"}</button>`;
+  } else {
+    question = `<p class="small muted">${d.stopped ? "Waarom Claude stopte, zie je in de Claude-app. " : ""}${mine ? "Kijk je mandje na en ga verder bij Bestellen." : `Wie de opdracht gaf, rondt de bestelling af.`}</p>`;
+    buttons = `<button type="button" class="btn primary" data-action="popup-close">Oké</button>`;
+  }
   return `
     <div class="popup-backdrop">
       <div class="popup card" role="dialog" aria-modal="true" aria-labelledby="popup-title">
         <div class="popup-icon ${d.stopped ? "apricot" : "pear"}">${icon(d.stopped ? "hand" : "circle-check")}</div>
         <h2 id="popup-title">${d.stopped ? "Claude moest stoppen" : "Claude is klaar"}</h2>
         <p>${esc(agentDoneText(d))}</p>
-        <p class="small muted">${reading
-          ? "Je mandje wordt nu ingelezen. Je ziet zo wat erin ligt."
-          : canRead ? "Lees je mandje in, dan onthoudt Mulschappen wat er is gekozen."
-          : `Kijk je mandje na bij ${esc(store.name)}, reken af en tik dan op Afronden.`}${d.stopped ? " Waarom Claude stopte, zie je in de Claude-app." : ""}</p>
-        <div class="btn-row">
-          ${reading ? `<button type="button" class="btn primary" data-action="popup-close">Bekijken</button>`
-            : canRead ? `<button type="button" class="btn primary" data-action="popup-read">Mandje inlezen</button>`
-            : `<button type="button" class="btn primary" data-action="popup-close">Oké</button>`}
-        </div>
+        ${question}
+        <div class="btn-row">${buttons}</div>
       </div>
     </div>`;
 }
@@ -1378,7 +1525,7 @@ function renderBestellen() {
   const nodes = [
     ["send", "Opdracht naar Claude", sent ? `Verstuurd om ${time(sent)}` : `${open.length} producten, in Chrome op je computer`, st(1)],
     ["sparkles", `Claude vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done)) : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
-    ["shopping-basket", canRead ? "Mandje inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? "Je ziet wat erin ligt en wat je vervangt" : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
+    ["shopping-basket", canRead ? "Nakijken, inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? (ui.cartRead ? "Je ziet wat erin ligt en wat je vervangt" : "Is je bestelling compleet? Lees dan je mandje in.") : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
   ];
   const openBtn = (cls, label) => `<a class="btn ${cls}" href="${esc(link || "https://claude.ai/new")}" target="_blank" rel="noopener" data-action="open-claude">${label}</a>`;
   let bar;
@@ -1409,7 +1556,7 @@ function renderBestellen() {
           <ol class="steps small">
             <li>Tik op <strong>Open in Claude</strong>. De opdracht staat ook op je klembord: staat hij er niet in, lang drukken en Plakken.</li>
             <li>Zorg dat Claude Chrome op je computer mag gebruiken en dat je daar bent ingelogd bij ${esc(store.name)}.</li>
-            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je hier een melding${canRead ? " en wordt je mandje vanzelf ingelezen" : ""}.</li>
+            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je een melding en vraagt Mulschappen of je bestelling compleet is${canRead ? ". Daarna lees je je mandje in" : ""}.</li>
           </ol>
         </details>
         <div class="btn-row"><button type="button" class="btn small ghost" data-action="copy-agent">Kopieer opdracht</button></div>` : ""}
@@ -1465,7 +1612,7 @@ function finishOrder(onlyIds = null) {
 
 // De extensie "Mulschappen koppeling" draait in Chrome op een computer. Een telefoon zet een verzoek in de
 // gedeelde lijst; de computer met de extensie leest het mandje op ah.nl en zet het resultaat terug.
-const ext = { available: false, version: "", handling: null };
+const ext = { available: false, version: "", handling: null, push: false, pushSent: {} };
 const CART_REQUEST_MAX_AGE = 5 * 60 * 1000;
 const CART_NO_ANSWER_MS = 45 * 1000;
 const CART_READ_MAX_MS = 150 * 1000;
@@ -1480,9 +1627,11 @@ window.addEventListener("message", (ev) => {
     const first = !ext.available;
     ext.available = true;
     ext.version = String(msg.version || "").slice(0, 20);
+    ext.push = msg.push === true;
     if (first) renderSoon();
   }
   if (msg.type === "cart") onExtCart(msg);
+  if (msg.type === "push-result") onExtPushResult(msg);
 });
 window.postMessage({ source: "mulkuik-app", type: "ping" }, location.origin);
 
@@ -1732,6 +1881,7 @@ function renderSettings() {
     </div>
     ${installCard("settings")}
     ${sharingCard()}
+    ${notifyCard()}
     <div class="card">${themeSwitch()}</div>
     <div class="card tint-peach">
       <h3>Huishouden</h3>
@@ -2078,14 +2228,36 @@ function render() {
       </div>
       ${ui.section === "recipes" ? renderRecipesSection() : `${renderStepper()}${pendingLinkCard()}${(views[state.step] || renderScan)()}`}`;
   }
-  app.innerHTML = html + (ui.agentPopup ? agentPopup() : refillPopup());
+  app.innerHTML = html;
+  renderPopup();
   queueMicrotask(bridgeTick);
   queueMicrotask(agentDoneTick);
+  queueMicrotask(pushCheckTick);
   if (ui.refocus) {
     const input = app.querySelector(`[data-search="${ui.refocus}"]`);
     if (input) input.focus({ preventScroll: true });
     ui.refocus = null;
   }
+}
+
+// Popups staan in een eigen laag buiten #app: zo blijven ze stil staan als de rest opnieuw wordt getekend,
+// en ze schuiven alleen in beeld als ze net opengaan.
+const popupRoot = document.getElementById("popup-root") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "popup-root" }));
+let popupHtml = "";
+function renderPopup() {
+  const html = ui.agentPopup ? agentPopup() : refillPopup();
+  if (html === popupHtml) return;
+  const opening = !popupHtml && !!html;
+  const scroll = popupRoot.querySelector(".popup")?.scrollTop || 0;
+  popupRoot.innerHTML = html;
+  popupHtml = html;
+  const box = popupRoot.querySelector(".popup");
+  if (box) box.scrollTop = scroll;
+  if (opening) {
+    popupRoot.firstElementChild?.classList.add("opening");
+    popupRoot.querySelector(".btn.primary:not([disabled])")?.focus({ preventScroll: true });
+  }
+  document.documentElement.classList.toggle("popup-open", !!html);
 }
 
 /* ---------- Acties ---------- */
@@ -2396,9 +2568,9 @@ document.addEventListener("click", async (ev) => {
     }
     case "agent-manual-done":
       // Claude meldde zich niet (de klaar-link niet geopend): zelf verder.
-      if (orderStore().id === "ah" && canReadCart()) startCartRead(true);
-      else state.agentDone = { id: "zelf", at: Date.now(), added: null, skipped: null, stopped: false };
-      localStorage.setItem(AGENT_SEEN_KEY, String(Date.now()));
+      state.agentDone = { id: "zelf", at: Date.now(), added: null, skipped: null, stopped: false };
+      localStorage.setItem(AGENT_SEEN_KEY, String(state.agentDone.at));
+      ui.agentPopup = state.agentDone;
       break;
     case "agent-reset":
       state.agentSent = 0; ui.cartRead = null;
@@ -2418,6 +2590,19 @@ document.addEventListener("click", async (ev) => {
     case "cart-read": startCartRead(false); break;
     case "order-sort": state.orderSort = id === "az" ? "az" : "afdeling"; break;
     case "popup-close": ui.agentPopup = null; break;
+    case "popup-later":
+      ui.agentPopup = null; ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
+      toast("Is je bestelling compleet? Tik dan op Mandje inlezen en afronden.");
+      break;
+    case "popup-finish":
+      ui.agentPopup = null; ui.view = "main"; ui.section = "shop";
+      if (!finishOrder()) return;
+      break;
+    case "push-on":
+      if (!(await askNotifications())) toast(push.error ? "Meldingen aanzetten lukte niet" : "Meldingen staan niet aan");
+      else toast("Meldingen staan aan");
+      break;
+    case "push-off": await disablePush(); toast("Meldingen staan uit"); break;
     case "popup-read":
       ui.agentPopup = null; ui.view = "main"; ui.section = "shop"; state.step = "bestellen";
       startCartRead(true);

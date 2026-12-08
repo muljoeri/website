@@ -10,8 +10,9 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
 4. **Bestellen met Claude**: "Open in Claude" opent de Claude-app of claude.ai met een kant-en-klare
    opdracht. Claude vult het mandje in Chrome op je computer (Claude in Chrome), ook als je de opdracht
    vanaf je telefoon geeft. De opdracht staat ook op je klembord. Als laatste stap opent Claude een
-   Mulschappen-link in Chrome; je telefoon toont dan "Claude is klaar" en leest bij Albert Heijn meteen
-   je mandje in. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
+   Mulschappen-link in Chrome; je telefoon krijgt dan de melding "Claude is klaar" en Mulschappen vraagt
+   "Is je bestelling compleet?". Zo heb je bedenktijd om je mandje na te kijken; pas als je *Ja* zegt,
+   wordt bij Albert Heijn je mandje ingelezen. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
    met een website (kies bij Instellingen > Bestellen bij).
 
 **Vaste lijst: vaak en af en toe.** Bij Instellingen staat je vaste lijst in twee delen: wat je bijna
@@ -25,6 +26,12 @@ download `mulkuik-extensie.zip`) leest Mulschappen bij het afronden je AH-winkel
 telefoon: een computer met Chrome en Mulschappen open doet het lezen. Je ziet wat je bij AH hebt vervangen
 of toegevoegd; dat wordt je nieuwe vaste product en telt mee als gekocht. Wat niet in je mandje lag,
 blijft op je lijst. De extensie bestelt en betaalt niets.
+
+**Meldingen:** zet bij Instellingen > Meldingen de meldingen aan op je telefoon (op een iPhone alleen als
+Mulschappen op je beginscherm staat). Je krijgt dan "Claude is klaar", ook als Mulschappen dicht is. De
+melding wordt verstuurd door de computer waarop Claude klaar is, via de Chrome-extensie (versie 0.2.0 of
+nieuwer); er is geen eigen server voor nodig. Het bericht is versleuteld met de sleutels van je gedeelde
+lijst (Web Push).
 
 **Voedingswensen bij zoeken:** typ je "pasta" of "brood", dan staat het product dat bij je wensen
 past bovenaan (bijv. volkoren pasta, eiwitrijk brood); het gewone product staat er klein onder.
@@ -172,7 +179,7 @@ en open `http://localhost:8000/boodschappen/?emulator=1`.
 | Recepten met "hebben we dit al?" | Werkt; recept uitlezen van link, foto of tekst met API-sleutel |
 | Leren van bestellingen ("geheugen") | Werkt: aankoopritme, gebruikelijke hoeveelheden, "vaak gekocht" |
 | Prijsschatting op de lijst | **Schattingen**, geen live prijzen (zie hieronder) |
-| Winkelmandje vullen | Met Claude in Chrome op je computer; bij AH daarna automatisch inlezen met de extensie |
+| Winkelmandje vullen | Met Claude in Chrome op je computer; melding als Claude klaar is, en bij AH je mandje inlezen met de extensie |
 
 ### Waarom geen live prijzen en automatisch winkelmandje?
 
