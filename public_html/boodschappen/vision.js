@@ -388,13 +388,37 @@ const ONLINE_SCHEMA = {
   additionalProperties: false,
 };
 
+// Recepten zoeken op receptensites gebeurt met Claude Haiku 5.5: het werk is vooral overnemen en samenvatten,
+// en Haiku kost een fractie van Opus. (Haiku heeft geen server-side fallback, dus die opties gaan hier niet mee.)
+const SEARCH_MODEL = "claude-haiku-5-5";
+
+// Het vaste deel van de opdracht staat in de systeemprompt, voor alle zoekopdrachten precies gelijk. Zo kan de API
+// het tijdelijk onthouden (prompt caching): opnieuw lezen kost dan een fractie van de normale prijs.
+let searchSystem = "";
+function searchSystemText() {
+  if (!searchSystem) {
+    searchSystem =
+      "Je zoekt echte recepten op receptensites voor een Nederlandse boodschappen-app.\n" +
+      "Werkwijze, en werk vlot: doe één of hooguit twee zoekopdrachten met web_search, open dan meteen de beste treffers met " +
+      "web_fetch (geen overzichtspagina's, alleen receptpagina's) en stop zodra je er genoeg hebt. Neem alleen recepten over die je " +
+      "echt hebt geopend, met het exacte adres van die pagina. Verzin niets: lukt het niet, geef dan minder recepten terug.\n" +
+      "Neem per recept over: ingrediënten met hoeveelheden (reken cups en ounces om naar gram en milliliter), aantal personen, " +
+      "totale tijd en de hoofdfoto (og:image). Schrijf de bereiding in hooguit 8 korte stappen in je eigen woorden, in het Nederlands. " +
+      "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
+      "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn.\n\nCatalogus:\n" +
+      PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
+  }
+  return searchSystem;
+}
+
 // Met "dish" ({ name, ingredients }) zoekt Claude één echt recept dat zo goed mogelijk op dat gerecht lijkt.
-export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], likes = [], dislikes = [], avoid = [], diets = [], household = 2, dish = null }) {
-  const domains = sites.map((x) => x.domain);
+// "sites" zijn de sites waar deze opdracht zich op richt; "toolSites" (alle gekozen sites) bepaalt waar Claude mag zoeken.
+// Die laatste is voor alle opdrachten gelijk, zodat het onthouden vaste deel (tools + systeemprompt) gedeeld wordt.
+export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], toolSites = sites, likes = [], dislikes = [], avoid = [], diets = [], household = 2, dish = null }) {
+  const domains = toolSites.map((x) => x.domain);
   if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
   const siteText = sites.map((x) => `${x.name} (${x.domain})`).join(", ");
   const text =
     (dish
@@ -406,17 +430,10 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], l
     (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
     (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
     (diets.length ? `Voedingswensen: ${diets.join(", ")}. Kies alleen recepten die daarbij passen (of met een eenvoudige vervanging).\n` : "") +
-    (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "") +
-    "Werkwijze, en werk vlot: doe één of hooguit twee zoekopdrachten met web_search, open dan meteen de beste treffers met " +
-    "web_fetch (geen overzichtspagina's, alleen receptpagina's) en stop zodra je er genoeg hebt. Neem alleen recepten over die je " +
-    "echt hebt geopend, met het exacte adres van die pagina. Verzin niets: lukt het niet, geef dan minder recepten terug.\n" +
-    "Neem per recept over: ingrediënten met hoeveelheden (reken cups en ounces om naar gram en milliliter), aantal personen, " +
-    "totale tijd en de hoofdfoto (og:image). Schrijf de bereiding in hooguit 8 korte stappen in je eigen woorden, in het Nederlands. " +
-    "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
-    "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn.\n\nCatalogus:\n" + catalogText;
+    (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "");
   const tools = [
     { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 3 },
-    { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: count + 2 },
+    { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: 5 },
   ];
   const messages = [{ role: "user", content: text }];
   const seen = new Set();
@@ -425,10 +442,12 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], l
   // Server-tools kunnen pauzeren (pause_turn); stuur het antwoord dan terug om verder te gaan.
   for (let round = 0; round < 6; round++) {
     response = await send(client, {
-      model: MODEL,
+      model: SEARCH_MODEL,
       max_tokens: 20000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // Vaste deel onthouden (expliciet), en daarnaast automatisch het groeiende deel met de opgehaalde pagina's,
+      // zodat Claude die bij elke volgende stap niet opnieuw tegen de volle prijs leest.
+      system: [{ type: "text", text: searchSystemText(), cache_control: { type: "ephemeral" } }],
+      cache_control: { type: "ephemeral" },
       tools,
       ...(container ? { container } : {}),
       // Overnemen en samenvatten vraagt weinig denkwerk; lage inspanning maakt het zoeken een stuk sneller.
