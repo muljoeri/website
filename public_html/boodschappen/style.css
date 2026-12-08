@@ -592,10 +592,11 @@ html.popup-open .toast { opacity: 0; }
   --d: 0; --ad: 0;
   position: relative; flex: 0 0 var(--w); scroll-snap-align: center; display: flex; flex-direction: column;
   background: var(--card); border: 1px solid var(--line); border-radius: 26px; overflow: hidden;
-  box-shadow: 0 12px 30px rgba(43, 40, 51, calc(0.16 - var(--ad) * 0.04));
+  /* Alleen transform verandert tijdens het schuiven (geen schaduw of filter per beeldje: dat hapert op telefoons). */
+  box-shadow: 0 12px 30px rgba(43, 40, 51, 0.12);
   transform: translateY(calc(var(--ad) * 16px)) rotate(calc(var(--d) * 5deg)) scale(calc(1 - min(var(--ad), 2) * 0.09));
-  transform-origin: 50% 120%; filter: saturate(calc(1 - min(var(--ad), 1) * 0.35));
-  transition: transform 0.06s linear, border-color 0.2s;
+  transform-origin: 50% 120%; will-change: transform; backface-visibility: hidden;
+  transition: border-color 0.2s;
 }
 .dish + .dish { margin-left: -40px; }
 .dish.picked { border: 2px solid var(--s-ink); }

@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "36";
+const APP_VERSION = "37";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1847,12 +1847,14 @@ function setupFans() {
   }
 }
 
+// De stand van elke kaart volgt uit de schuifpositie en de plek van de kaart in de rij (offsetLeft),
+// niet uit waar hij op het scherm staat: die plek verandert door het draaien zelf, en dan gaat de waaier schudden.
 function layoutFan(fan) {
-  const box = fan.getBoundingClientRect();
-  const mid = box.left + box.width / 2;
+  const mid = fan.scrollLeft + fan.clientWidth / 2;
   for (const card of fan.children) {
-    const r = card.getBoundingClientRect();
-    const d = Math.max(-3, Math.min(3, (r.left + r.width / 2 - mid) / (r.width * 0.8 || 1)));
+    const w = card.offsetWidth || 1;
+    const d = Math.max(-3, Math.min(3, (card.offsetLeft + w / 2 - mid) / (w * 0.8)));
+    if (card._d !== undefined && Math.abs(card._d - d) < 0.002) continue; // niets veranderd
     card._d = d;
     card.style.setProperty("--d", d.toFixed(3));
     card.style.setProperty("--ad", Math.abs(d).toFixed(3));
