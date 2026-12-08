@@ -36,14 +36,11 @@ Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voo
    wordt bij Albert Heijn je mandje ingelezen. Afrekenen doe je zelf. Bestellen kan bij AH, Jumbo, PLUS, Hoogvliet en eigen winkels
    met een website (kies bij Instellingen > Bestellen bij).
 
-**Bestellen in delen.** Een lange lijst gaat in delen van hooguit 15 producten naar Claude, zodat de
-winkel niet in één keer heel veel verzoeken krijgt (Albert Heijn blokkeerde dat eerder). Is een deel
-klaar, dan zegt de app "Deel 1 is klaar, nog 25 producten" en verschijnt bij Bestellen de knop
-**Volgende deel**: begin daar een paar minuten later aan. Moest Claude stoppen door een blokkade, wacht
-dan minstens een kwartier; het volgende deel begint met wat nog niet lukte. In de opdracht staat een vast
-tempo: één product tegelijk, niets vooruit klaarzetten en ongeveer 10 seconden wachten na elk product.
-Producten met een vaste AH-link opent Claude direct, zonder eerst te zoeken. Die links leert de app
-vanzelf als je je mandje inleest (dat kan ook tussen twee delen door).
+**Tempo van Claude.** De hele lijst gaat in één opdracht naar Claude. Claude bepaalt zelf een rustig
+tempo: één product tegelijk, niets vooruit klaarzetten en bij een lange lijst af en toe een pauze, zodat
+de winkel niet te veel verzoeken vlak achter elkaar krijgt (Albert Heijn blokkeerde dat eerder). Krijgt
+Claude toch een blokkade, dan stopt hij en zegt wat er al in het mandje ligt. Producten met een vaste
+AH-link opent Claude direct, zonder eerst te zoeken. Die links leert de app vanzelf als je je mandje inleest.
 
 **Vaste lijst: vaak en af en toe.** Bij Instellingen staat je vaste lijst in twee delen: wat je bijna
 elke keer koopt, en wat je af en toe bijvult (standaard: voorraad zoals olie, kruiden en sauzen,
