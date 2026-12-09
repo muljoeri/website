@@ -14,10 +14,6 @@ Daarnaast verstuurt de extensie de melding **Claude is klaar** naar je telefoon,
 dicht is. Mulschappen maakt die melding versleuteld klaar; de extensie stuurt hem alleen door naar de
 meldingendienst van je telefoon (Google, Apple, Mozilla of Microsoft).
 
-Vanaf versie 0.4.0 kan de extensie ook de **AH-bot** op je computer starten als je in Smulmul op je
-telefoon op *Bestel via mijn computer* tikt (zie hieronder). De extensie start dan alleen het
-startprogramma in de map van de bot; de bot zelf vult je mandje in zijn eigen browservenster.
-
 ## Installeren (eenmalig, op je computer)
 
 1. Download **[mulkuik-extensie.zip](https://muljoeri.github.io/website/public_html/smulmul/mulkuik-extensie.zip)**
@@ -62,29 +58,15 @@ Chrome werkt een zelf geladen (uitgepakte) extensie nooit vanzelf bij. Doe dit b
 
 1. Download de zip opnieuw en pak hem uit over de oude map heen (zelfde plek, bestanden vervangen).
 2. Open `chrome://extensions` en klik bij *Mulschappen koppeling* op het ronde pijltje (*Opnieuw laden*).
-3. Laad het Mulschappen-tabblad opnieuw. Bij `chrome://extensions` zie je de versie (nu 0.4.0).
+3. Laad het Mulschappen-tabblad opnieuw. Bij `chrome://extensions` zie je de versie (nu 0.5.0).
 
-**Van 0.3.0 naar 0.4.0:** de extensie heeft vanaf 0.4.0 een vast ID, zodat de AH-bot weet dat hij hem
-mag vertrouwen. Verwijder daarom bij `chrome://extensions` de oude *Mulschappen koppeling*
-(*Verwijderen*) en laad de nieuwe map met **Uitgepakte extensie laden**. Daarna staat er bij de
-extensie het ID `hkikmiadgecmlmnfefocdfilhpmfifip`.
+**Van 0.3.0 naar 0.4.0 of nieuwer:** de extensie heeft vanaf 0.4.0 een vast ID. Verwijder daarom bij
+`chrome://extensions` de oude *Mulschappen koppeling* (*Verwijderen*) en laad de nieuwe map met
+**Uitgepakte extensie laden**. Van 0.4.0 naar 0.5.0 is gewoon bijwerken genoeg.
 
-## De AH-bot starten vanaf je telefoon (vanaf 0.4.0)
-
-1. Zet de AH-bot op je computer (zip van Claude) en dubbelklik in die map een keer op
-   **Start AH-bot.bat**: log daar in het venster in bij AH.
-2. Dubbelklik in die map op **Installeer startknop.bat** en start Chrome opnieuw.
-3. Zet in Smulmul **Samen gebruiken** aan, op je telefoon en je computer (dezelfde lijst).
-4. Open Smulmul in Chrome op je computer. Bij Bestellen > *Of met de AH-bot op je computer* staat dan
-   "De bot is gekoppeld".
-5. Op je telefoon: Bestellen > *Of met de AH-bot op je computer* > **Bestel via mijn computer**.
-   Je computer moet aan staan, met Chrome open en daarin Smulmul.
-
-Wat er gebeurt: je telefoon zet het verzoek in de gedeelde lijst. Smulmul op je computer ziet het en
-vraagt de extensie de bot te starten. De extensie geeft de opdracht aan het startprogramma
-(`host.mjs` in de map van de bot), dat hem in `opdracht.txt` zet en de bot in een eigen venster start.
-Elk verzoek wordt maar één keer gestart, en niet als de bot al bezig is. Op je telefoon zie je of het
-gelukt is; als de bot klaar is, krijg je een melding.
+**0.5.0:** de koppeling met de AH-bot is eruit. Bestellen gaat via Claude in Chrome. Had je
+*Installeer startknop.bat* van de bot gedraaid? Dubbelklik dan in die map op *Verwijder startknop.bat*
+en gooi de map daarna weg.
 
 ## Als het niet werkt
 
@@ -102,13 +84,8 @@ gelukt is; als de bot klaar is, krijg je een melding.
   heb je de nieuwste versie van de extensie (0.2.0 of hoger, zie `chrome://extensions`)? De melding
   wordt verstuurd door de computer waarop Claude klaar is.
 
-- *Je computer kon de bot niet starten / niet gekoppeld*: dubbelklik in de map van de bot op
-  *Installeer startknop.bat*, start Chrome opnieuw en controleer dat de extensie 0.4.0 is met het ID
-  hierboven. Is Node.js net geïnstalleerd, start Chrome dan ook opnieuw.
-
 ## Privacy
 
 De extensie werkt alleen op ah.nl en op de Mulschappen-pagina, en verstuurt verder alleen de melding
-*Claude is klaar* naar de meldingendienst van je telefoon. Daarnaast kan hij (vanaf 0.4.0) het
-startprogramma van de AH-bot op je eigen computer aanroepen; dat gaat niet over internet. Wat hij leest (productnamen, aantallen,
+*Claude is klaar* naar de meldingendienst van je telefoon. Wat hij leest (productnamen, aantallen,
 productlinks, productfoto's en bonuslabels) gaat alleen naar je eigen Mulschappen-lijst. Geen wachtwoorden, geen betaalgegevens.
