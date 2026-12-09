@@ -2001,7 +2001,7 @@ function buildDeck(meal, skip = [], count) {
   const real = (r) => isOnline(r) || !!r.image?.src;
   const known = rankRecipes(pool.filter((r) => isKnown(r)), meal, t, opts);
   let fresh = rankRecipes(pool.filter((r) => !isKnown(r) && !isDisliked(r)), meal, t, { ...opts, count: 999, bonus: (r) => (real(r) ? 100 : 0) });
-  // Vlees- en visgerechten (als vega-versie) en vegetarische gerechten om en om, zodat je van allebei genoeg ziet.
+  // Ongeveer een kwart gerechten met vlees of vis (als vega-versie), de rest vegetarisch.
   if (meatMix(meal)) fresh = mixMeat(fresh);
   const share = Math.min(known.length, Math.max(2, Math.round(n / 3)));
   const out = [];
@@ -2017,13 +2017,12 @@ function buildDeck(meal, skip = [], count) {
 }
 
 function mixMeat(list) {
+  // Ongeveer een kwart vlees of vis: elke vierde kaart (de tweede, zesde, ...), de rest vegetarisch.
   const meat = list.filter((r) => r.vega || r.meaty);
   const veg = list.filter((r) => !(r.vega || r.meaty));
   const out = [];
-  let m = list[0] && (list[0].vega || list[0].meaty);
-  while (meat.length || veg.length) {
-    out.push((m && meat.length) || !veg.length ? meat.shift() : veg.shift());
-    m = !m;
+  for (let i = 0; meat.length || veg.length; i++) {
+    out.push((i % 4 === 1 && meat.length) || !veg.length ? meat.shift() : veg.shift());
   }
   return out;
 }

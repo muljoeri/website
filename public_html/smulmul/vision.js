@@ -331,7 +331,7 @@ const SUGGEST_SCHEMA = {
 
 const MEAL_TEXT = { avond: "avondgerechten", lunch: "lunchgerechten", tussendoor: "tussendoortjes (snacks voor tussendoor)" };
 
-const MEAT_MIX_TEXT = "Kies ongeveer de helft gerechten met vlees, kip of vis en de rest vegetarisch. " +
+const MEAT_MIX_TEXT = "Kies ongeveer een kwart gerechten met vlees, kip of vis en de rest vegetarisch. " +
   "De app maakt van gerechten met vlees of vis zelf een vegetarische versie (bijv. vegetarische kipstukjes, vegetarisch gehakt of tofu), " +
   "dus een vegetarische voedingswens is geen reden om ze over te slaan.\n";
 

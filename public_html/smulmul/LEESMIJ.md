@@ -31,8 +31,8 @@ Per gerecht zet je het origineel terug (onthouden voor de volgende keer). Uitzet
 Is jullie voedingswens vegetarisch, dan is het altijd de vega-versie. De vervanging staat in `toVega`
 en `vegaFor` in `app.js`; voor producten uit online recepten kijkt de app naar de naam.
 Omdat de app zelf vervangt, zoekt Claude bij avondeten en lunch ook recepten met vlees, kip of vis
-(ongeveer de helft); de voedingswens "vegetarisch" geeft de app dan niet mee aan de zoekopdracht. In de
-waaier wisselen gerechten met vlees of vis (als vega-versie) en vegetarische gerechten elkaar af
+(ongeveer een kwart); de voedingswens "vegetarisch" geeft de app dan niet mee aan de zoekopdracht. In de
+waaier is ongeveer elke vierde kaart een gerecht met vlees of vis (als vega-versie), de rest vegetarisch
 (`mixMeat`), ook als jullie smaak vooral vegetarisch is.
 
 **Gezonder kiezen.** Bij Boodschappen staat een kaart met lichtere varianten voor wat op de lijst staat:
