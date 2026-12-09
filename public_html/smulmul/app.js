@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1248,7 +1248,7 @@ function dishGroup(r, owner) {
         <div class="info">
           <div class="small muted">${icon(MEAL_ICON[r.meal || "avond"], "inline")} ${MEAL_LABEL[r.meal || "avond"]}${r.source ? ` · ${esc(r.source)}` : ""}</div>
           <h3 class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button">${esc(r.name)}</h3>
-          <button type="button" class="link-btn small" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept bekijken</button>
+          <button type="button" class="btn small dish-recipe-btn" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept</button>
           ${vegaLine(r)}
         </div>
       </div>
@@ -1925,8 +1925,8 @@ function dishCard(r, picked) {
         ${r.vega ? `<span class="dish-veg">${icon("leaf", "inline")} Vega-versie</span>` : ""}
         <div class="small muted dish-meta">${dishMeta(r)}</div>
         <div class="small dish-ing">${esc(ing)}</div>
-        <button type="button" class="link-btn small dish-recipe" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept bekijken</button>
         <button type="button" class="btn small block ${picked ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${picked}">${picked ? `${icon("check", "inline")} Gekozen` : "Kiezen"}</button>
+        <button type="button" class="btn small block dish-recipe" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept</button>
       </div>
     </article>`;
 }
