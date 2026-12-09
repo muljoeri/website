@@ -68,7 +68,6 @@ const defaultState = () => ({
   recipeNotes: {},  // recept-id -> opmerking, bijv. "minder pittig" (gedeeld)
   healthSwaps: {},  // product-id -> gezondere variant, of hetzelfde id als jullie het origineel houden (gedeeld)
   healthTips: true, // gezondere varianten voorstellen bij Boodschappen (gedeeld)
-  missed: null,     // { at, items: { id: aantal } }: lag vorige keer niet in het mandje (gedeeld)
   recipeNutrition: {}, // recept-id -> { sig, v: { kcal, protein, ... per portie }, at } (geschat, gedeeld)
 });
 
@@ -180,7 +179,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips", "recipeNutrition", "missed"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips", "recipeNutrition"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -1256,26 +1255,11 @@ function dishGroup(r, owner) {
     </section>`;
 }
 
-// Lag vorige keer niet in het mandje (niet gevonden of niet leverbaar): niet vanzelf op de lijst, wel met één tik.
-const MISSED_MAX_AGE = 28 * 24 * 3600 * 1000;
-function missedIds() {
-  const m = state.missed;
-  if (!m?.items || Date.now() - (m.at || 0) > MISSED_MAX_AGE) return [];
-  return Object.keys(m.items).filter((id) => !state.cart[id] && item(id)?.name);
-}
-function missedChips() {
-  const ids = missedIds();
-  if (!ids.length) return "";
-  return `<p class="small muted" style="margin:10px 0 6px">Vorige keer niet gelukt <button type="button" class="link-btn small" data-action="missed-clear">wissen</button></p>
-    <div class="chips">${ids.map((id) => `<button type="button" class="chip" data-action="cart-add" data-id="${esc(id)}" data-qty="${state.missed.items[id] || 1}">${icon("plus", "inline")} ${esc(item(id).name)}</button>`).join("")}</div>`;
-}
-
 // Vaak gekochte producten die nog niet op de lijst staan: met één tik erbij.
 function frequentIds(max = 14) {
   const stats = itemStats(state.history);
   const byCount = Object.entries(stats).sort((a, b) => b[1].count - a[1].count).map(([id]) => id);
-  const missed = new Set(missedIds());
-  return [...new Set([...Object.keys(state.usual || {}), ...byCount])].filter((id) => !state.cart[id] && !missed.has(id) && item(id)?.name).slice(0, max);
+  return [...new Set([...Object.keys(state.usual || {}), ...byCount])].filter((id) => !state.cart[id] && item(id)?.name).slice(0, max);
 }
 
 function renderLijst() {
@@ -1293,7 +1277,6 @@ function renderLijst() {
     <section class="card dish-group">
       <h3>${icon("list-plus", "inline")} Zelf erbij</h3>
       ${searchBox("cart", "Product zoeken, bijv. 'volkoren brood'")}
-      ${missedChips()}
       ${quick.length ? `<p class="small muted" style="margin:10px 0 6px">Vaak gekocht</p>
         <div class="chips">${quick.map((id) => `<button type="button" class="chip" data-action="cart-add" data-id="${esc(id)}" data-qty="${state.usual[id] || defaultQty(id)}">${icon("plus", "inline")} ${esc(item(id).name)}</button>`).join("")}</div>` : ""}
       ${extra.length ? `<div class="rows compact" style="margin-top:10px">${extra.map((id) => lijstRow(id, esc(item(id).unit), qtyCtl("cart", id, state.cart[id]))).join("")}</div>` : ""}
@@ -2441,18 +2424,14 @@ function finishOrder(onlyIds = null) {
   state.history.push({ date: Date.now(), store: orderStore().id, items });
   state.usual = adaptUsual(state.usual, items);
   for (const id of Object.keys(items)) state.pantry[id] = { level: "ruim", date: Date.now(), source: "gekocht" };
-  const rest = onlyIds ? Object.fromEntries(all.filter(([id]) => !onlyIds.has(id))) : {};
-  // Wat niet in het mandje lag, gaat niet vanzelf mee naar de volgende lijst. Je ziet het bij Zelf erbij
-  // als "Vorige keer niet gelukt", om zelf met één tik toe te voegen.
-  state.missed = Object.keys(rest).length ? { at: Date.now(), items: rest } : null;
+  // Wat niet in het mandje lag, gaat niet mee naar de volgende lijst: je bestelt maar eens per week.
   state.cart = {}; state.checked = {}; state.proposals = []; state.scan = { seen: {}, extra: [] }; state.mealAdded = {};
   state.step = "gerechten"; ui.photos = []; state.orderActive = null; state.agentSent = 0;
   // Gekozen gerechten: volgende keer vraagt de app hoe ze waren.
   const eaten = (state.mealPlan?.picked || []).map((id) => recipeById(id)).filter(Boolean);
   if (eaten.length) { state.lastMeals = eaten.map((r) => ({ id: r.id, name: r.name, rating: 0 })); state.step = "koken"; }
   state.mealPlan = null; ui.viewed = new Set(); ui.fanScroll = {};
-  const left = Object.keys(rest).length;
-  toast(`Opgeslagen. De app leert van deze bestelling.${left ? ` ${left} ${left === 1 ? "product lag" : "producten lagen"} niet in je mandje; die vind je bij Zelf erbij.` : ""}`);
+  toast("Opgeslagen. De app leert van deze bestelling.");
   window.scrollTo(0, 0);
   return true;
 }
@@ -3773,7 +3752,6 @@ document.addEventListener("click", async (ev) => {
       refillOnline();
       window.scrollTo(0, 0);
       break;
-    case "missed-clear": state.missed = null; break;
     case "cart-add": {
       const q = Math.max(1, Number(el.dataset.qty) || defaultQty(id));
       state.cart[id] = Math.max(state.cart[id] || 0, q);
