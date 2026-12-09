@@ -1634,6 +1634,41 @@ function extensionCard(store) {
     </details>`;
 }
 
+// De AH-bot op je computer: een script dat hetzelfde doet als Claude in Chrome.
+// Op de computer start de knop hem via de link smulmul-bot: (eenmalig "Installeer startknop.bat"
+// in de botmap). Op de telefoon kopieer je de opdracht voor een Claude-sessie op je computer.
+const isPhone = () => isIOS() || /Android/i.test(ua);
+function botCard(store) {
+  if (store.id !== "ah") return "";
+  const phone = isPhone();
+  return `
+    <details class="card agent-card bot-card">
+      <summary>${icon("bot")} <strong>Of met de AH-bot op je computer</strong></summary>
+      <p class="small">De AH-bot is een script op je computer dat je boodschappen in je AH-mandje legt, met dezelfde wensen (biologisch, bonus). Als hij klaar is, krijg je een melding met de bonussen die je misschien mist.</p>
+      ${phone ? `
+        <ol class="steps small">
+          <li>Op je computer draait Claude in de map van de bot: de Claude-app met Remote Control, of <code>claude remote-control</code> in die map.</li>
+          <li>Tik hieronder en plak de opdracht in die sessie in de Claude-app. Claude start de bot op je computer.</li>
+          <li>Je computer moet aan staan en je moet daar een keer bij AH zijn ingelogd in het venster van de bot.</li>
+        </ol>
+        <div class="btn-row"><button type="button" class="btn small" data-action="copy-bot">${icon("clipboard-list", "inline")} Kopieer opdracht voor de bot</button></div>`
+      : `
+        <p class="small muted">Eenmalig: dubbelklik in de map van de bot op <strong>Installeer startknop.bat</strong> (Windows). Chrome vraagt de eerste keer of hij het programma mag openen.</p>
+        <div class="btn-row"><button type="button" class="btn small" data-action="start-bot">${icon("bot", "inline")} Start de AH-bot</button></div>`}
+    </details>`;
+}
+
+// Opdracht voor een Claude-sessie op je computer (in de map van de bot): start de bot, niet Chrome.
+function botRemoteText(store) {
+  return [
+    "Start de Smulmul AH-bot op deze computer met de opdracht hieronder. Volg CLAUDE.md in de map van de bot: sla de opdracht op als opdracht.txt en voer uit: node bot.mjs opdracht.txt --direct",
+    "Doe de boodschappen niet zelf in Chrome: dat doet de bot. Vertel me daarna wat de bot meldt.",
+    "",
+    "---",
+    agentText(store),
+  ].join("\n");
+}
+
 // Volgorde waarin de producten in het bestelscherm staan (per afdeling).
 // Volgorde van het bestelscherm: per afdeling, of op alfabet (keuze per apparaat).
 function orderIds() {
@@ -1802,6 +1837,7 @@ function renderBestellen() {
         <div class="btn-row"><button type="button" class="btn small ghost" data-action="copy-agent">Kopieer opdracht</button></div>` : ""}
       ${phase > 1 && !ui.cartRead ? `<div class="btn-row"><button type="button" class="btn small ghost" data-action="agent-reset">Opnieuw beginnen</button></div>` : ""}
     </div>
+    ${phase === 1 && !ui.cartRead ? botCard(store) : ""}
     ${extensionCard(store)}
     <div class="card">
       <div class="sort-row">
@@ -3878,6 +3914,21 @@ document.addEventListener("click", async (ev) => {
       try { await navigator.clipboard.writeText(text); } catch { /* geen toegang tot klembord */ }
       askNotifications();
       toast(prefilled ? "Opdracht gekopieerd. Staat hij niet in Claude? Lang drukken en Plakken." : "Opdracht gekopieerd. Plak hem in Claude: lang drukken en Plakken.");
+      state.agentSent = Date.now();
+      break;
+    }
+    case "start-bot":
+    case "copy-bot": {
+      const store = orderStore();
+      if (store.id !== "ah" || !orderIds().some((id) => !state.checked[id])) { toast("Alles is al afgevinkt"); return; }
+      const text = action === "start-bot" ? agentText(store) : botRemoteText(store);
+      try { await navigator.clipboard.writeText(text); } catch { toast("Kopiëren lukte niet"); return; }
+      askNotifications();
+      if (action === "start-bot") {
+        // De bot leest de opdracht van het klembord; de link zelf bevat geen boodschappen.
+        location.href = "smulmul-bot:start";
+        toast("De AH-bot start op je computer. Gebeurt er niets? Installeer eerst de startknop.");
+      } else toast("Opdracht voor de bot gekopieerd. Plak hem in je Claude-sessie op de computer.");
       state.agentSent = Date.now();
       break;
     }

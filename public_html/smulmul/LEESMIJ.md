@@ -54,6 +54,15 @@ roomkaas, halvanaise in plaats van mayonaise, volkoren in plaats van witte pasta
 lichtere variant voortaan in alle gerechten ("lichter dan ..." met **terug**). **Zo laten** onthoudt dat
 jullie het origineel houden. Bij Instellingen staan alle keuzes, en kun je de voorstellen uitzetten.
 
+**AH-bot op je computer.** Bij Bestellen (Albert Heijn) staat onder de stappen **Of met de AH-bot op je
+computer**: een Playwright-script (los te krijgen als zip, niet in deze repository) dat dezelfde opdracht
+uitvoert als Claude in Chrome, met biologisch, bonus en gemiste bonussen. Op de computer start de knop
+**Start de AH-bot** hem via de link `smulmul-bot:start` (eenmalig *Installeer startknop.bat* in de botmap,
+Windows); de opdracht gaat via het klembord, de link bevat geen boodschappen. Op de telefoon kopieert
+**Kopieer opdracht voor de bot** een tekst voor een Claude-sessie die op de computer in de botmap draait
+(Remote Control): die start `node bot.mjs opdracht.txt --direct` volgens `CLAUDE.md` in de botmap. De bot
+opent aan het eind de klaar-link, zodat je net als bij Claude een melding krijgt.
+
 **Productfoto's.** Na het bestellen lees je je mandje in (Chrome-extensie *Mulschappen koppeling*, vanaf
 versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; de app bewaart die bij
 het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus telt alleen in de week
