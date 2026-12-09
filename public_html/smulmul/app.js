@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "3";
+const APP_VERSION = "4";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1888,11 +1888,12 @@ function startDeck() {
   ui.fanScroll = {}; ui.viewed = new Set();
   // Elke ronde een paar nieuwe echte recepten, zolang er niet genoeg verse zijn.
   if (canSearchOnline() && siteSettings().auto) {
+    // Eerst voor alle soorten nieuwe recepten zoeken; echte recepten bij bekende gerechten komen daarna.
     for (const [k] of MEALS) {
       const want = mealCounts()[k];
       if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(6, want + 2));
-      if (want > 0) queueLinks(k);
     }
+    for (const [k] of MEALS) if (mealCounts()[k] > 0) queueLinks(k);
   }
 }
 
@@ -2090,9 +2091,9 @@ async function suggestMore(meal) {
 }
 
 // Recepten van receptensites die nog "vers" zijn voor deze soort: niet net gegeten en niet afgekeurd.
-function freshOnline(meal) {
+function freshOnline(meal, exclude = null) {
   const t = taste();
-  return allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal && !(t.rec[r.id]?.d > (t.rec[r.id]?.u || 0))
+  return allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal && !exclude?.has(r.id) && !(t.rec[r.id]?.d > (t.rec[r.id]?.u || 0))
     && !(t.rec[r.id]?.last && Date.now() - t.rec[r.id].last < 30 * 24 * 3600 * 1000)).length;
 }
 
@@ -2121,9 +2122,23 @@ const shortHashId = (text) => { let h = 5381; for (let i = 0; i < text.length; i
 // de sites) die tegelijk lopen. Wat binnen is, staat meteen in de waaier.
 const SEARCH_PARALLEL = 3; // hooguit zoveel opdrachten tegelijk (meer loopt sneller tegen de limiet van je API-sleutel aan)
 const searchJobs = [];
+const linkJobs = []; // echte recepten bij bekende gerechten: pas als er geen nieuwe recepten meer gezocht worden
 let searchRunning = 0;
 
-function queueOnlineSearch(meal, count) {
+// Op de achtergrond alvast recepten zoeken voor de volgende ronde (terwijl je je boodschappen doet), zodat de
+// waaier de volgende keer meteen vol nieuwe recepten staat. Zoekt alleen aan tot de voorraad die de waaier
+// anders zelf zou zoeken, dus het kost niet meer.
+function refillOnline() {
+  if (!canSearchOnline() || !siteSettings().auto) return;
+  const inDeck = new Set(Object.values(state.mealPlan?.deck || {}).flat());
+  for (const [k] of MEALS) {
+    const want = mealCounts()[k];
+    const have = freshOnline(k, inDeck);
+    if (want > 0 && have < want * 3) queueOnlineSearch(k, Math.min(6, want * 3 - have), true);
+  }
+}
+
+function queueOnlineSearch(meal, count, ahead = false) {
   const sites = chosenSites();
   if (!state.apiKey || !sites.length || ui.searching[meal]?.search) return;
   const parts = Math.max(1, Math.min(sites.length, Math.ceil(count / 2)));
@@ -2134,18 +2149,18 @@ function queueOnlineSearch(meal, count) {
   for (let i = 0; i < parts; i++) {
     const n = Math.ceil(left / (parts - i));
     left -= n;
-    searchJobs.push({ meal, count: n, sites: groups[i] });
+    searchJobs.push({ meal, count: n, sites: groups[i], ahead });
   }
   const cur = ui.searching[meal] || { open: 0, found: 0, err: "" };
-  ui.searching = { ...ui.searching, [meal]: { ...cur, open: cur.open + parts, search: true } };
+  ui.searching = { ...ui.searching, [meal]: { ...cur, open: cur.open + parts, search: true, ahead: ahead && (cur.open === 0 || cur.ahead) } };
   ui.searchError = { ...ui.searchError, [meal]: "" };
   pumpSearch();
   renderSoon();
 }
 
 function pumpSearch() {
-  while (searchRunning < SEARCH_PARALLEL && searchJobs.length) {
-    const job = searchJobs.shift();
+  while (searchRunning < SEARCH_PARALLEL && (searchJobs.length || linkJobs.length)) {
+    const job = searchJobs.length ? searchJobs.shift() : linkJobs.shift();
     searchRunning++;
     runSearchJob(job).finally(() => { searchRunning--; pumpSearch(); });
   }
@@ -2163,7 +2178,7 @@ function queueLinks(meal, max = 3) {
   const list = (state.mealPlan?.deck?.[meal] || []).map((id) => recipeById(id)).filter((r) => r && isKnown(r)
     && !hasRealPhoto(r) && !isOnline(r) && (r.id.startsWith("std:") || r.id.startsWith("claude:"))
     && !ui.linking.has(r.id) && !(tried[r.id] && Date.now() - tried[r.id] < LINK_RETRY_MS)).slice(0, max);
-  for (const r of list) { ui.linking.add(r.id); searchJobs.push({ meal, link: r.id, sites }); }
+  for (const r of list) { ui.linking.add(r.id); linkJobs.push({ meal, link: r.id, sites }); }
   if (list.length) {
     const cur = ui.searching[meal] || { open: 0, found: 0, err: "" };
     ui.searching = { ...ui.searching, [meal]: { ...cur, open: cur.open + list.length } };
@@ -2174,7 +2189,7 @@ function queueLinks(meal, max = 3) {
 }
 
 async function runSearchJob(job, retried = false) {
-  const { meal, count, sites, link } = job;
+  const { meal, count, sites, link, ahead } = job;
   let added = [];
   let err = "";
   try {
@@ -2190,8 +2205,13 @@ async function runSearchJob(job, retried = false) {
       added = checkOnline(meal, recipes.slice(0, count + 1), seen, chosenSites());
       state.recipes.push(...added);
       recipeMemo = null;
-      placeFound(meal, added.map((r) => r.id));
-      if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+      // Ben je intussen weer bij Gerechten, dan komen ze meteen in de waaier.
+      if (ahead && state.step !== "gerechten") {
+        if (added.length) toast(`${added.length} nieuwe ${added.length === 1 ? "recept" : "recepten"} klaargezet voor de volgende keer`);
+      } else {
+        placeFound(meal, added.map((r) => r.id));
+        if (added.length) toast(`${added.length} ${added.length === 1 ? "recept" : "recepten"} gevonden op ${[...new Set(added.map((r) => r.source))].join(", ")}`);
+      }
     }
   } catch (e) {
     // Verbinding weggevallen (bijvoorbeeld even geen bereik, of de app op de achtergrond): één keer opnieuw,
@@ -2214,7 +2234,7 @@ async function runSearchJob(job, retried = false) {
     const { [meal]: _done, ...rest } = ui.searching;
     ui.searching = rest;
     const why = cur.err || err;
-    if (!found && (why || cur.search)) ui.searchError = { ...ui.searchError, [meal]: why || "Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites." };
+    if (!found && (why || cur.search) && !cur.ahead) ui.searchError = { ...ui.searchError, [meal]: why || "Geen nieuwe recepten gevonden. Probeer het later nog eens of kies meer sites." };
   }
   save();
   renderSoon();
@@ -3551,6 +3571,7 @@ document.addEventListener("click", async (ev) => {
     case "meals-done":
       learnFromPicks();
       syncMealsToCart(); state.step = "lijst";
+      refillOnline();
       window.scrollTo(0, 0);
       break;
     case "cart-add": {

@@ -47,6 +47,13 @@ versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; 
 het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus telt alleen in de week
 (vanaf maandag) waarin hij is gezien.
 
+**Sneller nieuwe recepten.** Zodra je naar Boodschappen gaat, zoekt Claude op de achtergrond alvast
+nieuwe recepten voor de volgende ronde (`refillOnline`), aangevuld tot dezelfde voorraad die de waaier
+anders zelf zou zoeken: het kost dus niet meer. De volgende keer staat de waaier meteen vol nieuwe
+recepten. Zoeken naar nieuwe recepten gaat altijd voor het koppelen van echte recepten aan bekende
+gerechten (`linkJobs`), zodat de nieuwe recepten zo snel mogelijk binnen zijn. Houd de app open terwijl
+je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
+
 **Receptenboek** (tabblad Recepten):
 - favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
 - filters op soort gerecht, **seizoen** en **keuken**. Het seizoen leidt de app af uit de ingrediënten
