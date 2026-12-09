@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Mulschappen koppeling",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArVboehROTXehwAGOB8Vb2aonwJ3Q7Dz9DqLnkXBvWbH7/AxXkO/PAUZeopYBq+qfrgzWpUsT4+glbF1kE3wDskNfkETa+WknWGw2VlcP0xGRCCCA+3GwLCISvznLfiCkCFX0bWlj5DMJRN6f5Np0iX1yhGxinkaFgPfXolzOfBArZuakYKyJZYGiXsO/2hkS2XaNeRHAGrJp3RogW52Z1k/RE22irrE9QTf01aDDTBORjS44Gnzsa9QdLeNYqj4pWYwMSziBjXYPydqRbQNEXq4DoSbhU5AhvE89+eZB1TwynY5zAdMU1QmffJ6SaI8/wnO0CACXP3bd0OW3wNl+hQIDAQAB",
-  "description": "Leest je winkelmandje op ah.nl uit voor Mulschappen, alleen als jij daarom vraagt, stuurt de melding als Claude klaar is en start op verzoek van je telefoon de AH-bot op deze computer. Bestelt en betaalt niets.",
-  "permissions": ["storage", "nativeMessaging"],
+  "description": "Leest je winkelmandje op ah.nl uit voor Mulschappen, alleen als jij daarom vraagt en stuurt de melding als Claude klaar is. Bestelt en betaalt niets.",
+  "permissions": ["storage"],
   "host_permissions": [
     "https://www.ah.nl/*",
     "https://fcm.googleapis.com/*", "https://updates.push.services.mozilla.com/*",

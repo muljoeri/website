@@ -29,12 +29,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case "push":
       sendPush(msg.requests).then(sendResponse);
       return true;
-    case "bot-ping":
-      botPing().then(sendResponse);
-      return true;
-    case "start-bot":
-      startBot(msg).then(sendResponse);
-      return true;
     case "cart-url":
       chrome.storage.local.set({ cartUrl: msg.url });
       return false;
@@ -89,51 +83,4 @@ async function sendPush(requests) {
       return { endpoint: r.endpoint, status: 0, error: String(e.message || e) };
     }
   }));
-}
-
-// De AH-bot op deze computer starten, op verzoek van Smulmul (bijvoorbeeld vanaf je telefoon).
-// De extensie start alleen het startprogramma in de map van de bot (Installeer startknop.bat legt de
-// koppeling). Dat legt de opdracht in opdracht.txt en start de bot in zijn eigen venster.
-const BOT_HOST = "nl.smulmul.ahbot";
-const BOT_HELP = "Dubbelklik in de map van de AH-bot op Installeer startknop.bat en start Chrome opnieuw.";
-
-function native(message) {
-  return new Promise((resolve) => {
-    try {
-      chrome.runtime.sendNativeMessage(BOT_HOST, message, (res) => {
-        const err = chrome.runtime.lastError?.message;
-        if (err) {
-          resolve({ ok: false, error: /not found/i.test(err) ? `De AH-bot is op deze computer niet gekoppeld. ${BOT_HELP}`
-            : /exited/i.test(err) ? "Het startprogramma van de bot stopte meteen. Is Node.js geinstalleerd? Start Chrome opnieuw na het installeren."
-            : `De AH-bot starten lukte niet: ${err}` });
-        } else resolve(res && typeof res === "object" ? res : { ok: false, error: "Geen antwoord van de AH-bot." });
-      });
-    } catch (e) {
-      resolve({ ok: false, error: `De AH-bot starten lukte niet: ${e.message || e}` });
-    }
-  });
-}
-
-let pingCache = null;
-async function botPing() {
-  if (pingCache && Date.now() - pingCache.at < 60000) return pingCache.result;
-  const result = await native({ cmd: "ping" });
-  pingCache = { at: Date.now(), result };
-  return result;
-}
-
-const starting = new Set();
-async function startBot(msg) {
-  const id = String(msg.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 20);
-  const text = String(msg.text || "");
-  if (!id || !/^Boodschappen \(\d+ producten?\):/m.test(text) || text.length > 100000) return { ok: false, error: "Dit is geen geldige opdracht voor de AH-bot." };
-  // Elk verzoek maar een keer starten, ook als Smulmul in meer tabbladen open staat.
-  if (starting.has(id)) return { ok: true, duplicate: true };
-  starting.add(id);
-  const { botStarted = [] } = await chrome.storage.local.get("botStarted");
-  if (botStarted.includes(id)) return { ok: true, duplicate: true };
-  await chrome.storage.local.set({ botStarted: [...botStarted, id].slice(-20) });
-  const result = await native({ cmd: "start", id, text });
-  if (!result.ok) { starting.delete(id); await chrome.storage.local.set({ botStarted: botStarted.slice(-20) }); }
-  return result;
 }
