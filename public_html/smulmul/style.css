@@ -675,3 +675,8 @@ html.popup-open .toast { opacity: 0; }
 .import-choice .btn { min-height: 76px; flex-direction: column; gap: 6px; }
 .note-box { width: 100%; box-sizing: border-box; }
 .stars { display: inline-flex; gap: 2px; color: #c98d12; }
+.choice-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.choice-count { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 16px; background: var(--soft); color: var(--muted); text-align: center; }
+.choice-count .n { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--muted); }
+.choice-count.on { background: var(--pear-soft); color: var(--pear-ink); }
+.choice-count.on .n { color: var(--pear-ink); }

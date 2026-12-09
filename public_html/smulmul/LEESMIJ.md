@@ -11,7 +11,9 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 **Drie stappen: Gerechten, Boodschappen, Bestellen.** Er is geen stap Aanvullen of voorraadfoto meer.
 
 1. **Gerechten**: dezelfde waaier als in de gewone app, voor avondeten, lunch en tussendoor. Elke ronde
-   een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites.
+   een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites. Je kiest geen
+   aantallen vooraf: de waaiers staan meteen klaar en je kiest zoveel gerechten als je wilt. Onderaan
+   staat **Je keuze**, met per soort hoeveel je hebt gekozen, voordat je naar de boodschappen gaat.
 2. **Boodschappen**: per gekozen gerecht zie je welke producten erbij horen, met plus en min. Een product
    dat bij twee gerechten hoort, staat bij het eerste; bij het tweede staat "staat al bij...". Olie,
    kruiden en wat waarschijnlijk in huis is, staan grijs met **Erbij**. Daaronder **Zelf erbij**: zoeken
