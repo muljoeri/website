@@ -66,15 +66,19 @@ recepten. Zoeken naar nieuwe recepten gaat altijd voor het koppelen van echte re
 gerechten (`linkJobs`), zodat de nieuwe recepten zo snel mogelijk binnen zijn. Houd de app open terwijl
 je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
 
-**Recept bekijken.** Tik in de waaier of in de boodschappenlijst op de foto, de naam of *Recept bekijken*
+**Recept bekijken.** Tik in de waaier of in de boodschappenlijst op de foto, de naam of de knop *Recept*
 van een gerecht; *Terug* brengt je weer op dezelfde plek. Een recept staat altijd in dezelfde vorm:
-kop (foto, soort, personen, tijd), **Ingrediënten**, **Bereiding** in genummerde stappen,
+kop (foto, soort, personen, tijd), **Ingrediënten** beknopt als in een kookboek (één regel per product,
+zoals "400 g kikkererwten" of "halve citroen", met alleen bij een vega-vervanging "in plaats van ..."),
+**Bereiding** in genummerde stappen,
 **Voedingswaarden per portie** (energie, eiwit, koolhydraten waarvan suikers, vet waarvan verzadigd,
 vezels, zout) en jullie oordeel. De voedingswaarden schat Claude (snel model) de eerste keer dat je een
 recept opent, op basis van de ingrediënten; dat wordt bewaard (`recipeNutrition`) en opnieuw geschat als
 de ingrediënten veranderen (vega-versie, lichtere variant). Heeft een recept maar een korte bereiding (de
 ingebouwde recepten), dan schrijft Claude die in dezelfde vraag uit in duidelijke stappen. Zonder
 API-sleutel zie je de bereiding zoals die is en geen voedingswaarden.
+Een recept noemt niet of iets al in huis is, en toont geen gezondheidslabels: die staan alleen in de
+boodschappenlijst, waar je ze koopt. De lijst blijft wel overslaan wat jullie waarschijnlijk al hebben.
 
 **Receptenboek** (tabblad Recepten):
 - favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
