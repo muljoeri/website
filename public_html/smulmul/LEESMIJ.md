@@ -8,7 +8,7 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 
 ## Wat is anders dan in de gewone app
 
-**Drie stappen: Gerechten, Boodschappen, Bestellen.** Er is geen stap Aanvullen of voorraadfoto meer.
+**Vier stappen: Gerechten, Boodschappen, Bestellen, Koken.** Er is geen stap Aanvullen of voorraadfoto meer.
 
 1. **Gerechten**: dezelfde waaier als in de gewone app, voor avondeten, lunch en tussendoor. Elke ronde
    een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites. Je kiest geen
@@ -23,7 +23,18 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 3. **Bestellen**: Claude in Chrome vult je mandje bij AH. Nieuw in de opdracht:
    - kies de bonusvariant als die even goed past (nooit een ander soort product vanwege de bonus);
    - bij acties als 1+1 gratis of 2e halve prijs aanvullen tot de actie, alleen bij houdbare producten;
-   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen.
+   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen;
+   - **liefst biologisch** (voedingswens) is een voorkeur, geen eis: Claude kiest de biologische variant
+     als die er is, ook als de gewone in de bonus is, en anders de gewone;
+   - **bonus die je misschien mist**: zag Claude een vergelijkbare variant in de bonus die hij niet nam
+     (bijvoorbeeld de gewone variant omdat jullie biologisch willen), of een half benutte actie, dan laat
+     hij het mandje zoals het is en zet hij die in de klaar-link (`&bonus=product: bonus (wat je koos) | ...`).
+     De app laat ze zien in de melding *Claude is klaar* en bij Bestellen, vóór je het mandje inleest.
+
+4. **Koken**: de gerechten van deze week, per soort, met de knop **Recept**. Na het afronden van je
+   bestelling ga je hier vanzelf heen. Vink een gerecht af met **Gekookt** (wat je gebruikte, gaat uit
+   de voorraad) en geef een duimpje; daar leert de app van. Vóór de bestelling zie je hier de gerechten
+   die je nu hebt gekozen. De lijst blijft staan tot je volgende bestelling (`lastMeals`, met `cooked`).
 
 **Vega-versie in plaats van vlees of vis.** Gerechten met vlees of vis staan er meteen als vega-versie:
 kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische spekreepjes, vis tofu.
@@ -47,6 +58,23 @@ versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; 
 het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus telt alleen in de week
 (vanaf maandag) waarin hij is gezien.
 
+**Sneller nieuwe recepten.** Zodra je naar Boodschappen gaat, zoekt Claude op de achtergrond alvast
+nieuwe recepten voor de volgende ronde (`refillOnline`), aangevuld tot dezelfde voorraad die de waaier
+anders zelf zou zoeken: het kost dus niet meer. De volgende keer staat de waaier meteen vol nieuwe
+recepten. Zoeken naar nieuwe recepten gaat altijd voor het koppelen van echte recepten aan bekende
+gerechten (`linkJobs`), zodat de nieuwe recepten zo snel mogelijk binnen zijn. Houd de app open terwijl
+je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
+
+**Recept bekijken.** Tik in de waaier of in de boodschappenlijst op de foto, de naam of *Recept bekijken*
+van een gerecht; *Terug* brengt je weer op dezelfde plek. Een recept staat altijd in dezelfde vorm:
+kop (foto, soort, personen, tijd), **Ingrediënten**, **Bereiding** in genummerde stappen,
+**Voedingswaarden per portie** (energie, eiwit, koolhydraten waarvan suikers, vet waarvan verzadigd,
+vezels, zout) en jullie oordeel. De voedingswaarden schat Claude (snel model) de eerste keer dat je een
+recept opent, op basis van de ingrediënten; dat wordt bewaard (`recipeNutrition`) en opnieuw geschat als
+de ingrediënten veranderen (vega-versie, lichtere variant). Heeft een recept maar een korte bereiding (de
+ingebouwde recepten), dan schrijft Claude die in dezelfde vraag uit in duidelijke stappen. Zonder
+API-sleutel zie je de bereiding zoals die is en geen voedingswaarden.
+
 **Receptenboek** (tabblad Recepten):
 - favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
 - filters op soort gerecht, **seizoen** en **keuken**. Het seizoen leidt de app af uit de ingrediënten
@@ -61,7 +89,7 @@ het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus tel
 Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals` (recepten waarvan
 jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
 weg te halen als je een gerecht niet meer kiest), `recipeNotes`, `healthSwaps` (gekozen lichtere
-varianten) en `healthTips`.
+varianten), `healthTips` en `recipeNutrition` (geschatte voedingswaarden en uitgeschreven bereiding).
 
 De service worker ruimt alleen zijn eigen caches op (`smulmul-...`); die van de gewone app doet
 hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.
