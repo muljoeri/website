@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "4";
+const APP_VERSION = "5";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1931,7 +1931,7 @@ function fanBlock(meal) {
         ${ids.map((id) => dishCard(recipeById(id), p.picked.includes(id))).join("")}
         <article class="dish more">
           <div class="popup-icon">${icon("refresh-cw")}</div>
-          <p class="small">Niets van je gading?</p>
+          <p class="small">Zit er niets lekkers bij?</p>
           <button type="button" class="btn small block" data-action="dish-more" data-id="${meal}">Meer gerechten</button>
           ${canSearchOnline() ? `<button type="button" class="btn small block primary" data-action="dish-online" data-id="${meal}" ${ui.searching[meal] ? "disabled" : ""}>
             ${ui.searching[meal] ? `<span class="spinner"></span> Zoeken...` : `${icon("book-open", "inline")} Zoek online recepten`}</button>`
