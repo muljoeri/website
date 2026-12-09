@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "8";
+const APP_VERSION = "9";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -51,6 +51,7 @@ const defaultState = () => ({
   orderSort: "afdeling", // volgorde in het bestelscherm: "afdeling" of "az" (per apparaat)
   usualKind: {},    // id -> "vaak" | "af": eigen indeling van de vaste lijst (anders de standaard per afdeling)
   agentSent: 0,     // wanneer deze telefoon de opdracht naar Claude stuurde (per apparaat)
+  agentVia: "",     // hoe: "" (Claude in Chrome), "bot" (startknop) of "bot-copy" (gekopieerd voor de bot)
   agentDone: null,  // melding van Claude dat het mandje klaar is: { id, at, added, skipped, stopped } (gedeeld)
   cartSync: null,    // AH-mandje uitlezen via de extensie op een computer: { bridge, request, status, result }
   pushKey: null,    // sleutels voor meldingen van het huishouden: { pub, d, x, y } (gedeeld)
@@ -1796,9 +1797,15 @@ function renderBestellen() {
   const link = open.length ? claudeLink(agentText(store)) : null;
   const finishLabel = canRead ? "Mandje inlezen en afronden" : "Bestelling afronden";
   const st = (n) => (phase > n ? "done" : phase === n ? "active" : "todo");
+  const via = sent ? state.agentVia || "" : "";
   const nodes = [
-    ["send", "Opdracht naar Claude", sent ? `Verstuurd om ${time(sent)}` : `${open.length} producten, in Chrome op je computer`, st(1)],
-    ["sparkles", `Claude vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done)) : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
+    ["send", via ? "Opdracht voor de AH-bot" : "Opdracht naar Claude",
+      !sent ? `${open.length} producten, in Chrome op je computer`
+        : via === "bot-copy" ? `Gekopieerd om ${time(sent)}. Plak hem in de Claude-app, in de sessie die op je computer in de map van de bot draait.`
+        : via === "bot" ? `Gestart om ${time(sent)} op je computer` : `Verstuurd om ${time(sent)}`, st(1)],
+    ["sparkles", `${via ? "De AH-bot" : "Claude"} vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done))
+      : via === "bot-copy" ? "Zodra je de opdracht hebt geplakt, start Claude de bot. Je krijgt een melding als hij klaar is."
+      : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
     ["shopping-basket", canRead ? "Nakijken, inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? (ui.cartRead ? "Je ziet wat erin ligt en wat je vervangt" : "Is je bestelling compleet? Lees dan je mandje in.") : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
   ];
   const openBtn = (cls, label) => `<a class="btn ${cls}" href="${esc(link || "https://claude.ai/new")}" target="_blank" rel="noopener" data-action="open-claude">${label}</a>`;
@@ -1810,6 +1817,9 @@ function renderBestellen() {
     bar = "";
   } else if (phase === 1) {
     bar = bottomBar(openBtn("primary", `${icon("sparkles")} Open in Claude`));
+  } else if (phase === 2 && via) {
+    bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">De bot is klaar</button>
+      <button type="button" class="btn" data-action="${via === "bot" ? "start-bot" : "copy-bot"}">${via === "bot" ? "Opnieuw starten" : "Opnieuw kopiëren"}</button>`);
   } else if (phase === 2) {
     bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">Claude is klaar</button>${openBtn("", "Naar Claude")}`);
   } else {
@@ -3915,6 +3925,7 @@ document.addEventListener("click", async (ev) => {
       askNotifications();
       toast(prefilled ? "Opdracht gekopieerd. Staat hij niet in Claude? Lang drukken en Plakken." : "Opdracht gekopieerd. Plak hem in Claude: lang drukken en Plakken.");
       state.agentSent = Date.now();
+      state.agentVia = "";
       break;
     }
     case "start-bot":
@@ -3930,6 +3941,7 @@ document.addEventListener("click", async (ev) => {
         toast("De AH-bot start op je computer. Gebeurt er niets? Installeer eerst de startknop.");
       } else toast("Opdracht voor de bot gekopieerd. Plak hem in je Claude-sessie op de computer.");
       state.agentSent = Date.now();
+      state.agentVia = action === "start-bot" ? "bot" : "bot-copy";
       break;
     }
     case "copy-agent":
@@ -3945,6 +3957,7 @@ document.addEventListener("click", async (ev) => {
         catch { toast("Kopiëren lukte niet"); return; }
       }
       state.agentSent = Date.now();
+      state.agentVia = "";
       break;
     }
     case "agent-manual-done":
