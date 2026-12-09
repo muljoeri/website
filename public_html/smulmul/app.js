@@ -1,6 +1,6 @@
 import {
   CATEGORIES, PRODUCTS, PRODUCT_BY_ID, STORES, DIETS, STARTER_IDS,
-  estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH,
+  estimatePrice, dietConflicts, preferredAlternative, healthFlags, DEFAULT_HEALTH, HEALTH_SWAPS,
   storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "2";
+const APP_VERSION = "3";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -66,6 +66,8 @@ const defaultState = () => ({
   originals: [],    // recept-ids waarvan jullie het origineel met vlees of vis willen (gedeeld)
   mealAdded: {},    // id -> aantal dat de app voor de gekozen gerechten op de lijst zette (gedeeld)
   recipeNotes: {},  // recept-id -> opmerking, bijv. "minder pittig" (gedeeld)
+  healthSwaps: {},  // product-id -> gezondere variant, of hetzelfde id als jullie het origineel houden (gedeeld)
+  healthTips: true, // gezondere varianten voorstellen bij Boodschappen (gedeeld)
 });
 
 function load() {
@@ -176,7 +178,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -1221,7 +1223,11 @@ function dishGroup(r, owner) {
     const id = ing.id;
     const first = owner.get(id);
     if (!first) owner.set(id, r.name);
-    const amount = [ing.amount, ing.swappedFrom ? `in plaats van ${item(ing.swappedFrom).name.toLowerCase()}` : ""].filter(Boolean).map(esc).join(" · ");
+    const amount = [
+      esc(ing.amount || ""),
+      ing.swappedFrom ? esc(`in plaats van ${item(ing.swappedFrom).name.toLowerCase()}`) : "",
+      ing.healthFrom ? `<span class="health-from">${icon("leaf", "inline")} lichter dan ${esc(item(ing.healthFrom).name.toLowerCase())}</span> <button type="button" class="link-btn small" data-action="health-undo" data-id="${esc(ing.healthFrom)}">terug</button>` : "",
+    ].filter(Boolean).join(" · ");
     const qty = state.cart[id] || 0;
     if (first) return lijstRow(id, `${amount ? amount + " · " : ""}staat al bij ${esc(first)}`, qty ? `<span class="qty-note">${qty}x</span>` : "", "also");
     if (qty) return lijstRow(id, amount || esc(item(id).unit), qtyCtl("cart", id, qty));
@@ -1269,6 +1275,7 @@ function renderLijst() {
         <div class="chips">${quick.map((id) => `<button type="button" class="chip" data-action="cart-add" data-id="${esc(id)}" data-qty="${state.usual[id] || defaultQty(id)}">${icon("plus", "inline")} ${esc(item(id).name)}</button>`).join("")}</div>` : ""}
       ${extra.length ? `<div class="rows compact" style="margin-top:10px">${extra.map((id) => lijstRow(id, esc(item(id).unit), qtyCtl("cart", id, state.cart[id]))).join("")}</div>` : ""}
     </section>
+    ${healthTipsCard([...ids, ...inDish])}
     ${ids.length ? healthSummary(ids) : ""}
     ${bottomBar(`<div class="bar-total"><strong>${ids.length}</strong> ${ids.length === 1 ? "product" : "producten"}${estimate != null ? `<span class="muted">ca. ${euro(estimate)}</span>` : ""}</div>
       <button type="button" class="btn primary" data-action="goto" data-id="bestellen" ${ids.length ? "" : "disabled"}>Bestellen</button>`)}`;
@@ -1993,7 +2000,9 @@ function buildDeck(meal, skip = [], count) {
   const opts = { seed: p.seed, skip, count: n };
   const real = (r) => isOnline(r) || !!r.image?.src;
   const known = rankRecipes(pool.filter((r) => isKnown(r)), meal, t, opts);
-  const fresh = rankRecipes(pool.filter((r) => !isKnown(r) && !isDisliked(r)), meal, t, { ...opts, bonus: (r) => (real(r) ? 100 : 0) });
+  let fresh = rankRecipes(pool.filter((r) => !isKnown(r) && !isDisliked(r)), meal, t, { ...opts, count: 999, bonus: (r) => (real(r) ? 100 : 0) });
+  // Vlees- en visgerechten (als vega-versie) en vegetarische gerechten om en om, zodat je van allebei genoeg ziet.
+  if (meatMix(meal)) fresh = mixMeat(fresh);
   const share = Math.min(known.length, Math.max(2, Math.round(n / 3)));
   const out = [];
   let k = 0;
@@ -2005,6 +2014,18 @@ function buildDeck(meal, skip = [], count) {
   }
   while (out.length < n && k < known.length) out.push(known[k++]);
   return out.map((r) => r.id);
+}
+
+function mixMeat(list) {
+  const meat = list.filter((r) => r.vega || r.meaty);
+  const veg = list.filter((r) => !(r.vega || r.meaty));
+  const out = [];
+  let m = list[0] && (list[0].vega || list[0].meaty);
+  while (meat.length || veg.length) {
+    out.push((m && meat.length) || !veg.length ? meat.shift() : veg.shift());
+    m = !m;
+  }
+  return out;
 }
 
 // Leren van deze ronde: gekozen gerechten tellen positief, overgeslagen (wel bekeken) heel licht negatief.
@@ -2034,7 +2055,7 @@ async function suggestMore(meal) {
     const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
     const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
     const avoid = allRecipes().filter((r) => (r.meal || "avond") === meal).map((r) => r.name).slice(0, 80);
-    const out = await suggestRecipes(state.apiKey, { meal, count: 4, likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+    const out = await suggestRecipes(state.apiKey, { meal, count: 4, likes: searchLikes(likes, meal), dislikes, avoid, diets: searchDiets(meal), household: state.household, meatMix: meatMix(meal) });
     const added = [];
     for (const g of out.slice(0, 6)) {
       const ingredients = [];
@@ -2166,7 +2187,7 @@ async function runSearchJob(job, retried = false) {
       const likes = [...new Set([...t.base, ...weights.filter(([, w]) => w > 1).slice(0, 5).map(([k]) => k)])].map((k) => TASTE_LABEL[k] || k);
       const dislikes = weights.filter(([, w]) => w < -1).slice(-4).map(([k]) => TASTE_LABEL[k] || k);
       const avoid = allRecipes().filter((r) => isOnline(r) && (r.meal || "avond") === meal).map((r) => r.url).slice(-60);
-      const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, toolSites: chosenSites(), likes, dislikes, avoid, diets: dietLabels(), household: state.household });
+      const { recipes, seen } = await findOnlineRecipes(state.apiKey, { meal, count, sites, toolSites: chosenSites(), likes: searchLikes(likes, meal), dislikes, avoid, diets: searchDiets(meal), household: state.household, meatMix: meatMix(meal) });
       added = checkOnline(meal, recipes.slice(0, count + 1), seen, chosenSites());
       state.recipes.push(...added);
       recipeMemo = null;
@@ -2617,6 +2638,7 @@ function renderSettings() {
         <div class="seg"><button type="button" class="${vegaSwapOn() ? "on" : ""}" data-action="vega-swap" data-id="on">Aan</button><button type="button" class="${vegaSwapOn() ? "" : "on"}" data-action="vega-swap" data-id="off">Uit</button></div></div>
       <p class="small muted">Kip wordt bijvoorbeeld vegetarische kipstukjes, gehakt vegetarisch gehakt en vis tofu. Per gerecht zet je het origineel terug.${dietIsVega() ? " Jullie voedingswens is vegetarisch: dan is het altijd de vega-versie." : ""}</p>
     </div>
+    ${healthSettings()}
     <div class="card">
       <h3>Vaak gekocht</h3>
       <p class="small muted">Deze producten staan bij Boodschappen onder Zelf erbij klaar om met één tik toe te voegen.</p>
@@ -2726,13 +2748,18 @@ function sharingCard() {
 
 function allRecipes() {
   const std = STANDARD_RECIPES.filter((r) => !state.hiddenRecipes.includes(r.id)).map((r) => adaptRecipe(r, state.diets));
-  return [...std, ...state.recipes.map((r) => ({ ...r, own: true }))].map(toVega);
+  return [...std, ...state.recipes.map((r) => ({ ...r, own: true }))].map(toVega).map(toHealthy);
 }
 
 /* ---------- Vega-versie: vlees en vis vervangen ---------- */
 
 const dietIsVega = () => (state.diets || []).some((d) => d === "vega" || d === "vegan");
 const vegaSwapOn = () => state.vegaSwap !== false;
+// De app maakt zelf vega-versies, dus bij avondeten en lunch mogen er ook gerechten met vlees of vis in de waaier.
+const meatMix = (meal) => meal !== "tussendoor" && (dietIsVega() || vegaSwapOn());
+// Voedingswensen voor het zoeken: "vegetarisch" laten we weg, want vlees en vis vervangt de app zelf.
+const searchDiets = (meal) => allDiets().filter((d) => state.diets.includes(d.id) && !(meatMix(meal) && d.id === "vega")).map((d) => d.label);
+const searchLikes = (likes, meal) => (meatMix(meal) ? likes.filter((l) => l !== TASTE_LABEL.vega) : likes);
 // Eigen producten (uit online recepten) herkennen aan de naam.
 const MEAT_NAMES = [
   [/(^|[\s-])(kip|kippen|kalkoen)/, "vega-kipstukjes"],
@@ -2787,6 +2814,67 @@ function vegaLine(r) {
   if (r.meaty) return `<div class="vega-line"><span class="small muted">Origineel met vlees of vis</span>
       <button type="button" class="link-btn small" data-action="vega-back" data-id="${esc(r.id)}">Vega-versie</button></div>`;
   return "";
+}
+
+/* ---------- Gezonder kiezen: lichtere varianten ---------- */
+
+const healthTipsOn = () => state.healthTips !== false;
+// Gezondere varianten voor een product die bij jullie voedingswensen passen.
+function healthOptions(id) {
+  return (HEALTH_SWAPS[id] || []).filter(([to]) => PRODUCT_BY_ID[to] && !dietConflicts(PRODUCT_BY_ID[to], state.diets).length);
+}
+// Een gekozen gezondere variant geldt voor alle gerechten (ing.healthFrom = het oorspronkelijke product).
+function toHealthy(r) {
+  const map = state.healthSwaps || {};
+  if (!Object.keys(map).length) return r;
+  let changed = false;
+  const ingredients = [];
+  for (const ing of r.ingredients || []) {
+    const to = map[ing.id];
+    const id = to && to !== ing.id && PRODUCT_BY_ID[to] ? to : ing.id;
+    if (id !== ing.id) changed = true;
+    const ex = ingredients.find((x) => x.id === id);
+    if (ex) { ex.amount = [ex.amount, ing.amount].filter(Boolean).join(" + "); continue; }
+    ingredients.push(id !== ing.id ? { ...ing, id, healthFrom: ing.id } : ing);
+  }
+  return changed ? { ...r, ingredients } : r;
+}
+// Producten op de lijst (of in de gekozen gerechten) met een gezondere variant waar jullie nog niets over kozen.
+function healthTipIds(ids) {
+  if (!healthTipsOn()) return [];
+  const map = state.healthSwaps || {};
+  return [...new Set(ids)].filter((id) => map[id] !== id && !(map[id] && !state.cart[id]) && healthOptions(id).length);
+}
+function healthTipsCard(ids) {
+  const tips = healthTipIds(ids);
+  if (!tips.length) return "";
+  return `
+    <section class="card dish-group tint-mint health-tips">
+      <h3>${icon("leaf", "inline")} Gezonder kiezen</h3>
+      <p class="small muted">Tik op een lichtere variant om te wisselen. De app onthoudt je keuze en gebruikt die voortaan in alle gerechten.</p>
+      <div class="rows compact">${tips.map((id) => `
+        <div class="row prod-row health-tip">
+          ${productThumb(id)}
+          <div class="info">
+            <div class="name">${esc(prodName(id))}</div>
+            <div class="chips">${healthOptions(id).map(([to, why]) => `<button type="button" class="chip" data-action="health-swap" data-id="${esc(id)}" data-to="${esc(to)}">${icon("leaf", "inline")} ${esc(item(to).name)} <span class="muted">· ${esc(why)}</span></button>`).join("")}</div>
+          </div>
+          <button type="button" class="link-btn small" data-action="health-keep" data-id="${esc(id)}">Zo laten</button>
+        </div>`).join("")}</div>
+    </section>`;
+}
+function healthSettings() {
+  const entries = Object.entries(state.healthSwaps || {}).filter(([from]) => item(from)?.name);
+  return `
+    <div class="card tint-mint">
+      <h3>Gezonder kiezen</h3>
+      <div class="toggle-row"><span class="small">Lichtere varianten voorstellen bij Boodschappen, zoals slagroom light of cottage cheese</span>
+        <div class="seg"><button type="button" class="${healthTipsOn() ? "on" : ""}" data-action="health-tips" data-id="on">Aan</button><button type="button" class="${healthTipsOn() ? "" : "on"}" data-action="health-tips" data-id="off">Uit</button></div></div>
+      ${entries.length ? `<div class="rows compact" style="margin-top:8px">${entries.map(([from, to]) => `
+        <div class="row"><div class="info"><div class="name">${esc(item(from).name)}</div>
+          <div class="meta">${to === from ? "origineel houden" : `wordt ${esc(item(to).name.toLowerCase())}`}</div></div>
+          <button type="button" class="btn small ghost" data-action="health-undo" data-id="${esc(from)}">Terugzetten</button></div>`).join("")}</div>` : ""}
+    </div>`;
 }
 
 function currentRecipe() {
@@ -2950,7 +3038,8 @@ function renderRecipeDetail(r) {
     const badge = st.status === "huis"
       ? `<span class="badge good">in huis</span> <span class="small muted">${esc(ageText(st.entry))}</span>`
       : st.status === "lijst" ? `<span class="badge sky">op de lijst</span>` : `<span class="badge warn">nodig</span>`;
-    const swapped = ing.swappedFrom ? ` · in plaats van ${esc(item(ing.swappedFrom).name.toLowerCase())}` : "";
+    const swapped = (ing.swappedFrom ? ` · in plaats van ${esc(item(ing.swappedFrom).name.toLowerCase())}` : "") +
+      (ing.healthFrom ? ` · lichter dan ${esc(item(ing.healthFrom).name.toLowerCase())}` : "");
     return `
       <div class="row ${st.status === "huis" ? "" : ""}">
         <div class="info">
@@ -3472,6 +3561,34 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "vega-swap": state.vegaSwap = id === "on"; recipeMemo = null; syncMealsToCart(); break;
+    case "health-swap": {
+      const to = el.dataset.to;
+      if (!PRODUCT_BY_ID[to]) break;
+      state.healthSwaps = { ...(state.healthSwaps || {}), [id]: to };
+      // Wat al op de lijst stond, schuift mee naar de lichtere variant.
+      if (state.cart[id]) {
+        state.cart[to] = Math.max(state.cart[to] || 0, state.cart[id]);
+        if (state.mealAdded && id in state.mealAdded) { state.mealAdded = { ...state.mealAdded, [to]: state.cart[to] }; delete state.mealAdded[id]; }
+        delete state.cart[id]; delete state.checked[id];
+      }
+      recipeMemo = null; syncMealsToCart();
+      toast(`${item(to).name} in plaats van ${item(id).name.toLowerCase()}. Dat onthoudt de app.`);
+      break;
+    }
+    case "health-keep":
+      state.healthSwaps = { ...(state.healthSwaps || {}), [id]: id };
+      toast(`${item(id).name} blijft zo`);
+      break;
+    case "health-undo": {
+      const to = (state.healthSwaps || {})[id];
+      const next = { ...(state.healthSwaps || {}) };
+      delete next[id];
+      state.healthSwaps = next;
+      recipeMemo = null; syncMealsToCart();
+      if (to && to !== id) toast(`${item(id).name} weer in plaats van ${item(to).name.toLowerCase()}`);
+      break;
+    }
+    case "health-tips": state.healthTips = id === "on"; break;
     case "vega-original":
     case "vega-back":
       state.originals = action === "vega-original" ? [...new Set([...(state.originals || []), id])] : (state.originals || []).filter((x) => x !== id);
