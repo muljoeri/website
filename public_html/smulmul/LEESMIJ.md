@@ -23,7 +23,13 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 3. **Bestellen**: Claude in Chrome vult je mandje bij AH. Nieuw in de opdracht:
    - kies de bonusvariant als die even goed past (nooit een ander soort product vanwege de bonus);
    - bij acties als 1+1 gratis of 2e halve prijs aanvullen tot de actie, alleen bij houdbare producten;
-   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen.
+   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen;
+   - **liefst biologisch** (voedingswens) is een voorkeur, geen eis: Claude kiest de biologische variant
+     als die er is, ook als de gewone in de bonus is, en anders de gewone;
+   - **bonus die je misschien mist**: zag Claude een vergelijkbare variant in de bonus die hij niet nam
+     (bijvoorbeeld de gewone variant omdat jullie biologisch willen), of een half benutte actie, dan laat
+     hij het mandje zoals het is en zet hij die in de klaar-link (`&bonus=product: bonus (wat je koos) | ...`).
+     De app laat ze zien in de melding *Claude is klaar* en bij Bestellen, vóór je het mandje inleest.
 
 **Vega-versie in plaats van vlees of vis.** Gerechten met vlees of vis staan er meteen als vega-versie:
 kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische spekreepjes, vis tofu.

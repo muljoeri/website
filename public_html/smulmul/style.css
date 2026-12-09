@@ -701,3 +701,10 @@ h4.dish-open:hover, h3.dish-open:hover { text-decoration: underline; }
 .nutri tr.sub th, .nutri tr.sub td { font-weight: 400; color: var(--muted, inherit); padding-left: 14px; font-size: 14px; }
 .nutri tr.sub td { padding-left: 0; }
 .recipe-steps li { margin-bottom: 8px; line-height: 1.45; }
+
+/* Bonus die je misschien mist (van Claude) */
+.bonus-tips { text-align: left; background: var(--butter); border-radius: 16px; padding: 12px 14px; margin: 12px 0; }
+.bonus-tips h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+.bonus-tips ul { margin: 6px 0 0; padding-left: 18px; }
+.bonus-tips li { margin: 4px 0; font-size: 14px; line-height: 1.4; }
+.popup .bonus-tips { max-height: 40vh; overflow: auto; }
