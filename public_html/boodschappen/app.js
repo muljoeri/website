@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "39";
+const APP_VERSION = "40";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -2267,6 +2267,8 @@ function onExtCart(msg) {
     name: String(i.name || "").slice(0, 120),
     qty: Math.max(1, Math.min(99, Number(i.qty) || 1)),
     unit: String(i.unit || "").slice(0, 40),
+    ...(/^https:\/\//.test(i.image || "") ? { image: String(i.image).slice(0, 500) } : {}),
+    ...(i.bonus ? { bonus: String(i.bonus).slice(0, 40) } : {}),
   }));
   const warn = msg.ok && msg.total != null && msg.total !== msg.counted ? `AH toont ${msg.total} stuks in je mandje, gelezen zijn er ${msg.counted}.` : "";
   setCartSync({

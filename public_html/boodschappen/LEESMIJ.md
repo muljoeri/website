@@ -1,5 +1,9 @@
 # Mulschappen (boodschappen-app)
 
+Er is ook een tweede versie, ingericht voor Albert Heijn: **Mulschappen AH** in `../mulschappen-ah/`
+(zie de LEESMIJ daar). Beide apps delen dezelfde gegevens. Deze app ruimt bij een update alleen zijn
+eigen caches op (`boodschappen-...`), zodat de twee apps elkaar niet storen.
+
 Een web-app (werkt op telefoon en computer, ook "toevoegen aan beginscherm") voor:
 
 1. **Gerechten**: eerst vraagt de app hoe de gerechten van vorige keer waren (duim omhoog of omlaag).

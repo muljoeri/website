@@ -1,0 +1,53 @@
+# Mulschappen AH
+
+Een tweede versie van Mulschappen, ingericht voor bestellen bij **Albert Heijn**. De gewone app
+(`../boodschappen/`) blijft zoals hij is. Beide apps gebruiken dezelfde gegevens: dezelfde opslag op je
+toestel en hetzelfde gedeelde huishouden. Wat je in de ene app kiest of beoordeelt, zie je in de andere.
+
+Adres: https://muljoeri.github.io/website/public_html/mulschappen-ah/
+
+## Wat is anders dan in de gewone app
+
+**Drie stappen: Gerechten, Boodschappen, Bestellen.** Er is geen stap Aanvullen of voorraadfoto meer.
+
+1. **Gerechten**: dezelfde waaier als in de gewone app, voor avondeten, lunch en tussendoor. Elke ronde
+   een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites.
+2. **Boodschappen**: per gekozen gerecht zie je welke producten erbij horen, met plus en min. Een product
+   dat bij twee gerechten hoort, staat bij het eerste; bij het tweede staat "staat al bij...". Olie,
+   kruiden en wat waarschijnlijk in huis is, staan grijs met **Erbij**. Daaronder **Zelf erbij**: zoeken
+   en vaak gekochte producten met één tik.
+   Bij producten met een bekend AH-product zie je de AH-naam, de **productfoto** en, als die deze week
+   bij het inlezen van je mandje stond, de **bonus**.
+3. **Bestellen**: Claude in Chrome vult je mandje bij AH. Nieuw in de opdracht:
+   - kies de bonusvariant als die even goed past (nooit een ander soort product vanwege de bonus);
+   - bij acties als 1+1 gratis of 2e halve prijs aanvullen tot de actie, alleen bij houdbare producten;
+   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen.
+
+**Vega-versie in plaats van vlees of vis.** Gerechten met vlees of vis staan er meteen als vega-versie:
+kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische spekreepjes, vis tofu.
+Per gerecht zet je het origineel terug (onthouden voor de volgende keer). Uitzetten kan bij Instellingen.
+Is jullie voedingswens vegetarisch, dan is het altijd de vega-versie. De vervanging staat in `toVega`
+en `vegaFor` in `app.js`; voor producten uit online recepten kijkt de app naar de naam.
+
+**Productfoto's.** Na het bestellen lees je je mandje in (Chrome-extensie *Mulschappen koppeling*, vanaf
+versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; de app bewaart die bij
+het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus telt alleen in de week
+(vanaf maandag) waarin hij is gezien.
+
+**Receptenboek** (tabblad Recepten):
+- favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
+- filters op soort gerecht, **seizoen** en **keuken**. Het seizoen leidt de app af uit de ingrediënten
+  (bijv. pompoen en boerenkool: herfst en winter) en kenmerken; zonder duidelijk seizoen: hele jaar;
+- toevoegen **via link** of met een **foto van een kookboekpagina** (twee aparte knoppen), of zelf schrijven;
+- bij elk recept: duimpje omhoog of omlaag, een opmerking voor de volgende keer en **Deze week maken**.
+
+**Eerste keer openen**: alleen inloggen, personen, voedingswensen en smaak. De winkel is altijd AH.
+
+## Gedeelde gegevens
+
+Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals` (recepten waarvan
+jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
+weg te halen als je een gerecht niet meer kiest) en `recipeNotes`.
+
+De service worker ruimt alleen zijn eigen caches op (`mulschappen-ah-...`); die van de gewone app doet
+hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mulschappen koppeling",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Leest je winkelmandje op ah.nl uit voor Mulschappen, alleen als jij daarom vraagt, en stuurt de melding als Claude klaar is. Bestelt en betaalt niets.",
   "permissions": ["storage"],
   "host_permissions": [
