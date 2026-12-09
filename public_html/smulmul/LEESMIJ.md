@@ -17,7 +17,8 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 2. **Boodschappen**: per gekozen gerecht zie je welke producten erbij horen, met plus en min. Een product
    dat bij twee gerechten hoort, staat bij het eerste; bij het tweede staat "staat al bij...". Olie,
    kruiden en wat waarschijnlijk in huis is, staan grijs met **Erbij**. Daaronder **Zelf erbij**: zoeken
-   en vaak gekochte producten met één tik.
+   en vaak gekochte producten met één tik. Wat bij de vorige bestelling niet in je mandje lag (niet
+   gevonden of niet leverbaar), gaat niet mee naar de nieuwe lijst: die begint leeg.
    Bij producten met een bekend AH-product zie je de AH-naam, de **productfoto** en, als die deze week
    bij het inlezen van je mandje stond, de **bonus**.
 3. **Bestellen**: Claude in Chrome vult je mandje bij AH. Nieuw in de opdracht:

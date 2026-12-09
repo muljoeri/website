@@ -691,8 +691,8 @@ html.popup-open .toast { opacity: 0; }
 /* Recept openen vanuit waaier en lijst */
 .dish-open { cursor: pointer; }
 h4.dish-open:hover, h3.dish-open:hover { text-decoration: underline; }
-.dish-recipe { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 8px; }
-.dish-head .link-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px; padding: 0; }
+.dish-recipe { margin-top: 6px; }
+.dish-recipe-btn { margin: 2px 0 6px; }
 
 /* Voedingswaarden per portie */
 .nutri { width: 100%; border-collapse: collapse; font-size: 15px; margin: 4px 0 10px; }
