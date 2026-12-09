@@ -708,3 +708,11 @@ h4.dish-open:hover, h3.dish-open:hover { text-decoration: underline; }
 .bonus-tips ul { margin: 6px 0 0; padding-left: 18px; }
 .bonus-tips li { margin: 4px 0; font-size: 14px; line-height: 1.4; }
 .popup .bonus-tips { max-height: 40vh; overflow: auto; }
+
+/* Koken */
+.cook-row { align-items: flex-start; }
+.cook-row .photo.thumb { flex: 0 0 64px; width: 64px; }
+.cook-row .name { cursor: pointer; }
+.cook-row.done .name { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .75; }
+.cook-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.cook-actions .rate-btns { display: inline-flex; gap: 6px; }

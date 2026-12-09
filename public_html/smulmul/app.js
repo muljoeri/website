@@ -913,6 +913,7 @@ const STEPS = [
   ["gerechten", "Gerechten", "utensils"],
   ["lijst", "Boodschappen", "clipboard-list"],
   ["bestellen", "Bestellen", "shopping-cart"],
+  ["koken", "Koken", "chef-hat"],
 ];
 
 function brand() {
@@ -1693,6 +1694,59 @@ function timeline(nodes) {
         <div><div class="tl-title">${title}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div></li>`).join("")}</ol>`;
 }
 
+/* ---------- Koken: de gerechten van deze week ---------- */
+
+// Na het bestellen zijn dat de gerechten van die bestelling (lastMeals, met gekookt en oordeel);
+// daarvoor de gerechten die je nu hebt gekozen.
+function cookList() {
+  if ((state.lastMeals || []).length) return { ordered: true, items: state.lastMeals.map((m) => ({ ...m, r: recipeById(m.id) })) };
+  return { ordered: false, items: (state.mealPlan?.picked || []).map((id) => ({ id, r: recipeById(id) })).filter((x) => x.r).map((x) => ({ ...x, name: x.r.name })) };
+}
+
+function cookCard(m, ordered) {
+  const r = m.r || { id: m.id, name: m.name, meal: "avond", ingredients: [] };
+  return `
+    <div class="row cook-row ${m.cooked ? "done" : ""}">
+      <div class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button" aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r, "thumb")}</div>
+      <div class="info">
+        <div class="name dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button">${esc(r.name || m.name)}</div>
+        <div class="meta">${[r.minutes ? `${r.minutes} min` : "", r.vega ? "vega-versie" : "", m.cooked ? "gekookt" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="cook-actions">
+          ${m.r ? `<button type="button" class="btn small" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept</button>` : ""}
+          ${ordered ? `<button type="button" class="btn small ${m.cooked ? "on" : "primary"}" data-action="cook-done" data-id="${esc(m.id)}" aria-pressed="${!!m.cooked}">${icon("check", "inline")} ${m.cooked ? "Gekookt" : "Gekookt?"}</button>` : ""}
+          ${ordered && m.cooked ? `<span class="rate-btns">
+            <button type="button" class="btn small icon-btn ${m.rating === 1 ? "on" : ""}" data-action="rate" data-id="${esc(m.id)}" data-level="up" aria-label="Lekker" ${m.rating ? "disabled" : ""}>${icon("thumbs-up")}</button>
+            <button type="button" class="btn small icon-btn ${m.rating === -1 ? "on" : ""}" data-action="rate" data-id="${esc(m.id)}" data-level="down" aria-label="Niet lekker" ${m.rating ? "disabled" : ""}>${icon("thumbs-down")}</button></span>` : ""}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderKoken() {
+  const { ordered, items } = cookList();
+  if (!items.length) {
+    return `${hero("chef-hat", "Koken", "Hier staan de gerechten van deze week, met het recept erbij. Kies ze eerst bij Gerechten.")}
+      ${bottomBar(`<button type="button" class="btn primary" data-action="goto" data-id="gerechten">Gerechten kiezen</button>`)}`;
+  }
+  const done = items.filter((m) => m.cooked).length;
+  const groups = MEALS.map(([k, label, ic]) => {
+    const list = items.filter((m) => ((m.r?.meal) || "avond") === k);
+    return list.length ? `
+      <section class="card">
+        <h3>${icon(ic, "inline")} ${label} <span class="badge">${list.length}</span></h3>
+        <div class="rows">${list.map((m) => cookCard(m, ordered)).join("")}</div>
+      </section>` : "";
+  }).join("");
+  return `
+    ${hero("chef-hat", "Koken", ordered
+      ? `De gerechten van deze week. Tik op een gerecht voor het recept. ${done ? `${done} van ${items.length} gekookt.` : ""}`
+      : "De gerechten die je nu hebt gekozen. Na het afronden van je bestelling kun je ze hier afvinken als je ze hebt gekookt.")}
+    ${groups}
+    ${bottomBar(ordered
+      ? `<button type="button" class="btn primary" data-action="goto" data-id="gerechten">${icon("utensils", "inline")} Nieuwe week: gerechten kiezen</button>`
+      : `<button type="button" class="btn primary" data-action="goto" data-id="${Object.keys(state.cart).length ? "bestellen" : "gerechten"}">${Object.keys(state.cart).length ? "Naar bestellen" : "Gerechten kiezen"}</button>`)}`;
+}
+
 function renderBestellen() {
   const store = orderStore();
   const ids = orderIds();
@@ -2375,7 +2429,7 @@ function finishOrder(onlyIds = null) {
   state.step = "gerechten"; ui.photos = []; state.orderActive = null; state.agentSent = 0;
   // Gekozen gerechten: volgende keer vraagt de app hoe ze waren.
   const eaten = (state.mealPlan?.picked || []).map((id) => recipeById(id)).filter(Boolean);
-  if (eaten.length) state.lastMeals = eaten.map((r) => ({ id: r.id, name: r.name, rating: 0 }));
+  if (eaten.length) { state.lastMeals = eaten.map((r) => ({ id: r.id, name: r.name, rating: 0 })); state.step = "koken"; }
   state.mealPlan = null; ui.viewed = new Set(); ui.fanScroll = {};
   const left = Object.keys(rest).length;
   toast(`Opgeslagen. De app leert van deze bestelling.${left ? ` ${left} niet gekochte producten staan nog op je lijst.` : ""}`);
@@ -3176,7 +3230,7 @@ function renderRecipeDetail(r) {
   }).join("");
   const s = recipeSummary(r, state.pantry, state.cart);
   const steps = recipeSteps(r);
-  const backTo = ui.recipeBack ? ({ gerechten: "Terug naar gerechten", lijst: "Terug naar boodschappen", bestellen: "Terug naar bestellen" }[curStep()] || "Terug") : "Alle recepten";
+  const backTo = ui.recipeBack ? ({ gerechten: "Terug naar gerechten", lijst: "Terug naar boodschappen", bestellen: "Terug naar bestellen", koken: "Terug naar koken" }[curStep()] || "Terug") : "Alle recepten";
   return `
     <button type="button" class="btn small" data-action="recipe-back">${icon("arrow-left", "inline")} ${backTo}</button>
     <div class="spacer"></div>
@@ -3345,7 +3399,7 @@ function render() {
   if (!state.onboarded) html = renderOnboarding();
   else if (ui.view === "settings") html = renderSettings();
   else {
-    const views = { gerechten: renderGerechten, lijst: renderLijst, bestellen: renderBestellen };
+    const views = { gerechten: renderGerechten, lijst: renderLijst, bestellen: renderBestellen, koken: renderKoken };
     html = `
       <div class="topbar">
         ${brand()}
@@ -3614,6 +3668,22 @@ document.addEventListener("click", async (ev) => {
       state.taste = { ...taste(), tags: {}, rec: {} };
       toast("Geleerde smaak gewist");
       break;
+    case "cook-done": {
+      const m = (state.lastMeals || []).find((x) => x.id === id);
+      if (!m) return;
+      const cooked = !m.cooked;
+      state.lastMeals = state.lastMeals.map((x) => (x.id === id ? { ...x, cooked } : x));
+      // Wat je gebruikte, is niet meer in huis (olie, kruiden en andere voorraad wel).
+      const r = recipeById(id);
+      if (cooked && r) {
+        for (const ing of r.ingredients) {
+          const st = ingredientStatus(ing.id, state.pantry, {});
+          if (st.status === "huis" && item(st.pantryId).cat !== "Voorraad") delete state.pantry[st.pantryId];
+        }
+      }
+      if (cooked) toast(m.rating ? "Eet smakelijk!" : "Eet smakelijk! Vond je het lekker? Geef een duimpje.");
+      break;
+    }
     case "rate": {
       const m = (state.lastMeals || []).find((x) => x.id === id);
       if (!m || m.rating) return;

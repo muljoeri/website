@@ -8,7 +8,7 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
 
 ## Wat is anders dan in de gewone app
 
-**Drie stappen: Gerechten, Boodschappen, Bestellen.** Er is geen stap Aanvullen of voorraadfoto meer.
+**Vier stappen: Gerechten, Boodschappen, Bestellen, Koken.** Er is geen stap Aanvullen of voorraadfoto meer.
 
 1. **Gerechten**: dezelfde waaier als in de gewone app, voor avondeten, lunch en tussendoor. Elke ronde
    een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites. Je kiest geen
@@ -30,6 +30,11 @@ Adres: https://muljoeri.github.io/website/public_html/smulmul/
      (bijvoorbeeld de gewone variant omdat jullie biologisch willen), of een half benutte actie, dan laat
      hij het mandje zoals het is en zet hij die in de klaar-link (`&bonus=product: bonus (wat je koos) | ...`).
      De app laat ze zien in de melding *Claude is klaar* en bij Bestellen, vóór je het mandje inleest.
+
+4. **Koken**: de gerechten van deze week, per soort, met de knop **Recept**. Na het afronden van je
+   bestelling ga je hier vanzelf heen. Vink een gerecht af met **Gekookt** (wat je gebruikte, gaat uit
+   de voorraad) en geef een duimpje; daar leert de app van. Vóór de bestelling zie je hier de gerechten
+   die je nu hebt gekozen. De lijst blijft staan tot je volgende bestelling (`lastMeals`, met `cooked`).
 
 **Vega-versie in plaats van vlees of vis.** Gerechten met vlees of vis staan er meteen als vega-versie:
 kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische spekreepjes, vis tofu.
