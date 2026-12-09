@@ -42,6 +42,20 @@
     return last ? +clean(last.textContent) : 0;
   }
 
+  // De productfoto zoals AH hem in het mandje toont (alleen een gewoon https-adres).
+  function imageOf(row) {
+    const img = row.querySelector("img");
+    const src = img && (img.currentSrc || img.src || "");
+    return /^https:\/\//.test(src) && src.length < 500 ? src : undefined;
+  }
+
+  // Een bonuslabel bij het product, zoals "1+1 gratis", "2e halve prijs" of "25% korting".
+  const BONUS = /^(bonus\b.*|\d+\s*\+\s*\d+\s*gratis|\d+e\s+(gratis|halve prijs)|\d+\s*%\s*korting|\d+\s+voor\s+(€\s*)?\d+[.,]?\d*|.*\bvoor\s+(€\s*)?\d+[.,]\d{2}$)/i;
+  function bonusOf(leaves) {
+    const hit = leaves.find((t) => t.length <= 40 && BONUS.test(t));
+    return hit || undefined;
+  }
+
   const UNIT = /^(ca\.?\s*)?\d+([.,]\d+)?\s*(x\s*\d+\s*)?(g|gr|gram|kg|ml|cl|l|liter|stuks?|st|rollen|tabletten|wasbeurten)\b|^per (stuk|kilo|bos)$/i;
 
   function readRows() {
@@ -78,6 +92,8 @@
         qty: Math.min(qty, 99),
         unit: unit.slice(0, 40),
         unavailable: /niet (meer )?leverbaar|uitverkocht/i.test(row.innerText) || undefined,
+        image: imageOf(row),
+        bonus: bonusOf(leaves),
       });
     }
     return items;

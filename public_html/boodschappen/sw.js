@@ -3,7 +3,7 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "boodschappen-v39";
+const CACHE = "boodschappen-v40";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
   "sync.js", "icons.js", "push.js", "photos.js", "firebase-config.js", "manifest.webmanifest",
@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith("boodschappen-")).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

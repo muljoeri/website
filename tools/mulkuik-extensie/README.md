@@ -2,7 +2,9 @@
 
 Met deze extensie leest Mulschappen je **winkelmandje bij Albert Heijn** in als je je bestelling afrondt,
 ook als je dat op je telefoon doet. Producten die je bij AH hebt vervangen, worden je nieuwe vaste
-keuze, en Mulschappen weet precies wat je hebt gekocht.
+keuze, en Mulschappen weet precies wat je hebt gekocht. Vanaf versie 0.3.0 neemt hij ook de
+**productfoto** en een **bonuslabel** (zoals "2e halve prijs") mee: Smulmul laat die daarna bij
+je boodschappen zien.
 
 **De extensie bestelt, betaalt en klikt niets op ah.nl.** Hij opent alleen je mandje in een tabblad,
 leest wat erin staat en sluit het tabblad weer. Dat gebeurt alleen als jij in Mulschappen op
@@ -25,7 +27,8 @@ meldingendienst van je telefoon (Google, Apple, Mozilla of Microsoft).
 ## Klaarzetten
 
 1. Log in Chrome in bij **ah.nl** (vink *ingelogd blijven* aan).
-2. Open **Mulschappen** in Chrome (https://muljoeri.github.io/website/public_html/boodschappen/),
+2. Open **Mulschappen** in Chrome (https://muljoeri.github.io/website/public_html/boodschappen/, of
+   Smulmul: https://muljoeri.github.io/website/public_html/smulmul/; één van de twee is genoeg),
    log in met Google zodat je gedeelde lijst er is, en laat dat tabblad open. Tip: rechtsklik op het
    tabblad > *Vastzetten*.
 3. Zorg dat Chrome het Mulschappen-tabblad niet in slaap zet: *Instellingen > Prestaties > Geheugenbesparing*,
@@ -49,6 +52,12 @@ werkt dat alleen als Mulschappen op je beginscherm staat (Delen > *Zet op begins
 4. Tik op **Opslaan en afronden** en reken af in de AH-app. **Lees je mandje in vóór je afrekent**:
    daarna is het mandje leeg.
 
+## Bijwerken naar een nieuwe versie
+
+1. Download de zip opnieuw en pak hem uit over de oude map heen (zelfde plek, bestanden vervangen).
+2. Open `chrome://extensions` en klik bij *Mulschappen koppeling* op het ronde pijltje (*Opnieuw laden*).
+3. Laad het Mulschappen-tabblad opnieuw. Bij `chrome://extensions` zie je de versie (nu 0.3.0).
+
 ## Als het niet werkt
 
 - *Je computer reageert niet*: staat de computer aan, met Chrome open en het Mulschappen-tabblad open?
@@ -68,5 +77,5 @@ werkt dat alleen als Mulschappen op je beginscherm staat (Delen > *Zet op begins
 ## Privacy
 
 De extensie werkt alleen op ah.nl en op de Mulschappen-pagina, en verstuurt verder alleen de melding
-*Claude is klaar* naar de meldingendienst van je telefoon. Wat hij leest (productnamen, aantallen en
-productlinks) gaat alleen naar je eigen Mulschappen-lijst. Geen wachtwoorden, geen betaalgegevens.
+*Claude is klaar* naar de meldingendienst van je telefoon. Wat hij leest (productnamen, aantallen,
+productlinks, productfoto's en bonuslabels) gaat alleen naar je eigen Mulschappen-lijst. Geen wachtwoorden, geen betaalgegevens.

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Boodschappenmandje van Smulmul -->
+  <rect width="512" height="512" fill="#e3ecf9"/>
+  <circle cx="256" cy="256" r="204" fill="#d3e0f4"/>
+
+  <!-- Hengsel -->
+  <path d="M160 236 C160 120 352 120 352 236" fill="none" stroke="#d98f73" stroke-width="22" stroke-linecap="round"/>
+
+  <!-- Boodschappen die erboven uitsteken -->
+  <rect x="300" y="150" width="34" height="96" rx="17" fill="#ffe9a8" transform="rotate(14 317 198)"/>
+  <circle cx="206" cy="214" r="34" fill="#bfe8d3"/>
+  <circle cx="252" cy="222" r="28" fill="#ffd0bd"/>
+
+  <!-- Mand -->
+  <path d="M118 262 H394 L366 398 Q362 414 346 414 H166 Q150 414 146 398 Z" fill="#f5c3ab"/>
+  <g stroke="#eaa98c" stroke-width="8" stroke-linecap="round">
+    <line x1="176" y1="272" x2="186" y2="404"/>
+    <line x1="221" y1="272" x2="225" y2="404"/>
+    <line x1="291" y1="272" x2="287" y2="404"/>
+    <line x1="336" y1="272" x2="326" y2="404"/>
+  </g>
+  <rect x="100" y="228" width="312" height="44" rx="22" fill="#eaa98c"/>
+
+  <!-- Hartje -->
+  <path d="M256 372 C228 350 206 332 206 310 C206 294 218 284 232 284 C243 284 251 290 256 298 C261 290 269 284 280 284 C294 284 306 294 306 310 C306 332 284 350 256 372 Z" fill="#fffaf5"/>
+  <!-- AH-label -->
+  <rect x="288.0" y="110" width="107.9" height="60" rx="18" fill="#425c92"/>
+  <path d="M305.2 158L314.8 158L317.1 150.3L329.2 150.3L331.7 158L341.4 158L328.9 121.6L317.3 121.6M319.2 143.7L319.6 142.1C320.8 138 321.9 133.4 323 128.5C324.2 133.4 325.4 138 326.7 142.1L327.1 143.7M345.4 158L354 158L354 142.9L368.5 142.9L368.5 158L377.1 158L377.1 121.6L368.5 121.6L368.5 135.9L354 135.9L354 121.6L345.4 121.6" fill="#ffffff"/>
+</svg>
