@@ -56,12 +56,20 @@ jullie het origineel houden. Bij Instellingen staan alle keuzes, en kun je de vo
 
 **AH-bot op je computer.** Bij Bestellen (Albert Heijn) staat onder de stappen **Of met de AH-bot op je
 computer**: een Playwright-script (los te krijgen als zip, niet in deze repository) dat dezelfde opdracht
-uitvoert als Claude in Chrome, met biologisch, bonus en gemiste bonussen. Op de computer start de knop
-**Start de AH-bot** hem via de link `smulmul-bot:start` (eenmalig *Installeer startknop.bat* in de botmap,
-Windows); de opdracht gaat via het klembord, de link bevat geen boodschappen. Op de telefoon kopieert
-**Kopieer opdracht voor de bot** een tekst voor een Claude-sessie die op de computer in de botmap draait
-(Remote Control): die start `node bot.mjs opdracht.txt --direct` volgens `CLAUDE.md` in de botmap. De bot
-opent aan het eind de klaar-link, zodat je net als bij Claude een melding krijgt.
+uitvoert als Claude in Chrome, met biologisch, bonus en gemiste bonussen.
+- **Op de telefoon: Bestel via mijn computer.** Zet een verzoek in de gedeelde lijst (`botRun.request`,
+  met de opdracht). Smulmul op een computer met de extensie (0.4.0+) en de gekoppelde bot pakt het op
+  (`botTick`), laat de extensie het startprogramma van de bot aanroepen (native messaging,
+  `nl.smulmul.ahbot`) en meldt terug in `botRun.status` (starten, gestart of fout). Die computer meldt
+  zich in `botRun.bridge`. De telefoon toont de stand; na 90 seconden zonder antwoord zegt hij dat de
+  computer niet reageert. Werkt alleen met Samen gebruiken. Een verzoek is 20 minuten geldig.
+- **Op de computer: Start de AH-bot.** Met de gekoppelde extensie start hij de bot direct; anders via
+  de link `smulmul-bot:start` (de opdracht gaat dan via het klembord).
+- **Kopieer voor Claude**: tekst voor een Claude-sessie op de computer in de botmap (Remote Control), die
+  de bot start volgens `CLAUDE.md` in de botmap.
+
+De bot opent aan het eind de klaar-link, zodat je net als bij Claude een melding krijgt. Op de telefoon
+zegt de tijdlijn welke weg je koos (`agentVia`, per apparaat).
 
 **Productfoto's.** Na het bestellen lees je je mandje in (Chrome-extensie *Mulschappen koppeling*, vanaf
 versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; de app bewaart die bij

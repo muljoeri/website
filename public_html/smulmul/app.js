@@ -51,7 +51,8 @@ const defaultState = () => ({
   orderSort: "afdeling", // volgorde in het bestelscherm: "afdeling" of "az" (per apparaat)
   usualKind: {},    // id -> "vaak" | "af": eigen indeling van de vaste lijst (anders de standaard per afdeling)
   agentSent: 0,     // wanneer deze telefoon de opdracht naar Claude stuurde (per apparaat)
-  agentVia: "",     // hoe: "" (Claude in Chrome), "bot" (startknop) of "bot-copy" (gekopieerd voor de bot)
+  agentVia: "",     // hoe: "" (Claude in Chrome), "bot" (startknop), "bot-copy" (gekopieerd) of "bot-remote" (via de computer)
+  botRun: {},       // AH-bot op afstand: { bridge, request, status } (gedeeld)
   agentDone: null,  // melding van Claude dat het mandje klaar is: { id, at, added, skipped, stopped } (gedeeld)
   cartSync: null,    // AH-mandje uitlezen via de extensie op een computer: { bridge, request, status, result }
   pushKey: null,    // sleutels voor meldingen van het huishouden: { pub, d, x, y } (gedeeld)
@@ -180,7 +181,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips", "recipeNutrition"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips", "recipeNutrition", "botRun"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -1642,20 +1643,35 @@ const isPhone = () => isIOS() || /Android/i.test(ua);
 function botCard(store) {
   if (store.id !== "ah") return "";
   const phone = isPhone();
+  const bridge = br().bridge;
+  const seen = bridge ? new Date(bridge.at).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" }) : "";
+  const intro = `<p class="small">De AH-bot is een script op je computer dat je boodschappen in je AH-mandje legt, met dezelfde wensen (biologisch, bonus). Als hij klaar is, krijg je een melding met de bonussen die je misschien mist.</p>`;
+  if (phone) {
+    const synced = !!syncState.householdId;
+    return `
+    <details class="card agent-card bot-card" ${synced && bridge ? "open" : ""}>
+      <summary>${icon("bot")} <strong>Of met de AH-bot op je computer</strong></summary>
+      ${intro}
+      ${!synced ? `<p class="small"><span class="badge warn">Eerst nodig</span> Zet <strong>Samen gebruiken</strong> aan bij Instellingen, op je telefoon en je computer: zo bereikt je telefoon je computer.</p>`
+        : bridge ? `<p class="small muted">${icon("circle-check", "inline")} Je computer met de bot is gekoppeld (gecontroleerd op ${esc(seen)}).</p>`
+        : `<p class="small muted">Nog geen computer met de bot gezien. Open op je computer Smulmul in Chrome, met de extensie Mulschappen koppeling 0.4.0 of nieuwer en de gekoppelde bot (Installeer startknop.bat).</p>`}
+      <p class="small muted">Je computer moet aan staan, met Chrome open en daarin Smulmul. De bot legt alles in je mandje; afrekenen doe je zelf.</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary small" data-action="remote-bot" ${synced ? "" : "disabled"}>${icon("bot", "inline")} Bestel via mijn computer</button>
+        <button type="button" class="btn small ghost" data-action="copy-bot">Kopieer voor Claude</button>
+      </div>
+    </details>`;
+  }
+  const status = ext.bot ? `<p class="small muted">${icon("circle-check", "inline")} De bot is gekoppeld. Je telefoon kan hem hier starten zolang Chrome met Smulmul open staat.</p>`
+    : ext.available && ext.botError ? `<p class="small"><span class="badge warn">Niet gekoppeld</span> ${esc(ext.botError)}</p>`
+    : ext.available ? `<p class="small muted">Werk de extensie Mulschappen koppeling bij naar versie 0.4.0 om de bot ook vanaf je telefoon te starten.</p>` : "";
   return `
     <details class="card agent-card bot-card">
       <summary>${icon("bot")} <strong>Of met de AH-bot op je computer</strong></summary>
-      <p class="small">De AH-bot is een script op je computer dat je boodschappen in je AH-mandje legt, met dezelfde wensen (biologisch, bonus). Als hij klaar is, krijg je een melding met de bonussen die je misschien mist.</p>
-      ${phone ? `
-        <ol class="steps small">
-          <li>Op je computer draait Claude in de map van de bot: de Claude-app met Remote Control, of <code>claude remote-control</code> in die map.</li>
-          <li>Tik hieronder en plak de opdracht in die sessie in de Claude-app. Claude start de bot op je computer.</li>
-          <li>Je computer moet aan staan en je moet daar een keer bij AH zijn ingelogd in het venster van de bot.</li>
-        </ol>
-        <div class="btn-row"><button type="button" class="btn small" data-action="copy-bot">${icon("clipboard-list", "inline")} Kopieer opdracht voor de bot</button></div>`
-      : `
-        <p class="small muted">Eenmalig: dubbelklik in de map van de bot op <strong>Installeer startknop.bat</strong> (Windows). Chrome vraagt de eerste keer of hij het programma mag openen.</p>
-        <div class="btn-row"><button type="button" class="btn small" data-action="start-bot">${icon("bot", "inline")} Start de AH-bot</button></div>`}
+      ${intro}
+      ${status}
+      <p class="small muted">Eenmalig: dubbelklik in de map van de bot op <strong>Installeer startknop.bat</strong> (Windows) en start Chrome opnieuw.</p>
+      <div class="btn-row"><button type="button" class="btn small" data-action="start-bot">${icon("bot", "inline")} Start de AH-bot</button></div>
     </details>`;
 }
 
@@ -1802,9 +1818,11 @@ function renderBestellen() {
     ["send", via ? "Opdracht voor de AH-bot" : "Opdracht naar Claude",
       !sent ? `${open.length} producten, in Chrome op je computer`
         : via === "bot-copy" ? `Gekopieerd om ${time(sent)}. Plak hem in de Claude-app, in de sessie die op je computer in de map van de bot draait.`
-        : via === "bot" ? `Gestart om ${time(sent)} op je computer` : `Verstuurd om ${time(sent)}`, st(1)],
+        : via === "bot" ? `Gestart om ${time(sent)} op je computer`
+        : via === "bot-remote" ? `Verstuurd naar je computer om ${time(sent)}` : `Verstuurd om ${time(sent)}`, st(1)],
     ["sparkles", `${via ? "De AH-bot" : "Claude"} vult je mandje bij ${esc(store.name)}`, done ? esc(agentDoneText(done))
       : via === "bot-copy" ? "Zodra je de opdracht hebt geplakt, start Claude de bot. Je krijgt een melding als hij klaar is."
+      : via === "bot-remote" ? esc(botRemoteStatus(sent))
       : sent ? "Bezig... je krijgt een melding als hij klaar is" : "", phase === 2 ? "active busy" : st(2)],
     ["shopping-basket", canRead ? "Nakijken, inlezen en afronden" : "Nakijken, afrekenen en afronden", phase === 3 ? (canRead ? (ui.cartRead ? "Je ziet wat erin ligt en wat je vervangt" : "Is je bestelling compleet? Lees dan je mandje in.") : `Reken af bij ${esc(store.name)} en tik op Afronden`) : "", st(3)],
   ];
@@ -1819,7 +1837,7 @@ function renderBestellen() {
     bar = bottomBar(openBtn("primary", `${icon("sparkles")} Open in Claude`));
   } else if (phase === 2 && via) {
     bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">De bot is klaar</button>
-      <button type="button" class="btn" data-action="${via === "bot" ? "start-bot" : "copy-bot"}">${via === "bot" ? "Opnieuw starten" : "Opnieuw kopiëren"}</button>`);
+      <button type="button" class="btn" data-action="${{ bot: "start-bot", "bot-remote": "remote-bot" }[via] || "copy-bot"}">${{ bot: "Opnieuw starten", "bot-remote": "Opnieuw versturen" }[via] || "Opnieuw kopiëren"}</button>`);
   } else if (phase === 2) {
     bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">Claude is klaar</button>${openBtn("", "Naar Claude")}`);
   } else {
@@ -2486,7 +2504,7 @@ function finishOrder(onlyIds = null) {
 
 // De extensie "Mulschappen koppeling" draait in Chrome op een computer. Een telefoon zet een verzoek in de
 // gedeelde lijst; de computer met de extensie leest het mandje op ah.nl en zet het resultaat terug.
-const ext = { available: false, version: "", handling: null, push: false, pushSent: {} };
+const ext = { available: false, version: "", handling: null, push: false, pushSent: {}, bot: false, botError: "", botHandling: null };
 const CART_REQUEST_MAX_AGE = 5 * 60 * 1000;
 const CART_NO_ANSWER_MS = 45 * 1000;
 const CART_READ_MAX_MS = 150 * 1000;
@@ -2502,8 +2520,16 @@ window.addEventListener("message", (ev) => {
     ext.available = true;
     ext.version = String(msg.version || "").slice(0, 20);
     ext.push = msg.push === true;
+    if ("bot" in msg) {
+      const err = String(msg.botError || "").slice(0, 300);
+      const changed = ext.bot !== (msg.bot === true) || ext.botError !== err;
+      ext.bot = msg.bot === true;
+      ext.botError = err;
+      if (changed) renderSoon();
+    }
     if (first) renderSoon();
   }
+  if (msg.type === "bot-result") onExtBot(msg);
   if (msg.type === "cart") onExtCart(msg);
   if (msg.type === "push-result") onExtPushResult(msg);
 });
@@ -2530,6 +2556,60 @@ function bridgeTick() {
   setCartSync({ ...cs(), status: { id: req.id, state: "bezig", at: Date.now() } });
   save();
   window.postMessage({ source: "mulkuik-app", type: "read-cart", id: req.id, store: req.store }, location.origin);
+}
+
+/* ---------- AH-bot op afstand ---------- */
+
+// Je telefoon zet een verzoek in de gedeelde lijst (botRun.request); de computer met de extensie en de
+// gekoppelde AH-bot pakt het op en meldt terug of de bot is gestart (botRun.status).
+const BOT_REQUEST_MAX_AGE = 20 * 60 * 1000;
+const BOT_NO_ANSWER_MS = 90 * 1000;
+const br = () => state.botRun || {};
+const setBotRun = (v) => { state.botRun = JSON.parse(JSON.stringify(v)); };
+
+function botTick() {
+  if (!ext.available || !ext.bot) return;
+  if (syncState.householdId && sync.loaded && (!br().bridge || br().bridge.device !== deviceId || Date.now() - br().bridge.at > BRIDGE_REFRESH_MS)) {
+    setBotRun({ ...br(), bridge: { at: Date.now(), version: ext.version, device: deviceId } });
+    save();
+  }
+  const req = br().request;
+  if (!req?.id || ext.botHandling === req.id || br().status?.id === req.id) return;
+  if (Date.now() - req.at > BOT_REQUEST_MAX_AGE) return;
+  ext.botHandling = req.id;
+  setBotRun({ ...br(), status: { id: req.id, state: "starten", at: Date.now(), device: deviceId } });
+  save();
+  window.postMessage({ source: "mulkuik-app", type: "start-bot", id: req.id, text: req.text }, location.origin);
+}
+
+function onExtBot(msg) {
+  if (!msg.id) return;
+  if (msg.id === ext.botHandling) {
+    ext.botHandling = null;
+    setBotRun({ ...br(), status: { id: msg.id, state: msg.ok ? "gestart" : "fout", at: Date.now(), device: deviceId, error: msg.ok ? "" : String(msg.error || "Onbekende fout").slice(0, 300) } });
+    save();
+    toast(msg.ok ? (msg.duplicate ? "De AH-bot was al gestart." : "De AH-bot is gestart, op verzoek van je telefoon.") : `De AH-bot starten lukte niet: ${String(msg.error || "")}`);
+  } else if (msg.id === ui.botLocal) {
+    ui.botLocal = null;
+    toast(msg.ok ? "De AH-bot is gestart." : `De AH-bot starten lukte niet: ${String(msg.error || "")}`);
+    if (!msg.ok) { state.agentSent = 0; save(); }
+  }
+  renderSoon();
+}
+
+// Wat de telefoon toont na "Bestel via mijn computer".
+function botRemoteStatus(sent) {
+  const req = br().request;
+  const st = br().status;
+  if (!req || st?.id !== req.id) {
+    return Date.now() - sent > BOT_NO_ANSWER_MS
+      ? (br().bridge ? "Je computer reageert nog niet. Staat hij aan, met Chrome open en daarin Smulmul?"
+        : "Er is nog geen computer met de gekoppelde bot gezien. Open op je computer Smulmul in Chrome, met de extensie 0.4.0 en Installeer startknop.bat gedraaid.")
+      : "Wachten tot je computer het oppakt...";
+  }
+  if (st.state === "fout") return `Je computer kon de bot niet starten: ${st.error}`;
+  if (st.state === "starten") return "Je computer start de bot...";
+  return `Gestart om ${new Date(st.at).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}. Je krijgt een melding als hij klaar is.`;
 }
 
 function onExtCart(msg) {
@@ -3463,6 +3543,7 @@ function render() {
   ui.fanTarget = null;
   renderPopup();
   queueMicrotask(bridgeTick);
+  queueMicrotask(botTick);
   queueMicrotask(agentDoneTick);
   queueMicrotask(pushCheckTick);
   if (ui.refocus) {
@@ -3928,10 +4009,32 @@ document.addEventListener("click", async (ev) => {
       state.agentVia = "";
       break;
     }
+    case "remote-bot": {
+      const store = orderStore();
+      if (store.id !== "ah" || !orderIds().some((id) => !state.checked[id])) { toast("Alles is al afgevinkt"); return; }
+      if (!syncState.householdId) { toast("Zet eerst Samen gebruiken aan bij Instellingen."); return; }
+      const reqId = Math.random().toString(36).slice(2, 12);
+      setBotRun({ ...br(), request: { id: reqId, at: Date.now(), text: agentText(store), from: deviceId } });
+      askNotifications();
+      state.agentSent = Date.now();
+      state.agentVia = "bot-remote";
+      toast("Verstuurd naar je computer.");
+      setTimeout(renderSoon, BOT_NO_ANSWER_MS + 1000);
+      break;
+    }
     case "start-bot":
     case "copy-bot": {
       const store = orderStore();
       if (store.id !== "ah" || !orderIds().some((id) => !state.checked[id])) { toast("Alles is al afgevinkt"); return; }
+      if (action === "start-bot" && ext.bot) {
+        // Gekoppeld via de extensie: direct starten, zonder klembord en zonder vraag van Chrome.
+        ui.botLocal = Math.random().toString(36).slice(2, 12);
+        window.postMessage({ source: "mulkuik-app", type: "start-bot", id: ui.botLocal, text: agentText(store) }, location.origin);
+        askNotifications();
+        state.agentSent = Date.now();
+        state.agentVia = "bot";
+        break;
+      }
       const text = action === "start-bot" ? agentText(store) : botRemoteText(store);
       try { await navigator.clipboard.writeText(text); } catch { toast("Kopiëren lukte niet"); return; }
       askNotifications();
