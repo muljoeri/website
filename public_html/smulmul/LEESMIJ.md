@@ -30,6 +30,17 @@ kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische 
 Per gerecht zet je het origineel terug (onthouden voor de volgende keer). Uitzetten kan bij Instellingen.
 Is jullie voedingswens vegetarisch, dan is het altijd de vega-versie. De vervanging staat in `toVega`
 en `vegaFor` in `app.js`; voor producten uit online recepten kijkt de app naar de naam.
+Omdat de app zelf vervangt, zoekt Claude bij avondeten en lunch ook recepten met vlees, kip of vis
+(ongeveer een kwart); de voedingswens "vegetarisch" geeft de app dan niet mee aan de zoekopdracht. In de
+waaier is ongeveer elke vierde kaart een gerecht met vlees of vis (als vega-versie), de rest vegetarisch
+(`mixMeat`), ook als jullie smaak vooral vegetarisch is.
+
+**Gezonder kiezen.** Bij Boodschappen staat een kaart met lichtere varianten voor wat op de lijst staat:
+slagroom light of kookroom light in plaats van slagroom, cottage cheese of roomkaas light in plaats van
+roomkaas, halvanaise in plaats van mayonaise, volkoren in plaats van witte pasta en rijst, enzovoort
+(`HEALTH_SWAPS` in `catalog.js`). Tik op een variant om te wisselen; de app onthoudt het en gebruikt de
+lichtere variant voortaan in alle gerechten ("lichter dan ..." met **terug**). **Zo laten** onthoudt dat
+jullie het origineel houden. Bij Instellingen staan alle keuzes, en kun je de voorstellen uitzetten.
 
 **Productfoto's.** Na het bestellen lees je je mandje in (Chrome-extensie *Mulschappen koppeling*, vanaf
 versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; de app bewaart die bij
@@ -49,7 +60,8 @@ het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus tel
 
 Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals` (recepten waarvan
 jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
-weg te halen als je een gerecht niet meer kiest) en `recipeNotes`.
+weg te halen als je een gerecht niet meer kiest), `recipeNotes`, `healthSwaps` (gekozen lichtere
+varianten) en `healthTips`.
 
 De service worker ruimt alleen zijn eigen caches op (`smulmul-...`); die van de gewone app doet
 hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.

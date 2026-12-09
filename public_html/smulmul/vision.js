@@ -331,7 +331,11 @@ const SUGGEST_SCHEMA = {
 
 const MEAL_TEXT = { avond: "avondgerechten", lunch: "lunchgerechten", tussendoor: "tussendoortjes (snacks voor tussendoor)" };
 
-export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], dislikes = [], avoid = [], diets = [], household = 2 }) {
+const MEAT_MIX_TEXT = "Kies ongeveer een kwart gerechten met vlees, kip of vis en de rest vegetarisch. " +
+  "De app maakt van gerechten met vlees of vis zelf een vegetarische versie (bijv. vegetarische kipstukjes, vegetarisch gehakt of tofu), " +
+  "dus een vegetarische voedingswens is geen reden om ze over te slaan.\n";
+
+export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], dislikes = [], avoid = [], diets = [], household = 2, meatMix = false }) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const catalogText = PRODUCTS.map((p) => `${p.id}: ${p.name} (${p.unit})`).join("\n");
@@ -341,6 +345,7 @@ export async function suggestRecipes(apiKey, { meal, count = 4, likes = [], disl
     (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
     (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
     (diets.length ? `Voedingswensen: ${diets.join(", ")}. Alle gerechten moeten daarbij passen.\n` : "") +
+    (meatMix ? MEAT_MIX_TEXT : "") +
     (avoid.length ? `Deze gerechten kennen ze al, bedenk iets anders: ${avoid.join("; ")}.\n` : "") +
     "Koppel elk ingrediënt aan het best passende id uit de catalogus (lege product_id als niets past). " +
     "Laat water, zout en peper weg. Schat per ingrediënt hoeveel verpakkingen nodig zijn. " +
@@ -414,7 +419,7 @@ function searchSystemText() {
 // Met "dish" ({ name, ingredients }) zoekt Claude één echt recept dat zo goed mogelijk op dat gerecht lijkt.
 // "sites" zijn de sites waar deze opdracht zich op richt; "toolSites" (alle gekozen sites) bepaalt waar Claude mag zoeken.
 // Die laatste is voor alle opdrachten gelijk, zodat het onthouden vaste deel (tools + systeemprompt) gedeeld wordt.
-export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], toolSites = sites, likes = [], dislikes = [], avoid = [], diets = [], household = 2, dish = null }) {
+export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], toolSites = sites, likes = [], dislikes = [], avoid = [], diets = [], household = 2, dish = null, meatMix = false }) {
   const domains = toolSites.map((x) => x.domain);
   if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
   const Anthropic = await loadSdk();
@@ -430,6 +435,7 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], t
     (likes.length ? `Ze houden van: ${likes.join(", ")}.\n` : "") +
     (dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.\n` : "") +
     (diets.length ? `Voedingswensen: ${diets.join(", ")}. Kies alleen recepten die daarbij passen (of met een eenvoudige vervanging).\n` : "") +
+    (meatMix && !dish ? MEAT_MIX_TEXT : "") +
     (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "");
   const tools = [
     { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 3 },

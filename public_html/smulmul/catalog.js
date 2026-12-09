@@ -257,6 +257,17 @@ export const PRODUCTS = [
   P("edamame", "Edamame", "Diepvries", 2.49, "400 g", ["vegan", "glutenvrij"]),
   P("tortillachips", "Tortillachips", "Snacks", 1.79, "zak 200 g", ["vegan", "glutenvrij"]),
   P("dadels", "Dadels", "Snacks", 2.29, "250 g", ["vegan", "glutenvrij"]),
+  // Lichtere varianten (voor Gezonder kiezen)
+  P("slagroom-light", "Slagroom light", "Zuivel & eieren", 1.69, "250 ml", ["zuivel", "vega", "glutenvrij"]),
+  P("kookroom-light", "Kookroom light", "Zuivel & eieren", 1.39, "250 ml", ["zuivel", "vega", "glutenvrij"], { vegan: "haverroom" }),
+  P("creme-fraiche-light", "Crème fraîche light", "Zuivel & eieren", 1.39, "125 ml", ["zuivel", "vega", "glutenvrij"], { vegan: "haverroom" }),
+  P("roomkaas-light", "Roomkaas light", "Kaas", 1.69, "150 g", ["zuivel", "vega", "glutenvrij"]),
+  P("geraspte-kaas-30", "Geraspte kaas 30+", "Kaas", 2.59, "175 g", ["zuivel", "vega", "glutenvrij"], { vegan: "vegan-kaas" }),
+  P("mozzarella-light", "Mozzarella light", "Kaas", 1.29, "125 g", ["zuivel", "vega", "glutenvrij"]),
+  P("halvanaise", "Halvanaise", "Voorraad", 2.19, "fles", ["vega", "ei", "glutenvrij"], { vegan: "vegan-mayo" }),
+  P("kokosmelk-light", "Kokosmelk light", "Pasta, rijst & wereld", 1.59, "blik 400 ml", ["vegan", "glutenvrij", "lactosevrij"]),
+  P("mager-rundergehakt", "Mager rundergehakt", "Vlees, vis & vega", 5.49, "500 g", ["vlees", "glutenvrij"], { vega: "vega-gehakt", vegan: "vega-gehakt" }),
+  P("frisdrank-zero", "Frisdrank zero", "Dranken", 1.89, "1,5 L", ["vegan", "glutenvrij"]),
 ];
 
 export const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
@@ -491,6 +502,9 @@ export const NUTRITION = {
   "kipdijfilet": [0, 0.2, 2.5], "garnalen": [0, 1.3, 0.2], "gerookte-zalm": [0, 3, 2], "creme-fraiche": [3, 0.1, 20],
   "stokbrood": [3, 1.3, 0.3], "bagels": [6, 1.1, 0.3], "bladerdeeg": [1.5, 1, 12], "edamame": [2.5, 0, 0.6],
   "tortillachips": [1.5, 1.2, 2.5], "dadels": [63, 0, 0],
+  "slagroom-light": [3.5, 0.1, 14], "kookroom-light": [4, 0.1, 4.5], "creme-fraiche-light": [4, 0.1, 6],
+  "roomkaas-light": [4, 0.8, 7], "geraspte-kaas-30": [0, 2.2, 10], "mozzarella-light": [1, 0.5, 5.5],
+  "halvanaise": [3, 1.2, 3], "kokosmelk-light": [1.5, 0.05, 7], "mager-rundergehakt": [0, 0.15, 2.5], "frisdrank-zero": [0, 0, 0],
 };
 
 export const DEFAULT_HEALTH = { on: true, sugar: 20, salt: 1, satfat: 5 };
@@ -510,3 +524,31 @@ export function healthFlags(productId, health = DEFAULT_HEALTH, extra = null) {
   if (satfat > health.satfat) out.push(`veel verzadigd vet (${fmt(satfat)} g)`);
   return out;
 }
+
+// Gezonder kiezen: per product lichtere of volkoren varianten, met waarom.
+export const HEALTH_SWAPS = {
+  "slagroom": [["slagroom-light", "minder vet"], ["kookroom-light", "voor in een saus: veel minder vet"]],
+  "kookroom": [["kookroom-light", "veel minder vet"]],
+  "creme-fraiche": [["creme-fraiche-light", "minder vet"], ["kwark", "mager en eiwitrijk"]],
+  "roomkaas": [["roomkaas-light", "minder vet"], ["cottage-cheese", "mager en eiwitrijk"]],
+  "ricotta": [["cottage-cheese", "minder vet, meer eiwit"]],
+  "mayonaise": [["halvanaise", "ongeveer de helft minder vet"], ["griekse-yoghurt", "als saus of dressing: veel minder vet"]],
+  "griekse-yoghurt": [["skyr", "mager en eiwitrijk"], ["kwark", "mager en eiwitrijk"]],
+  "volle-melk": [["halfvolle-melk", "minder vet"]],
+  "jonge-kaas": [["jonge-kaas-35", "minder vet"]],
+  "jong-belegen-kaas": [["jonge-kaas-35", "minder vet"]],
+  "belegen-kaas": [["jonge-kaas-35", "minder vet"]],
+  "geraspte-kaas": [["geraspte-kaas-30", "minder vet"]],
+  "mozzarella": [["mozzarella-light", "minder vet"]],
+  "kokosmelk": [["kokosmelk-light", "minder vet"]],
+  "witte-rijst": [["zilvervliesrijst", "meer vezels"]],
+  "pasta": [["volkoren-pasta", "meer vezels"]],
+  "spaghetti": [["volkoren-spaghetti", "meer vezels"]],
+  "wraps": [["volkoren-wraps", "meer vezels"]],
+  "witbrood": [["volkorenbrood", "meer vezels"]],
+  "tarwebrood": [["volkorenbrood", "meer vezels"]],
+  "rundergehakt": [["mager-rundergehakt", "minder vet"]],
+  "half-om-half-gehakt": [["mager-rundergehakt", "minder vet"]],
+  "frisdrank": [["frisdrank-zero", "zonder suiker"], ["bruiswater", "zonder suiker"]],
+  "chips": [["popcorn", "minder vet"]],
+};

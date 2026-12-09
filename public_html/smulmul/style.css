@@ -680,3 +680,10 @@ html.popup-open .toast { opacity: 0; }
 .choice-count .n { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--muted); }
 .choice-count.on { background: var(--pear-soft); color: var(--pear-ink); }
 .choice-count.on .n { color: var(--pear-ink); }
+
+/* Gezonder kiezen */
+.health-from { display: inline-flex; align-items: center; gap: 3px; color: var(--pear-ink); font-weight: 600; }
+.health-tip { align-items: flex-start; }
+.health-tip .chips { margin-top: 6px; gap: 6px; }
+.health-tip .chip { font-size: 13px; padding: 6px 12px; text-align: left; border-radius: 14px; justify-content: flex-start; }
+.health-tip .chip .muted { font-weight: 400; }
