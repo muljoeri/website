@@ -6,7 +6,7 @@ import {
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
 import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes, findOnlineRecipes, estimateRecipeNutrition } from "./vision.js";
 import {
-  STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary,
+  STANDARD_RECIPES, adaptRecipe, ingredientStatus,
   MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes, RECIPE_SITES, DEFAULT_SITES,
 } from "./recipes.js";
 import { knownPhoto } from "./photos.js";
@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "7";
+const APP_VERSION = "8";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1634,6 +1634,41 @@ function extensionCard(store) {
     </details>`;
 }
 
+// De AH-bot op je computer: een script dat hetzelfde doet als Claude in Chrome.
+// Op de computer start de knop hem via de link smulmul-bot: (eenmalig "Installeer startknop.bat"
+// in de botmap). Op de telefoon kopieer je de opdracht voor een Claude-sessie op je computer.
+const isPhone = () => isIOS() || /Android/i.test(ua);
+function botCard(store) {
+  if (store.id !== "ah") return "";
+  const phone = isPhone();
+  return `
+    <details class="card agent-card bot-card">
+      <summary>${icon("bot")} <strong>Of met de AH-bot op je computer</strong></summary>
+      <p class="small">De AH-bot is een script op je computer dat je boodschappen in je AH-mandje legt, met dezelfde wensen (biologisch, bonus). Als hij klaar is, krijg je een melding met de bonussen die je misschien mist.</p>
+      ${phone ? `
+        <ol class="steps small">
+          <li>Op je computer draait Claude in de map van de bot: de Claude-app met Remote Control, of <code>claude remote-control</code> in die map.</li>
+          <li>Tik hieronder en plak de opdracht in die sessie in de Claude-app. Claude start de bot op je computer.</li>
+          <li>Je computer moet aan staan en je moet daar een keer bij AH zijn ingelogd in het venster van de bot.</li>
+        </ol>
+        <div class="btn-row"><button type="button" class="btn small" data-action="copy-bot">${icon("clipboard-list", "inline")} Kopieer opdracht voor de bot</button></div>`
+      : `
+        <p class="small muted">Eenmalig: dubbelklik in de map van de bot op <strong>Installeer startknop.bat</strong> (Windows). Chrome vraagt de eerste keer of hij het programma mag openen.</p>
+        <div class="btn-row"><button type="button" class="btn small" data-action="start-bot">${icon("bot", "inline")} Start de AH-bot</button></div>`}
+    </details>`;
+}
+
+// Opdracht voor een Claude-sessie op je computer (in de map van de bot): start de bot, niet Chrome.
+function botRemoteText(store) {
+  return [
+    "Start de Smulmul AH-bot op deze computer met de opdracht hieronder. Volg CLAUDE.md in de map van de bot: sla de opdracht op als opdracht.txt en voer uit: node bot.mjs opdracht.txt --direct",
+    "Doe de boodschappen niet zelf in Chrome: dat doet de bot. Vertel me daarna wat de bot meldt.",
+    "",
+    "---",
+    agentText(store),
+  ].join("\n");
+}
+
 // Volgorde waarin de producten in het bestelscherm staan (per afdeling).
 // Volgorde van het bestelscherm: per afdeling, of op alfabet (keuze per apparaat).
 function orderIds() {
@@ -1802,6 +1837,7 @@ function renderBestellen() {
         <div class="btn-row"><button type="button" class="btn small ghost" data-action="copy-agent">Kopieer opdracht</button></div>` : ""}
       ${phase > 1 && !ui.cartRead ? `<div class="btn-row"><button type="button" class="btn small ghost" data-action="agent-reset">Opnieuw beginnen</button></div>` : ""}
     </div>
+    ${phase === 1 && !ui.cartRead ? botCard(store) : ""}
     ${extensionCard(store)}
     <div class="card">
       <div class="sort-row">
@@ -2988,11 +3024,32 @@ function currentRecipe() {
   return allRecipes().find((r) => r.id === ui.recipeId) || null;
 }
 
-function ageText(entry) {
-  const days = Math.floor((Date.now() - entry.date) / (24 * 60 * 60 * 1000));
-  const when = days <= 0 ? "vandaag" : days === 1 ? "gisteren" : `${days} dagen geleden`;
-  const how = { foto: "gezien", gekocht: "gekocht", handmatig: "aangevinkt" }[entry.source] || "gezien";
-  return `${how} ${when}`;
+// Hoeveelheid en product samen: "400 g kikkererwten", "2 tenen knoflook", "scheutje olijfolie".
+// Noemt de hoeveelheid zelf al het product ("handje walnoten", "basilicum"), dan alleen die.
+const AMOUNT_WORDS = new Set("half halve handje scheut scheutje stukje klontje snufje lepel plak plakken plakje plakjes krop blok blokje flink wat beetje naar smaak el tl g gr kg ml cl l liter blik blikken blikje blikjes bakje bol bollen bos pak pot reep stuk stuks teen tenen zak zakje filet filets moot moten sneetje sneetjes rijpe grote kleine".split(" "));
+// Enkelvoud voor "1 banaan" en "halve citroen" (de catalogus noemt producten in het meervoud).
+const SINGULAR = { bananen: "banaan", citroenen: "citroen", limoenen: "limoen", tomaten: "tomaat", uien: "ui", "rode uien": "rode ui", "vrije-uitloop eieren": "ei", eieren: "ei", appels: "appel", paprika: "paprika" };
+function ingredientLine(ing) {
+  // Zonder verpakkingswoorden uit de productnaam: "groentebouillon" in plaats van "groentebouillon blokjes".
+  let name = item(ing.id).name;
+  for (let prev = ""; prev !== name;) { prev = name; name = name.replace(/\s+(blokjes|plakken|heel|stuk|48\+|naturel|mix)$/i, ""); }
+  let amount = String(ing.amount || "").trim();
+  if (!amount || /^erbij$/i.test(amount)) return name;
+  const lower = /^IJ/.test(name) ? `ij${name.slice(2)}` : /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+  const words = amount.toLowerCase().split(/\s+/);
+  const head = name.toLowerCase().split(/[\s-]+/).find((w) => w.length >= 4);
+  // Noemt de hoeveelheid zelf het product ("handje walnoten", "basilicum"), dan alleen die.
+  // Niet bij een vervangen product: dan hoort de oude omschrijving er niet meer bij.
+  if (!ing.swappedFrom) {
+    if (head && amount.toLowerCase().includes(head.slice(0, 5))) return amount;
+    if (!/\d|[½¼¾]/.test(amount) && words.some((w) => !AMOUNT_WORDS.has(w))) return amount[0].toUpperCase() + amount.slice(1);
+  } else if (!/\d|[½¼¾]/.test(amount) && words.some((w) => !AMOUNT_WORDS.has(w))) return name;
+  if (/^naar smaak$/i.test(amount)) return `${name} naar smaak`;
+  const one = /^(1\s+stuk|half|halve)$/i.test(amount);
+  if (/^(\d+)\s+stuks?$/i.test(amount)) amount = amount.replace(/\s+stuks?$/i, "");
+  else if (/^1\s+stuk$/i.test(amount)) amount = "1";
+  else if (/^half$/i.test(amount)) amount = "halve";
+  return `${amount} ${one ? SINGULAR[lower] || lower : lower}`;
 }
 
 function renderRecipesSection() {
@@ -3207,27 +3264,8 @@ function recipeNutritionCard(r) {
 
 function renderRecipeDetail(r) {
   queueMicrotask(() => ensureNutrition(r));
-  const rows = r.ingredients.map((ing) => {
-    const st = ingredientStatus(ing.id, state.pantry, state.cart);
-    const badge = st.status === "huis"
-      ? `<span class="badge good">in huis</span> <span class="small muted">${esc(ageText(st.entry))}</span>`
-      : st.status === "lijst" ? `<span class="badge sky">op de lijst</span>` : `<span class="badge warn">nodig</span>`;
-    const swapped = (ing.swappedFrom ? ` · in plaats van ${esc(item(ing.swappedFrom).name.toLowerCase())}` : "") +
-      (ing.healthFrom ? ` · lichter dan ${esc(item(ing.healthFrom).name.toLowerCase())}` : "");
-    return `
-      <div class="row ${st.status === "huis" ? "" : ""}">
-        <div class="info">
-          <div class="name">${esc(item(ing.id).name)}</div>
-          <div class="meta">${esc(ing.amount || "")}${swapped}</div>
-          ${healthBadges(ing.id) ? `<div>${healthBadges(ing.id)}</div>` : ""}
-          <div style="margin-top:4px">${badge}</div>
-        </div>
-        ${st.status === "huis"
-          ? `<button type="button" class="btn small ghost" data-action="pantry-off" data-id="${esc(st.pantryId)}">Is op</button>`
-          : `<button type="button" class="btn small" data-action="pantry-on" data-id="${esc(ing.id)}">Hebben we</button>`}
-      </div>`;
-  }).join("");
-  const s = recipeSummary(r, state.pantry, state.cart);
+  // Beknopt, zoals in een kookboek: "400 g kikkererwten" op één regel.
+  const rows = r.ingredients.map((ing) => `<li>${esc(ingredientLine(ing))}${ing.swappedFrom ? `<span class="muted small"> · in plaats van ${esc(item(ing.swappedFrom).name.toLowerCase())}</span>` : ""}</li>`).join("");
   const steps = recipeSteps(r);
   const backTo = ui.recipeBack ? ({ gerechten: "Terug naar gerechten", lijst: "Terug naar boodschappen", bestellen: "Terug naar bestellen", koken: "Terug naar koken" }[curStep()] || "Terug") : "Alle recepten";
   return `
@@ -3237,14 +3275,13 @@ function renderRecipeDetail(r) {
       ${photoBox(r, "banner")}
       <h2>${esc(r.name)}</h2>
       ${r.originalName && r.originalName !== r.name ? `<p class="small muted" style="margin-top:-6px">${esc(r.originalName)}${r.source ? ` · ${esc(r.source)}` : ""}</p>` : ""}
-      <p class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""} · ${s.have} van ${s.total} in huis${s.onList ? ` · ${s.onList} op de lijst` : ""}</p>
+      <p class="small muted">${MEAL_LABEL[r.meal || "avond"]} · ${r.servings} personen${r.minutes ? ` · ${r.minutes} min` : ""}</p>
       ${r.tags?.length ? `<div class="chips" style="margin-bottom:10px">${r.tags.map((t) => `<span class="chip small">${esc(TASTE_LABEL[t] || t)}</span>`).join("")}</div>` : ""}
       ${vegaLine(r)}
     </div>
     <div class="card">
       <h3>${icon("list-plus", "inline")} Ingrediënten <span class="muted small">voor ${r.servings} personen</span></h3>
-      <p class="small muted">Klopt iets niet? Tik op "Hebben we" of "Is op".</p>
-      <div class="rows">${rows}</div>
+      <ul class="ing-list">${rows}</ul>
     </div>
     <div class="card">
       <h3>${icon("utensils", "inline")} Bereiding</h3>
@@ -3880,6 +3917,21 @@ document.addEventListener("click", async (ev) => {
       state.agentSent = Date.now();
       break;
     }
+    case "start-bot":
+    case "copy-bot": {
+      const store = orderStore();
+      if (store.id !== "ah" || !orderIds().some((id) => !state.checked[id])) { toast("Alles is al afgevinkt"); return; }
+      const text = action === "start-bot" ? agentText(store) : botRemoteText(store);
+      try { await navigator.clipboard.writeText(text); } catch { toast("Kopiëren lukte niet"); return; }
+      askNotifications();
+      if (action === "start-bot") {
+        // De bot leest de opdracht van het klembord; de link zelf bevat geen boodschappen.
+        location.href = "smulmul-bot:start";
+        toast("De AH-bot start op je computer. Gebeurt er niets? Installeer eerst de startknop.");
+      } else toast("Opdracht voor de bot gekopieerd. Plak hem in je Claude-sessie op de computer.");
+      state.agentSent = Date.now();
+      break;
+    }
     case "copy-agent":
     case "share-agent": {
       const store = orderStore();
@@ -4149,8 +4201,6 @@ document.addEventListener("click", async (ev) => {
     }
     case "remove-import-photo": ui.importPhotos.splice(Number(id), 1); break;
     case "recipe-extract": importRecipe(); return;
-    case "pantry-on": state.pantry[id] = { level: "ruim", date: Date.now(), source: "handmatig" }; break;
-    case "pantry-off": delete state.pantry[id]; break;
     case "add-missing": {
       const r = currentRecipe();
       let n = 0;

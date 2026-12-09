@@ -716,3 +716,7 @@ h4.dish-open:hover, h3.dish-open:hover { text-decoration: underline; }
 .cook-row.done .name { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .75; }
 .cook-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .cook-actions .rate-btns { display: inline-flex; gap: 6px; }
+
+/* Ingrediënten in een recept: beknopt, één regel per product */
+.ing-list { margin: 4px 0 0; padding-left: 20px; }
+.ing-list li { margin: 0 0 4px; line-height: 1.45; }
