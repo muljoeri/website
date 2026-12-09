@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "1";
+const APP_VERSION = "2";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1736,7 +1736,9 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map(([k, l]) => [k, l]));
 const MEAL_ICON = Object.fromEntries(MEALS.map(([k, , i]) => [k, i]));
 let recipeMemo = null;
 const recipeById = (id) => (recipeMemo ||= new Map(allRecipes().map((r) => [r.id, r]))).get(id) || null;
-const mealCounts = () => ({ ...DEFAULT_MEAL_COUNTS, ...(state.mealCounts || {}) });
+// In Smulmul kies je zoveel gerechten als je wilt. Deze aantallen bepalen alleen hoe groot de waaier is
+// en hoeveel nieuwe recepten Claude erbij zoekt.
+const mealCounts = () => ({ ...DEFAULT_MEAL_COUNTS });
 const taste = () => ({ ...emptyTaste(), ...(state.taste || {}) });
 
 const siteSettings = () => ({ sites: [...DEFAULT_SITES], custom: [], builtin: true, auto: true, ...(state.recipeSites || {}) });
@@ -1818,7 +1820,6 @@ function dishCard(r, picked) {
 
 function fanBlock(meal) {
   const p = state.mealPlan;
-  const max = mealCounts()[meal];
   const ids = (p.deck?.[meal] || []).filter((id) => recipeById(id));
   const picked = p.picked.filter((id) => recipeById(id)?.meal === meal).length;
   const busy = ui.suggesting === meal;
@@ -1826,7 +1827,7 @@ function fanBlock(meal) {
     <section class="meal-block">
       <div class="meal-head">
         <h3>${icon(MEAL_ICON[meal], "inline")} ${MEAL_LABEL[meal]}</h3>
-        <span class="badge ${picked >= max ? "good" : ""}">${picked} van ${max}</span>
+        <span class="badge ${picked ? "good" : ""}">${picked} gekozen</span>
       </div>
       ${ui.searching[meal] ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(siteShort(chosenSites()))}...${ui.searching[meal].found ? ` ${ui.searching[meal].found} gevonden, er komen er nog meer.` : ""}</p>` : ""}
       ${ui.searchError[meal] ? `<p class="small bad search-note">${esc(ui.searchError[meal])}</p>` : ""}
@@ -1870,6 +1871,24 @@ function rateCard() {
     </div>`;
 }
 
+// Nieuwe waaiers voor alle soorten gerechten (gekozen gerechten blijven staan).
+function startDeck() {
+  const seed = Math.floor(Math.random() * 1e9);
+  state.mealPlan = { deck: {}, picked: state.mealPlan?.picked || [], seed, learned: state.mealPlan?.learned || [] };
+  const deck = {};
+  for (const [k] of MEALS) deck[k] = buildDeck(k);
+  state.mealPlan = { ...state.mealPlan, deck };
+  ui.fanScroll = {}; ui.viewed = new Set();
+  // Elke ronde een paar nieuwe echte recepten, zolang er niet genoeg verse zijn.
+  if (canSearchOnline() && siteSettings().auto) {
+    for (const [k] of MEALS) {
+      const want = mealCounts()[k];
+      if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(6, want + 2));
+      if (want > 0) queueLinks(k);
+    }
+  }
+}
+
 function renderGerechten() {
   if (!taste().asked) {
     return `
@@ -1878,42 +1897,37 @@ function renderGerechten() {
       ${bottomBar(`<button type="button" class="btn primary" data-action="taste-done">Verder</button>`)}`;
   }
   const p = state.mealPlan;
-  const counts = mealCounts();
   if (!p?.deck) {
-    const total = MEALS.reduce((n, [k]) => n + counts[k], 0);
-    return `
-      ${pendingListCard()}
-      ${rateCard()}
-      ${hero("utensils", "Gerechten kiezen", "Hoeveel wil je deze keer maken? Daarna kies je uit een waaier van gerechten die bij je smaak passen.")}
-      <p class="small muted" style="margin:-4px 6px 12px">${icon("book-open", "inline")} ${canSearchOnline()
-        ? `${siteSettings().auto ? "Claude zoekt er nieuwe recepten bij" : "Recepten"} van ${esc(siteShort(chosenSites()))}.`
-        : state.apiKey ? "Kies bij Instellingen je receptensites, dan zoekt Claude daar echte recepten."
-        : "Met een API-sleutel (Instellingen) zoekt Claude echte recepten op Allerhande, Ottolenghi en andere sites."}</p>
-      <div class="card">
-        <div class="rows">${MEALS.map(([k, l, ic]) => `
-          <div class="row"><span class="row-icon">${icon(ic)}</span><div class="info"><div class="name">${l}</div></div>${qtyCtl("meal", k, counts[k])}</div>`).join("")}</div>
-      </div>
-      ${bottomBar(`<button type="button" class="btn" data-action="meals-skip">Zonder gerechten</button>
-        <button type="button" class="btn primary" data-action="meals-show" ${total ? "" : "disabled"}>Laat gerechten zien</button>`)}`;
+    // Geen aantallen vooraf: de waaiers staan meteen klaar.
+    queueMicrotask(() => { if (!state.mealPlan?.deck) { startDeck(); save(); render(); } });
+    return `${hero("utensils", "Gerechten kiezen", "De waaiers worden klaargezet...")}`;
   }
   const picked = p.picked.map(recipeById).filter(Boolean);
-  const wanted = MEALS.reduce((n, [k]) => n + counts[k], 0);
+  const perMeal = MEALS.map(([k, l, ic]) => ({ k, l, ic, list: picked.filter((r) => (r.meal || "avond") === k) }));
   return `
+    ${rateCard()}
     <div class="card step-card">
       <div class="hero">
         <div class="hero-text"><h2>Gerechten kiezen</h2>
-          <p class="muted small">Veeg door de waaier en tik op Kiezen. Je ziet steeds een mix van bekende gerechten en nieuwe.</p></div>
+          <p class="muted small">Veeg door de waaiers en kies zoveel gerechten als je wilt. Onderaan zie je wat je hebt gekozen.</p></div>
         <div class="hero-icon">${icon("utensils")}</div>
       </div>
-      <div class="btn-row" style="margin-top:10px"><button type="button" class="btn small ghost" data-action="meals-counts">Aantallen aanpassen</button></div>
+      <p class="small muted" style="margin:8px 0 0">${icon("book-open", "inline")} ${canSearchOnline()
+        ? `${siteSettings().auto ? "Claude zoekt er nieuwe recepten bij" : "Recepten"} van ${esc(siteShort(chosenSites()))}.`
+        : state.apiKey ? "Kies bij Instellingen je receptensites, dan zoekt Claude daar echte recepten."
+        : "Met een API-sleutel (Instellingen) zoekt Claude echte recepten op Allerhande en andere sites."}</p>
     </div>
-    ${MEALS.filter(([k]) => counts[k] > 0).map(([k]) => fanBlock(k)).join("")}
-    ${picked.length ? `
-      <div class="card">
-        <h3>Je keuze <span class="badge">${picked.length} van ${wanted}</span></h3>
-        <div class="chips">${picked.map((r) => `<button type="button" class="chip on" data-action="dish-pick" data-id="${esc(r.id)}" aria-label="${esc(r.name)} weghalen">${esc(r.name)} ${icon("x", "inline")}</button>`).join("")}</div>
-      </div>` : ""}
-    ${bottomBar(`<button type="button" class="btn primary" data-action="meals-done">${picked.length ? "Naar boodschappen" : "Zonder gerechten verder"}</button>`)}`;
+    ${MEALS.map(([k]) => fanBlock(k)).join("")}
+    <div class="card choice-card">
+      <h3>Je keuze</h3>
+      <div class="choice-counts">${perMeal.map((m) => `
+        <div class="choice-count ${m.list.length ? "on" : ""}"><span class="n">${m.list.length}</span><span class="small">${icon(m.ic, "inline")} ${m.l}</span></div>`).join("")}</div>
+      ${picked.length ? perMeal.filter((m) => m.list.length).map((m) => `
+        <p class="small muted" style="margin:12px 0 6px">${m.l}</p>
+        <div class="chips">${m.list.map((r) => `<button type="button" class="chip on" data-action="dish-pick" data-id="${esc(r.id)}" aria-label="${esc(r.name)} weghalen">${esc(r.name)} ${icon("x", "inline")}</button>`).join("")}</div>`).join("")
+        : `<p class="small muted" style="margin:10px 0 0">Nog niets gekozen. Tik in een waaier op Kiezen.</p>`}
+    </div>
+    ${bottomBar(`<button type="button" class="btn primary" data-action="meals-done">${picked.length ? `Naar boodschappen (${picked.length} ${picked.length === 1 ? "gerecht" : "gerechten"})` : "Zonder gerechten verder"}</button>`)}`;
 }
 
 // Waaier: hoe verder een kaart van het midden, hoe kleiner en schuiner. Scrollpositie blijft bewaard.
@@ -3394,24 +3408,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "rate-skip": state.lastMeals = []; break;
-    case "meals-show": {
-      const seed = Math.floor(Math.random() * 1e9);
-      state.mealPlan = { deck: {}, picked: state.mealPlan?.picked || [], seed, learned: state.mealPlan?.learned || [] };
-      const deck = {};
-      for (const [k] of MEALS) if (mealCounts()[k] > 0) deck[k] = buildDeck(k);
-      state.mealPlan = { ...state.mealPlan, deck };
-      ui.fanScroll = {}; ui.viewed = new Set();
-      // Elke ronde een paar nieuwe echte recepten, zolang er niet genoeg verse zijn.
-      if (canSearchOnline() && siteSettings().auto) {
-        for (const [k] of MEALS) {
-          const want = mealCounts()[k];
-          if (want > 0 && freshOnline(k) < want * 3) queueOnlineSearch(k, Math.min(6, want + 2));
-          if (want > 0) queueLinks(k);
-        }
-      }
-      window.scrollTo(0, 0);
-      break;
-    }
+    case "meals-show": startDeck(); window.scrollTo(0, 0); break;
     case "meals-counts": state.mealPlan = { ...state.mealPlan, deck: null }; window.scrollTo(0, 0); break;
     case "meals-skip":
       state.mealPlan = { deck: null, picked: [], seed: 1, learned: [] };
@@ -3423,12 +3420,6 @@ document.addEventListener("click", async (ev) => {
       if (p.picked.includes(id)) { state.mealPlan = { ...p, picked: p.picked.filter((x) => x !== id) }; break; }
       const r = recipeById(id);
       if (!r) return;
-      const meal = r.meal || "avond";
-      const max = mealCounts()[meal];
-      if (p.picked.filter((x) => (recipeById(x)?.meal || "avond") === meal).length >= max) {
-        toast(`Je hebt al ${max} bij ${MEAL_LABEL[meal].toLowerCase()}. Haal er eerst een weg of pas het aantal aan.`);
-        return;
-      }
       state.mealPlan = { ...p, picked: [...p.picked, id] };
       // Volgende kaart in beeld schuiven.
       const card = app.querySelector(`.dish[data-dish="${CSS.escape(id)}"]`);
