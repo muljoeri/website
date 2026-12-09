@@ -3,7 +3,7 @@
 Met deze extensie leest Mulschappen je **winkelmandje bij Albert Heijn** in als je je bestelling afrondt,
 ook als je dat op je telefoon doet. Producten die je bij AH hebt vervangen, worden je nieuwe vaste
 keuze, en Mulschappen weet precies wat je hebt gekocht. Vanaf versie 0.3.0 neemt hij ook de
-**productfoto** en een **bonuslabel** (zoals "2e halve prijs") mee: Mulschappen AH laat die daarna bij
+**productfoto** en een **bonuslabel** (zoals "2e halve prijs") mee: Smulmul laat die daarna bij
 je boodschappen zien.
 
 **De extensie bestelt, betaalt en klikt niets op ah.nl.** Hij opent alleen je mandje in een tabblad,
@@ -28,7 +28,7 @@ meldingendienst van je telefoon (Google, Apple, Mozilla of Microsoft).
 
 1. Log in Chrome in bij **ah.nl** (vink *ingelogd blijven* aan).
 2. Open **Mulschappen** in Chrome (https://muljoeri.github.io/website/public_html/boodschappen/, of
-   Mulschappen AH: https://muljoeri.github.io/website/public_html/mulschappen-ah/; één van de twee is genoeg),
+   Smulmul: https://muljoeri.github.io/website/public_html/smulmul/; één van de twee is genoeg),
    log in met Google zodat je gedeelde lijst er is, en laat dat tabblad open. Tip: rechtsklik op het
    tabblad > *Vastzetten*.
 3. Zorg dat Chrome het Mulschappen-tabblad niet in slaap zet: *Instellingen > Prestaties > Geheugenbesparing*,

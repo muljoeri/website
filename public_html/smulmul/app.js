@@ -442,7 +442,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
 window.addEventListener("appinstalled", () => {
   install.prompt = null;
   install.open = false;
-  toast("Mulschappen staat nu op je beginscherm");
+  toast("Smulmul staat nu op je beginscherm");
   renderSoon();
 });
 
@@ -473,7 +473,7 @@ function installCard(where) {
   if (where === "main" && localStorage.getItem(INSTALL_HIDE_KEY)) return "";
   return `
     <div class="card tint-sky install-card">
-      <h3>Mulschappen op je telefoon</h3>
+      <h3>Smulmul op je telefoon</h3>
       <p class="small">Zet de app op je beginscherm. Hij opent dan als een gewone app met het mandje als icoon, ook zonder internet.</p>
       <div class="btn-row">
         <button type="button" class="btn small primary" data-action="install">${install.prompt ? "Installeren" : install.open ? "Stappen verbergen" : "Installeren"}</button>
@@ -714,7 +714,7 @@ function storeEditor() {
   const own = state.customStores || [];
   const current = orderStore();
   return `
-    <p class="small muted">Claude vult je mandje bij deze winkel.${current.id === "ah" ? " Bij Albert Heijn kan Mulschappen je mandje daarna ook inlezen." : ""}</p>
+    <p class="small muted">Claude vult je mandje bij deze winkel.${current.id === "ah" ? " Bij Albert Heijn kan Smulmul je mandje daarna ook inlezen." : ""}</p>
     ${chips("order-store", allStores().filter(agentCapable).map((x) => ({ id: x.id, label: x.name })), [current.id])}
     ${own.length ? `<div class="own-list">${own.map((st) => `
       <span class="own-item">${esc(st.name)}${st.site ? ` <span class="muted">(${esc(st.site)})</span>` : ""}<button type="button" data-action="remove-store" data-id="${esc(st.id)}" aria-label="${esc(st.name)} verwijderen">Verwijder</button></span>`).join("")}</div>` : ""}
@@ -910,7 +910,7 @@ const STEPS = [
 ];
 
 function brand() {
-  return `<div class="brand"><span class="logo">${icon("shopping-basket")}</span><span>Mul<span class="accent">schappen</span> <span class="brand-ah">AH</span></span></div>`;
+  return `<div class="brand"><span class="logo">${icon("shopping-basket")}</span><span>Smul<span class="accent">mul</span> <span class="brand-ah">AH</span></span></div>`;
 }
 
 // De oude app (zelfde opslag) kent ook de stappen Foto's en Aanvullen: die tellen hier als Boodschappen.
@@ -1323,7 +1323,7 @@ function agentText(store) {
   ].filter((l) => l !== null).join("\n");
 }
 
-// Link die Claude als laatste stap opent: Mulschappen (in Chrome op de computer) meldt het dan aan je telefoon.
+// Link die Claude als laatste stap opent: Smulmul (in Chrome op de computer) meldt het dan aan je telefoon.
 function doneLink() {
   ui.agentId = ui.agentId || Math.random().toString(36).slice(2, 8);
   return `${location.origin}${location.pathname}?claude-klaar=${ui.agentId}&toegevoegd=AANTAL&overgeslagen=AANTAL`;
@@ -1396,7 +1396,7 @@ function agentDoneTick() {
 const agentMine = (d) => !!(d && state.agentSent && d.at > state.agentSent);
 
 // Toestemming voor een melding als Claude klaar is. Met een gedeelde lijst meldt dit toestel zich
-// ook aan voor pushmeldingen: dan komt de melding ook als Mulschappen dicht is.
+// ook aan voor pushmeldingen: dan komt de melding ook als Smulmul dicht is.
 function askNotifications() {
   if (!("Notification" in window)) return Promise.resolve(false);
   const asked = Notification.permission === "default" ? Notification.requestPermission() : Promise.resolve(Notification.permission);
@@ -1504,17 +1504,17 @@ function notifyCard() {
   let text, btn = "";
   if (!supported) {
     text = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
-      ? "Op een iPhone werken meldingen alleen als Mulschappen op je beginscherm staat: Delen > Zet op beginscherm. Open de app daarna vanaf je beginscherm."
+      ? "Op een iPhone werken meldingen alleen als Smulmul op je beginscherm staat: Delen > Zet op beginscherm. Open de app daarna vanaf je beginscherm."
       : "Deze browser kan geen meldingen ontvangen.";
   } else if (!syncState.householdId) {
     text = "Meldingen werken met een gedeelde lijst: de computer waarop Claude bestelt, stuurt de melding naar je telefoon. Zet hierboven eerst Samen gebruiken aan.";
   } else if (perm === "denied") {
-    text = "Meldingen staan uit voor Mulschappen. Zet ze aan in de instellingen van je browser of telefoon.";
+    text = "Meldingen staan uit voor Smulmul. Zet ze aan in de instellingen van je browser of telefoon.";
   } else if (on) {
-    text = "Aan: je krijgt een melding op dit toestel als Claude klaar is, ook als Mulschappen dicht is.";
+    text = "Aan: je krijgt een melding op dit toestel als Claude klaar is, ook als Smulmul dicht is.";
     btn = `<button type="button" class="btn small" data-action="push-off">Uitzetten</button>`;
   } else {
-    text = "Krijg een melding op dit toestel als Claude klaar is met bestellen, ook als Mulschappen dicht is.";
+    text = "Krijg een melding op dit toestel als Claude klaar is met bestellen, ook als Smulmul dicht is.";
     btn = `<button type="button" class="btn small primary" data-action="push-on" ${push.busy ? "disabled" : ""}>${push.busy ? `<span class="spinner"></span> Bezig...` : "Meldingen aanzetten"}</button>`;
   }
   return `
@@ -1551,7 +1551,7 @@ function agentPopup() {
       <div class="popup-question">
         <h3>Is je bestelling bij ${esc(store.name)} compleet?</h3>
         <p class="small muted">${canRead
-          ? "Neem rustig de tijd om je mandje na te kijken. Klopt alles, dan leest Mulschappen je mandje in en onthoudt wat er is gekozen."
+          ? "Neem rustig de tijd om je mandje na te kijken. Klopt alles, dan leest Smulmul je mandje in en onthoudt wat er is gekozen."
           : `Kijk je mandje na bij ${esc(store.name)} en reken af. Klaar? Dan rond je hier af.`}</p>
       </div>`;
     buttons = `<button type="button" class="btn" data-action="popup-later">Nog niet</button>
@@ -1588,7 +1588,7 @@ function extensionCard(store) {
       <p class="small">Met de Chrome-extensie Mulschappen koppeling op je computer leest de app je AH-mandje in zodra Claude klaar is. Wat Claude koos of wat jij vervangt, wordt je vaste keuze.</p>
       <ol class="steps small">
         <li>Installeer de extensie in Chrome op je computer: <a href="mulkuik-extensie.zip" download>download</a> en volg de <a href="${EXT_HELP}" target="_blank" rel="noopener">uitleg</a>.</li>
-        <li>Log in Chrome in bij ah.nl en open daar Mulschappen in een tabblad. Laat dat tabblad open.</li>
+        <li>Log in Chrome in bij ah.nl en open daar Smulmul in een tabblad. Laat dat tabblad open.</li>
       </ol>
     </details>`;
 }
@@ -1701,7 +1701,7 @@ function renderBestellen() {
           <ol class="steps small">
             <li>Tik op <strong>Open in Claude</strong>. De opdracht staat ook op je klembord: staat hij er niet in, lang drukken en Plakken.</li>
             <li>Zorg dat Claude Chrome op je computer mag gebruiken en dat je daar bent ingelogd bij ${esc(store.name)}.</li>
-            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je een melding en vraagt Mulschappen of je bestelling compleet is${canRead ? ". Daarna lees je je mandje in" : ""}.</li>
+            <li>Verstuur de opdracht en kom terug. Als Claude klaar is, krijg je een melding en vraagt Smulmul of je bestelling compleet is${canRead ? ". Daarna lees je je mandje in" : ""}.</li>
           </ol>
         </details>
         <div class="btn-row"><button type="button" class="btn small ghost" data-action="copy-agent">Kopieer opdracht</button></div>` : ""}
@@ -2393,7 +2393,7 @@ function cartWatch() {
   } else if ((!r.picked && age > CART_NO_ANSWER_MS) || age > CART_READ_MAX_MS) {
     Object.assign(r, {
       phase: "fout",
-      error: r.picked ? "Je computer doet er te lang over. Kijk in Chrome of ah.nl goed opent." : "Je computer reageert niet. Staat hij aan, met Chrome open en Mulschappen in een tabblad?",
+      error: r.picked ? "Je computer doet er te lang over. Kijk in Chrome of ah.nl goed opent." : "Je computer reageert niet. Staat hij aan, met Chrome open en Smulmul in een tabblad?",
     });
   }
   if (changed || r.phase !== "wachten") { clearInterval(ui.cartTimer); if (r.phase === "wachten") ui.cartTimer = setInterval(cartWatch, 2000); renderSoon(); }
@@ -2517,7 +2517,7 @@ function cartReadCard() {
     return `
       <div class="card tint-sky cart-read">
         <h2><span class="spinner"></span> Je AH-mandje inlezen</h2>
-        <p class="small">${r.phase === "koppelen" ? "Producten koppelen aan je lijst..." : r.picked ? "Je computer leest nu je mandje op ah.nl..." : "Wachten op je computer (Chrome met Mulschappen open)..."}</p>
+        <p class="small">${r.phase === "koppelen" ? "Producten koppelen aan je lijst..." : r.picked ? "Je computer leest nu je mandje op ah.nl..." : "Wachten op je computer (Chrome met Smulmul open)..."}</p>
         <div class="btn-row"><button type="button" class="btn small" data-action="cart-read-cancel">Annuleren</button>${plain}</div>
       </div>`;
   }
@@ -3669,9 +3669,9 @@ document.addEventListener("click", async (ev) => {
       break;
     case "share-invite": {
       const link = inviteLink();
-      const text = "Doe je mee met onze boodschappenlijst in Mulschappen? Open deze link en log in met Google:";
+      const text = "Doe je mee met onze boodschappenlijst in Smulmul? Open deze link en log in met Google:";
       if (navigator.share) {
-        try { await navigator.share({ title: "Mulschappen", text, url: link }); } catch { /* geannuleerd */ }
+        try { await navigator.share({ title: "Smulmul", text, url: link }); } catch { /* geannuleerd */ }
       } else {
         try { await navigator.clipboard.writeText(`${text} ${link}`); toast("Link gekopieerd"); }
         catch { prompt("Kopieer deze link:", link); }
@@ -3926,7 +3926,7 @@ document.addEventListener("change", async (ev) => {
   }
 });
 
-// Gedeeld vanuit een andere app (Android: Delen -> Mulschappen): ?link=...&tekst=...&titel=...
+// Gedeeld vanuit een andere app (Android: Delen -> Smulmul): ?link=...&tekst=...&titel=...
 (() => {
   const params = new URLSearchParams(location.search);
   if (!["link", "tekst", "titel"].some((k) => params.has(k))) return;

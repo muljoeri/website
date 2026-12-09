@@ -1,10 +1,10 @@
-# Mulschappen AH
+# Smulmul
 
 Een tweede versie van Mulschappen, ingericht voor bestellen bij **Albert Heijn**. De gewone app
 (`../boodschappen/`) blijft zoals hij is. Beide apps gebruiken dezelfde gegevens: dezelfde opslag op je
 toestel en hetzelfde gedeelde huishouden. Wat je in de ene app kiest of beoordeelt, zie je in de andere.
 
-Adres: https://muljoeri.github.io/website/public_html/mulschappen-ah/
+Adres: https://muljoeri.github.io/website/public_html/smulmul/
 
 ## Wat is anders dan in de gewone app
 
@@ -49,5 +49,5 @@ Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals
 jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
 weg te halen als je een gerecht niet meer kiest) en `recipeNotes`.
 
-De service worker ruimt alleen zijn eigen caches op (`mulschappen-ah-...`); die van de gewone app doet
+De service worker ruimt alleen zijn eigen caches op (`smulmul-...`); die van de gewone app doet
 hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.

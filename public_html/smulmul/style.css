@@ -647,7 +647,7 @@ html.popup-open .toast { opacity: 0; }
 .chip.small { padding: 4px 10px; font-size: 12px; min-height: 0; }
 .fan { position: relative; z-index: 0; isolation: isolate; }
 
-/* ---------- Mulschappen AH ---------- */
+/* ---------- Smulmul ---------- */
 .brand .brand-ah { display: inline-block; margin-left: 2px; padding: 1px 7px; border-radius: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0; vertical-align: 3px; background: var(--blueberry-soft); color: var(--blueberry-ink); }
 .prod-thumb { position: relative; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 12px; background: var(--card); display: grid; place-items: center; overflow: hidden; color: var(--s-ink); border: var(--border-w) solid var(--line); }
 .prod-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; box-sizing: border-box; }

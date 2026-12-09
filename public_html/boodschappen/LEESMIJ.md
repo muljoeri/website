@@ -1,6 +1,6 @@
 # Mulschappen (boodschappen-app)
 
-Er is ook een tweede versie, ingericht voor Albert Heijn: **Mulschappen AH** in `../mulschappen-ah/`
+Er is ook een tweede versie, ingericht voor Albert Heijn: **Smulmul** in `../smulmul/`
 (zie de LEESMIJ daar). Beide apps delen dezelfde gegevens. Deze app ruimt bij een update alleen zijn
 eigen caches op (`boodschappen-...`), zodat de twee apps elkaar niet storen.
 
