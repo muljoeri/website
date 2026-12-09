@@ -4,7 +4,7 @@ import {
   storeForUrl, nameFromUrl, isSearchUrl, makeCustomStore, siteHost,
 } from "./catalog.js";
 import { parseShoppingText, matchCatalogExact, matchStoreProduct } from "./textlist.js";
-import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes, findOnlineRecipes } from "./vision.js";
+import { fileToJpegBase64, recognizeProducts, extractRecipe, estimateNutrition, matchCartItems, suggestRecipes, findOnlineRecipes, estimateRecipeNutrition } from "./vision.js";
 import {
   STANDARD_RECIPES, adaptRecipe, ingredientStatus, recipeSummary,
   MEALS, DEFAULT_MEAL_COUNTS, TASTES, TASTE_LABEL, emptyTaste, learnTaste, rankRecipes, RECIPE_SITES, DEFAULT_SITES,
@@ -68,6 +68,7 @@ const defaultState = () => ({
   recipeNotes: {},  // recept-id -> opmerking, bijv. "minder pittig" (gedeeld)
   healthSwaps: {},  // product-id -> gezondere variant, of hetzelfde id als jullie het origineel houden (gedeeld)
   healthTips: true, // gezondere varianten voorstellen bij Boodschappen (gedeeld)
+  recipeNutrition: {}, // recept-id -> { sig, v: { kcal, protein, ... per portie }, at } (geschat, gedeeld)
 });
 
 function load() {
@@ -178,7 +179,7 @@ function save() {
 /* ---------- Samen gebruiken (Firebase) ---------- */
 
 // Deze velden worden gedeeld binnen het huishouden. Thema, API-sleutel en de huidige stap blijven per apparaat.
-const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips"];
+const SHARED = ["household", "diets", "stores", "usual", "custom", "cart", "proposals", "scan", "chosenStore", "checked", "history", "pantry", "recipes", "hiddenRecipes", "health", "storeLinks", "customDiets", "customStores", "cartSync", "agentDone", "usualKind", "pushKey", "pushSubs", "taste", "mealCounts", "mealPlan", "lastMeals", "recipeSites", "linkTried", "vegaSwap", "originals", "mealAdded", "recipeNotes", "healthSwaps", "healthTips", "recipeNutrition"];
 const MAX_HISTORY = 150;
 const INVITE_KEY = "boodschappen-uitnodiging";
 
@@ -293,6 +294,9 @@ const ui = {
   suggestError: "",
   searching: {},    // soort -> { open: lopende opdrachten, found: gevonden recepten, err, search: zoekt nieuwe }
   linking: new Set(), // bekende gerechten waar Claude nu een echt recept bij zoekt
+  nutriBusy: new Set(), // recepten waarvan Claude nu de voedingswaarden schat
+  nutriErr: {},     // recept-id -> foutmelding bij het schatten
+  recipeBack: null, // { section, view, y }: waar je vandaan kwam als je een recept opende vanuit de waaier of lijst
   searchError: {},  // soort -> foutmelding
   recipeMeal: "alle", // filter in Recepten
   obStep: 0,
@@ -1238,10 +1242,11 @@ function dishGroup(r, owner) {
   return `
     <section class="card dish-group">
       <div class="dish-head">
-        ${photoBox(r, "thumb")}
+        <div class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button" aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r, "thumb")}</div>
         <div class="info">
           <div class="small muted">${icon(MEAL_ICON[r.meal || "avond"], "inline")} ${MEAL_LABEL[r.meal || "avond"]}${r.source ? ` · ${esc(r.source)}` : ""}</div>
-          <h3>${esc(r.name)}</h3>
+          <h3 class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button">${esc(r.name)}</h3>
+          <button type="button" class="link-btn small" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept bekijken</button>
           ${vegaLine(r)}
         </div>
       </div>
@@ -1810,16 +1815,17 @@ function dishCard(r, picked) {
   const ing = r.ingredients.slice(0, 6).map((i) => item(i.id).name.toLowerCase()).join(", ");
   return `
     <article class="dish ${picked ? "picked" : ""}" data-dish="${esc(r.id)}">
-      ${photoBox(r)}
+      <div class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button" aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r)}</div>
       ${r.source ? `<span class="dish-source">${esc(r.source)}</span>` : ""}
       ${picked ? `<span class="dish-check" aria-label="Gekozen">${icon("check")}</span>` : ""}
       <div class="dish-body">
         ${known !== null ? `<span class="dish-kind known">${icon("repeat", "inline")} Bekend · ${esc(known)}</span>`
           : `<span class="dish-kind new">${icon("sparkles", "inline")} Nieuw${isOnline(r) ? " gevonden" : ""}</span>`}
-        <h4>${esc(r.name)}</h4>
+        <h4 class="dish-open" data-action="dish-open" data-id="${esc(r.id)}" role="button">${esc(r.name)}</h4>
         ${r.vega ? `<span class="dish-veg">${icon("leaf", "inline")} Vega-versie</span>` : ""}
         <div class="small muted dish-meta">${dishMeta(r)}</div>
         <div class="small dish-ing">${esc(ing)}</div>
+        <button type="button" class="link-btn small dish-recipe" data-action="dish-open" data-id="${esc(r.id)}">${icon("book-open", "inline")} Recept bekijken</button>
         <button type="button" class="btn small block ${picked ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${picked}">${picked ? `${icon("check", "inline")} Gekozen` : "Kiezen"}</button>
       </div>
     </article>`;
@@ -3051,7 +3057,74 @@ function opinionCard(r) {
     </div>`;
 }
 
+/* ---------- Recept in vast format: bereiding en voedingswaarden ---------- */
+
+// Bereiding als genummerde stappen: online recepten hebben al stappen; bij een korte bereiding schreef Claude
+// de stappen uit (samen met de voedingswaarden), anders de tekst in stappen geknipt.
+const wantsSteps = (r) => !r.steps?.length && !r.own;
+function recipeSteps(r) {
+  if (r.steps?.length) return r.steps;
+  const written = state.recipeNutrition?.[r.id]?.steps;
+  if (wantsSteps(r) && written?.length) return written;
+  const t = String(r.instructions || "").trim();
+  if (!t) return [];
+  const lines = t.split(/\n+/).map((x) => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
+  if (lines.length > 1) return lines;
+  return t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/).map((x) => x.trim()).filter(Boolean);
+}
+
+// De schatting hoort bij deze ingrediënten: verandert er iets (vega-versie, lichtere variant), dan opnieuw.
+const nutriSig = (r) => `${r.servings}|${r.ingredients.map((i) => `${i.id}:${i.amount || ""}`).join(",")}`;
+function recipeNutri(r) {
+  const n = state.recipeNutrition?.[r.id];
+  return n && n.sig === nutriSig(r) ? n.v : null;
+}
+async function ensureNutrition(r) {
+  if (!state.apiKey || recipeNutri(r) || ui.nutriBusy.has(r.id) || ui.nutriErr[r.id]) return;
+  ui.nutriBusy.add(r.id);
+  renderSoon();
+  try {
+    const { steps, ...v } = await estimateRecipeNutrition(state.apiKey, {
+      name: r.name, servings: r.servings || state.household,
+      ingredients: r.ingredients.map((i) => ({ name: item(i.id).name, amount: i.amount || "" })),
+      method: wantsSteps(r) ? String(r.instructions || "").slice(0, 1500) : null,
+    });
+    const keep = (steps || []).map((x) => String(x).slice(0, 400)).filter(Boolean).slice(0, 12);
+    state.recipeNutrition = { ...(state.recipeNutrition || {}), [r.id]: { sig: nutriSig(r), v, ...(keep.length ? { steps: keep } : {}), at: Date.now() } };
+  } catch (e) {
+    ui.nutriErr = { ...ui.nutriErr, [r.id]: e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : (e?.message || "Schatten lukte niet.") };
+  }
+  ui.nutriBusy.delete(r.id);
+  save();
+  renderSoon();
+}
+
+const NUTRI_ROWS = [
+  ["kcal", "Energie", "kcal", 0], ["protein", "Eiwit", "g", 1], ["carbs", "Koolhydraten", "g", 1], ["sugars", "waarvan suikers", "g", 1, true],
+  ["fat", "Vet", "g", 1], ["satfat", "waarvan verzadigd", "g", 1, true], ["fiber", "Vezels", "g", 1], ["salt", "Zout", "g", 1],
+];
+const nutriNum = (x, dec) => (Number.isFinite(x) ? (dec ? (Math.round(x * 10) / 10).toFixed(1) : String(Math.round(x))).replace(".", ",") : "?");
+
+function recipeNutritionCard(r) {
+  const v = recipeNutri(r);
+  const n = r.servings || state.household;
+  let body;
+  if (v) {
+    body = `<table class="nutri">${NUTRI_ROWS.map(([k, label, unit, dec, sub]) => `
+        <tr class="${sub ? "sub" : ""}"><th scope="row">${label}</th><td>${nutriNum(Number(v[k]), dec)} ${unit}</td></tr>`).join("")}</table>
+      <p class="small muted">Geschat door Claude op basis van de ingrediënten en hoeveelheden, voor 1 van de ${n} porties. Echte waarden kunnen afwijken.</p>`;
+  } else if (!state.apiKey) {
+    body = `<p class="small muted">Met een API-sleutel van Claude schat de app hier de voedingswaarden per portie. Die vul je in bij <button type="button" class="btn small" data-action="open-settings">Instellingen</button>.</p>`;
+  } else if (ui.nutriErr[r.id]) {
+    body = `<p class="small bad">${esc(ui.nutriErr[r.id])}</p><button type="button" class="btn small" data-action="nutri-retry" data-id="${esc(r.id)}">Opnieuw schatten</button>`;
+  } else {
+    body = `<p class="small muted"><span class="spinner"></span> Claude schat de voedingswaarden...</p>`;
+  }
+  return `<div class="card"><h3>${icon("activity", "inline")} Voedingswaarden per portie</h3>${body}</div>`;
+}
+
 function renderRecipeDetail(r) {
+  queueMicrotask(() => ensureNutrition(r));
   const rows = r.ingredients.map((ing) => {
     const st = ingredientStatus(ing.id, state.pantry, state.cart);
     const badge = st.status === "huis"
@@ -3073,8 +3146,10 @@ function renderRecipeDetail(r) {
       </div>`;
   }).join("");
   const s = recipeSummary(r, state.pantry, state.cart);
+  const steps = recipeSteps(r);
+  const backTo = ui.recipeBack ? ({ gerechten: "Terug naar gerechten", lijst: "Terug naar boodschappen", bestellen: "Terug naar bestellen" }[curStep()] || "Terug") : "Alle recepten";
   return `
-    <button type="button" class="btn small" data-action="recipe-back">Alle recepten</button>
+    <button type="button" class="btn small" data-action="recipe-back">${icon("arrow-left", "inline")} ${backTo}</button>
     <div class="spacer"></div>
     <div class="card tint-butter recipe-head">
       ${photoBox(r, "banner")}
@@ -3084,16 +3159,21 @@ function renderRecipeDetail(r) {
       ${r.tags?.length ? `<div class="chips" style="margin-bottom:10px">${r.tags.map((t) => `<span class="chip small">${esc(TASTE_LABEL[t] || t)}</span>`).join("")}</div>` : ""}
       ${vegaLine(r)}
     </div>
-    ${opinionCard(r)}
     <div class="card">
-      <h3>Ingrediënten</h3>
+      <h3>${icon("list-plus", "inline")} Ingrediënten <span class="muted small">voor ${r.servings} personen</span></h3>
       <p class="small muted">Klopt iets niet? Tik op "Hebben we" of "Is op".</p>
       <div class="rows">${rows}</div>
     </div>
-    ${r.steps?.length ? `<div class="card"><h3>Bereiding</h3><ol class="recipe-steps">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-        ${r.source ? `<p class="small muted">Kort samengevat. Het volledige recept staat op ${esc(r.source)}.</p>` : ""}</div>`
-      : r.instructions ? `<div class="card"><h3>Bereiding</h3><p style="white-space:pre-line">${esc(r.instructions)}</p></div>` : ""}
+    <div class="card">
+      <h3>${icon("utensils", "inline")} Bereiding</h3>
+      ${steps.length ? `<ol class="recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="small muted">Bij dit recept staat nog geen bereiding.${r.own ? " Tik op Bewerken om die toe te voegen." : ""}</p>`}
+      ${r.steps?.length && r.source ? `<p class="small muted">Kort samengevat. Het volledige recept staat op ${esc(r.source)}.</p>`
+        : wantsSteps(r) && state.recipeNutrition?.[r.id]?.steps?.length ? `<p class="small muted">Uitgeschreven door Claude.</p>`
+        : wantsSteps(r) && ui.nutriBusy.has(r.id) ? `<p class="small muted"><span class="spinner"></span> Claude schrijft de bereiding uit...</p>` : ""}
+    </div>
+    ${recipeNutritionCard(r)}
     ${/^https?:\/\//i.test(r.url || "") ? `<p><a class="btn ${r.source ? "primary" : "small"}" href="${esc(r.url)}" target="_blank" rel="noopener">${icon("link", "inline")} ${r.source ? `Volledig recept op ${esc(r.source)}` : "Origineel recept openen"}</a></p>` : ""}
+    ${opinionCard(r)}
     <div class="btn-row">
       <button type="button" class="btn small" data-action="recipe-cooked">Gekookt</button>
       ${r.own
@@ -3403,7 +3483,7 @@ function download(name, text) {
 document.addEventListener("click", async (ev) => {
   // Tik op een kaart naast het midden van de waaier: die kaart naar voren halen.
   const dish = ev.target.closest(".dish");
-  if (dish && !ev.target.closest("[data-action], a") && Math.abs(dish._d || 0) > 0.35) { centerDish(dish); return; }
+  if (dish && (!ev.target.closest("[data-action], a") || ev.target.closest("[data-action=dish-open]")) && Math.abs(dish._d || 0) > 0.35) { centerDish(dish); return; }
   const el = ev.target.closest("[data-action]");
   if (!el) {
     // Klik buiten zoekresultaten: sluit ze
@@ -3894,8 +3974,26 @@ document.addEventListener("click", async (ev) => {
       ui.section = id; ui.recipeMode = "list"; window.scrollTo(0, 0);
       break;
     case "recipe-meal": ui.recipeMeal = id; break;
-    case "recipe-open": ui.recipeId = id; ui.recipeMode = "detail"; window.scrollTo(0, 0); break;
-    case "recipe-back": ui.recipeMode = "list"; ui.draft = null; window.scrollTo(0, 0); break;
+    case "recipe-open": ui.recipeId = id; ui.recipeMode = "detail"; ui.recipeBack = null; window.scrollTo(0, 0); break;
+    case "nutri-retry": { const { [id]: _e, ...rest } = ui.nutriErr; ui.nutriErr = rest; break; }
+    case "dish-open":
+      // Vanuit de waaier of de boodschappenlijst naar het recept; Terug brengt je weer precies daar.
+      ui.recipeBack = { section: ui.section, view: ui.view, y: window.scrollY };
+      ui.view = "main"; ui.section = "recipes"; ui.recipeId = id; ui.recipeMode = "detail";
+      window.scrollTo(0, 0);
+      break;
+    case "recipe-back": {
+      const back = ui.recipeBack;
+      ui.recipeMode = "list"; ui.draft = null; ui.recipeBack = null;
+      if (back) {
+        ui.section = back.section; ui.view = back.view;
+        save(); render();
+        requestAnimationFrame(() => window.scrollTo(0, back.y));
+        return;
+      }
+      window.scrollTo(0, 0);
+      break;
+    }
     case "recipe-new":
       ui.draft = { id: null, name: "", servings: state.household, ingredients: [], instructions: "", url: "" };
       ui.recipeMode = "edit"; window.scrollTo(0, 0);

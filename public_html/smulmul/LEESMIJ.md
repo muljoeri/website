@@ -54,6 +54,16 @@ recepten. Zoeken naar nieuwe recepten gaat altijd voor het koppelen van echte re
 gerechten (`linkJobs`), zodat de nieuwe recepten zo snel mogelijk binnen zijn. Houd de app open terwijl
 je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
 
+**Recept bekijken.** Tik in de waaier of in de boodschappenlijst op de foto, de naam of *Recept bekijken*
+van een gerecht; *Terug* brengt je weer op dezelfde plek. Een recept staat altijd in dezelfde vorm:
+kop (foto, soort, personen, tijd), **Ingrediënten**, **Bereiding** in genummerde stappen,
+**Voedingswaarden per portie** (energie, eiwit, koolhydraten waarvan suikers, vet waarvan verzadigd,
+vezels, zout) en jullie oordeel. De voedingswaarden schat Claude (snel model) de eerste keer dat je een
+recept opent, op basis van de ingrediënten; dat wordt bewaard (`recipeNutrition`) en opnieuw geschat als
+de ingrediënten veranderen (vega-versie, lichtere variant). Heeft een recept maar een korte bereiding (de
+ingebouwde recepten), dan schrijft Claude die in dezelfde vraag uit in duidelijke stappen. Zonder
+API-sleutel zie je de bereiding zoals die is en geen voedingswaarden.
+
 **Receptenboek** (tabblad Recepten):
 - favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
 - filters op soort gerecht, **seizoen** en **keuken**. Het seizoen leidt de app af uit de ingrediënten
@@ -68,7 +78,7 @@ je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
 Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals` (recepten waarvan
 jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
 weg te halen als je een gerecht niet meer kiest), `recipeNotes`, `healthSwaps` (gekozen lichtere
-varianten) en `healthTips`.
+varianten), `healthTips` en `recipeNutrition` (geschatte voedingswaarden en uitgeschreven bereiding).
 
 De service worker ruimt alleen zijn eigen caches op (`smulmul-...`); die van de gewone app doet
 hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.

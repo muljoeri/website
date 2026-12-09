@@ -687,3 +687,17 @@ html.popup-open .toast { opacity: 0; }
 .health-tip .chips { margin-top: 6px; gap: 6px; }
 .health-tip .chip { font-size: 13px; padding: 6px 12px; text-align: left; border-radius: 14px; justify-content: flex-start; }
 .health-tip .chip .muted { font-weight: 400; }
+
+/* Recept openen vanuit waaier en lijst */
+.dish-open { cursor: pointer; }
+h4.dish-open:hover, h3.dish-open:hover { text-decoration: underline; }
+.dish-recipe { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 8px; }
+.dish-head .link-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px; padding: 0; }
+
+/* Voedingswaarden per portie */
+.nutri { width: 100%; border-collapse: collapse; font-size: 15px; margin: 4px 0 10px; }
+.nutri th, .nutri td { padding: 7px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 600; }
+.nutri td { text-align: right; font-variant-numeric: tabular-nums; }
+.nutri tr.sub th, .nutri tr.sub td { font-weight: 400; color: var(--muted, inherit); padding-left: 14px; font-size: 14px; }
+.nutri tr.sub td { padding-left: 0; }
+.recipe-steps li { margin-bottom: 8px; line-height: 1.45; }

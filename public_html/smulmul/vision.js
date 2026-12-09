@@ -477,3 +477,50 @@ export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], t
   }
   throw new Error("Geen bruikbaar antwoord ontvangen.");
 }
+
+const RECIPE_NUTRITION_SCHEMA = {
+  type: "object",
+  properties: {
+    kcal: { type: "number", description: "energie in kcal per portie" },
+    protein: { type: "number", description: "eiwit in gram per portie" },
+    carbs: { type: "number", description: "koolhydraten in gram per portie" },
+    sugars: { type: "number", description: "waarvan suikers, in gram per portie" },
+    fat: { type: "number", description: "vet in gram per portie" },
+    satfat: { type: "number", description: "waarvan verzadigd vet, in gram per portie" },
+    fiber: { type: "number", description: "voedingsvezel in gram per portie" },
+    salt: { type: "number", description: "zout in gram per portie" },
+    steps: { type: "array", items: { type: "string" }, description: "bereiding in korte stappen, of een lege lijst als daar niet om gevraagd is" },
+  },
+  required: ["kcal", "protein", "carbs", "sugars", "fat", "satfat", "fiber", "salt", "steps"],
+  additionalProperties: false,
+};
+
+// Schat de voedingswaarden per portie van een recept, op basis van de ingrediënten en hoeveelheden.
+// Met het snelle model: het is een rekensom met gemiddelde waarden, geen speurwerk.
+// Met "method" (een korte bereiding) schrijft Claude die meteen uit in duidelijke stappen.
+export async function estimateRecipeNutrition(apiKey, { name, servings, ingredients, method = null }) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await send(client, {
+    model: SEARCH_MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "low", format: { type: "json_schema", schema: RECIPE_NUTRITION_SCHEMA } },
+    messages: [{
+      role: "user",
+      content:
+        `Schat de voedingswaarden per portie van dit recept voor ${servings} personen ("${name}"). Gebruik gemiddelde ` +
+        "waarden van gewone Nederlandse supermarktproducten (zoals op het etiket) en de hoeveelheden hieronder. Staat er " +
+        "geen hoeveelheid (of 'naar smaak'), neem dan een gebruikelijke hoeveelheid voor dit recept. Olie om in te bakken telt mee. " +
+        "Deel het totaal door het aantal personen. Rond kcal af op hele getallen en de rest op één decimaal.\n" +
+        (method != null
+          ? "Schrijf ook de bereiding uit in 4 tot 8 korte, duidelijke stappen in het Nederlands (steps): met de ingrediënten " +
+            "hieronder, temperaturen en tijden waar dat helpt, en volg de korte bereiding" + (method ? `: "${method}"` : " die bij dit gerecht hoort") + ".\n"
+          : "Laat steps leeg.\n") +
+        "\nIngrediënten:\n" + ingredients.map((i) => `- ${i.name}${i.amount ? `: ${i.amount}` : ""}`).join("\n"),
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Voedingswaarden konden niet worden geschat.");
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new Error("Geen antwoord ontvangen.");
+  return JSON.parse(textBlock.text);
+}
