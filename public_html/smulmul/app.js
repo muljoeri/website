@@ -21,7 +21,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "11";
+const APP_VERSION = "12";
 const STORAGE_KEY = "boodschappen-v1";
 
 const defaultState = () => ({
@@ -1673,6 +1673,48 @@ function pendingLinkCard() {
     </div>`;
 }
 
+// Zelf toevoegen: de productpagina bij de winkel (gekoppeld product), anders de zoekpagina.
+function productUrl(store, id) {
+  return storeLink(store.id, id)?.url || (store.search ? store.search(item(id).name) : null);
+}
+function openAtStoreBtn(store, id, cls = "small") {
+  const url = productUrl(store, id);
+  return url ? `<a class="btn ${cls}" href="${esc(url)}" target="_blank" rel="noopener" data-action="order-open" data-id="${esc(id)}">${icon("external-link", "inline")} Open</a>` : "";
+}
+
+// Na "Open" bij een product: ligt het in je mandje? Daarna staat het volgende klaar.
+function manualCard(store, ids) {
+  const active = state.orderActive && ids.includes(state.orderActive) && !state.checked[state.orderActive] ? state.orderActive : null;
+  if (active) {
+    return `
+    <div class="card tint-butter manual-card">
+      <h3>Ligt ${esc(item(active).name)} in je mandje?</h3>
+      <p class="small muted">${state.cart[active]}x${storeLink(store.id, active) ? "" : ` · zoek het passende product bij ${esc(store.name)}`}</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary small" data-action="order-yes" data-id="${esc(active)}">${icon("check", "inline")} Ja, afvinken</button>
+        ${openAtStoreBtn(store, active)}
+        <button type="button" class="btn small ghost" data-action="order-no">Later</button>
+      </div>
+    </div>`;
+  }
+  if (!ui.manualNext) return "";
+  const next = ids.find((id) => !state.checked[id]);
+  if (!next) {
+    return `
+    <div class="card tint-butter manual-card">
+      <h3>Alles ligt in je mandje</h3>
+      <p class="small muted">Kijk je mandje na bij ${esc(store.name)} en reken daar af.</p>
+      <div class="btn-row"><button type="button" class="btn primary small" data-action="finish-order">${store.id === "ah" && canReadCart() ? "Mandje inlezen en afronden" : "Bestelling afronden"}</button></div>
+    </div>`;
+  }
+  return `
+    <div class="card tint-butter manual-card">
+      <h3>Volgende: ${state.cart[next]}x ${esc(item(next).name)}</h3>
+      <div class="btn-row">${openAtStoreBtn(store, next, "primary small")}
+        <button type="button" class="btn small ghost" data-action="order-yes" data-id="${esc(next)}">Ligt er al in</button></div>
+    </div>`;
+}
+
 // Waar staat de bestelling: opdracht geven, Claude is bezig, of Claude is klaar.
 function orderPhase() {
   const sent = state.agentSent && Date.now() - state.agentSent < AGENT_DONE_MAX_AGE ? state.agentSent : 0;
@@ -1767,7 +1809,7 @@ function renderBestellen() {
         <button type="button" class="btn primary" data-action="cart-apply">${ui.cartRead.finishAfter ? "Opslaan en afronden" : "Lijst bijwerken"}</button>`);
   } else if (ui.cartRead) {
     bar = "";
-  } else if (phase === 1) {
+  } else if (phase === 1 && open.length) {
     bar = bottomBar(openBtn("primary", `${icon("sparkles")} Open in Claude`));
   } else if (phase === 2) {
     bar = bottomBar(`<button type="button" class="btn" data-action="agent-manual-done">Claude is klaar</button>${openBtn("", "Naar Claude")}`);
@@ -1775,6 +1817,7 @@ function renderBestellen() {
     bar = bottomBar(`<button type="button" class="btn primary" data-action="finish-order">${finishLabel}</button>`);
   }
   return `
+    ${ui.cartRead ? "" : manualCard(store, ids)}
     ${store.id === "ah" ? cartReadCard() : ""}
     <div class="card order-hero step-card">
       <div class="hero">
@@ -1812,8 +1855,10 @@ function renderBestellen() {
             <div class="meta">${l ? `${icon("link", "inline")} ${esc(l.name || "vast product")}` : esc(item(id).unit)}</div>
             ${bonusBadge(id)}
           </div>
+          ${state.checked[id] ? "" : openAtStoreBtn(store, id)}
         </div>`;
       }).join("")}</div>
+      <p class="small muted" style="margin:10px 0 0">Liever zelf? Tik bij een product op <strong>Open</strong>, voeg het toe bij ${esc(store.name)} en kom terug: dan vink je het af en staat het volgende klaar.</p>
       ${ids.some((id) => storeLink(store.id, id)) ? `<p class="small muted" style="margin:10px 0 0">${icon("link", "inline")} = vast product bij ${esc(store.name)}: Claude pakt precies dat product.</p>` : ""}
     </div>
     ${bar}`;
@@ -3895,6 +3940,19 @@ document.addEventListener("click", async (ev) => {
       state.agentDone = { id: "zelf", at: Date.now(), added: null, skipped: null, stopped: false };
       localStorage.setItem(AGENT_SEEN_KEY, String(state.agentDone.at));
       ui.agentPopup = state.agentDone;
+      break;
+    case "order-open":
+      // De link opent de winkel in een nieuw tabblad (of de AH-app); hier onthouden welk product open staat.
+      state.orderActive = id;
+      ui.manualNext = true;
+      break;
+    case "order-yes":
+      if (state.cart[id]) state.checked[id] = true;
+      state.orderActive = null;
+      ui.manualNext = true;
+      break;
+    case "order-no":
+      state.orderActive = null;
       break;
     case "agent-reset":
       state.agentSent = 0; ui.cartRead = null;

@@ -54,6 +54,11 @@ roomkaas, halvanaise in plaats van mayonaise, volkoren in plaats van witte pasta
 lichtere variant voortaan in alle gerechten ("lichter dan ..." met **terug**). **Zo laten** onthoudt dat
 jullie het origineel houden. Bij Instellingen staan alle keuzes, en kun je de voorstellen uitzetten.
 
+**Zelf toevoegen.** In het bestelscherm heeft elk product een knop **Open**: die opent het gekoppelde
+product bij de winkel, of anders de zoekpagina met de productnaam (`productUrl`). Smulmul onthoudt welk
+product open staat (`orderActive`, per apparaat) en vraagt bij terugkomst "Ligt ... in je mandje?". Na
+**Ja** staat het volgende product klaar; als alles is afgevinkt, rond je af.
+
 **Bestellen gaat via Claude in Chrome.** Een eigen AH-bot (Playwright) is geprobeerd en weer
 verwijderd: AH weert geautomatiseerde browsers, en dat omzeilen doen we niet. Claude werkt in je eigen
 Chrome waarin je bij AH bent ingelogd, en meldt zich met de klaar-link als het mandje vol is.
