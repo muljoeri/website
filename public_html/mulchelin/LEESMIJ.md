@@ -41,10 +41,12 @@ vraagt de app hoe het was: 1 tot 5 sterren en, als je wilt, een korte opmerking.
 staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren. *Toch voorlopig* zet een
 gerecht terug.
 
-**Recepten.** De bibliotheek: elk recept is een boek op de plank, met een plank voor diner, lunch en
-tussendoortjes. Een lintje betekent dat het gerecht bij Voorlopig of Koken staat; sterren, hartje en
-bereidingstijd staan onderaan de kaft. Zoeken kan op naam of ingrediënt, en filteren op soort en op
-*Favorieten* (het hartje bij een recept). Bij elk recept:
+**Recepten.** De bibliotheek: alle recepten onder elkaar, per soort (diner, lunch, tussendoortje), met
+favorieten en de best beoordeelde bovenaan. Zoeken kan op naam of ingrediënt. Filteren gaat met het hartje
+(*Favorieten*) en drie uitklapmenu's: soort, keuken (Italiaans, Aziatisch, ...) en herkomst (eigen recept,
+bedacht door Claude, foto uit een kookboek, of de website waar het vandaan komt). Een menu toont alleen wat
+er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. Een eigen recept is dan
+echt weg; een basisrecept van Mulchelin kun je onderaan weer terugzetten. Bij elk recept:
 
 - ingrediënten voor het aantal personen dat je kiest;
 - **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er
@@ -52,7 +54,7 @@ bereidingstijd staan onderaan de kaft. Zoeken kan op naam of ingrediënt, en fil
   De knop *Laatste aanpassing terugdraaien* zet het terug;
 - **Wijzigen**: zelf de naam, ingrediënten (vervangen of weghalen) en bereiding aanpassen;
 - beoordelingen met datum en opmerking;
-- standaardrecepten: *Verbergen* en, na een aanpassing, *Terug naar het origineel*. Eigen recepten:
+- standaardrecepten: *Verwijderen* (onderaan de bibliotheek terug te zetten) en, na een aanpassing, *Terug naar het origineel*. Eigen recepten:
   *Verwijderen*.
 
 **Delen vanuit een andere app.** Op je telefoon (als Mulchelin op het beginscherm staat) kun je een recept
