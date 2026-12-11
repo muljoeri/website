@@ -3,7 +3,7 @@
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
 // De gedeelde recepten en het menu worden offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "mulchelin-v3";
+const CACHE = "mulchelin-v4";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "recipes.js", "claude.js", "oude-namen.js",
   "sync.js", "icons.js", "photos.js", "firebase-config.js", "manifest.webmanifest",

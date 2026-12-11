@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "3";
+const APP_VERSION = "4";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -136,7 +136,7 @@ const sync = { loaded: false, migrating: false, last: {}, dirty: new Set(), time
   localStorage.setItem(INVITE_KEY, hid);
   params.delete("huishouden");
   const qs = params.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
 })();
 
 function sharedSnapshot() {
@@ -1167,6 +1167,7 @@ function ratePopup() {
 }
 
 function renderPopup() {
+  syncHistory();
   const html = ui.rate ? ratePopup() : "";
   if (html === popupHtml) return;
   const opening = !popupHtml && !!html;
@@ -1464,8 +1465,11 @@ function renderSoon() {
   render();
 }
 
+function remember() {
+  ui.stack = [...ui.stack.slice(-9), { view: ui.view, tab: state.tab, recipeId: ui.recipeId, planKey: ui.planKey, y: scrollY }];
+}
 function go(view, extra = {}) {
-  ui.stack = [...ui.stack.slice(-9), { view: ui.view, recipeId: ui.recipeId, planKey: ui.planKey, y: scrollY }];
+  remember();
   Object.assign(ui, { view, ...extra });
   render();
   scrollTo(0, 0);
@@ -1475,6 +1479,7 @@ function goBack() {
   const b = ui.stack.pop();
   if (b && (b.view !== "detail" || recipeById(b.recipeId))) {
     Object.assign(ui, { view: b.view, recipeId: b.recipeId, planKey: b.planKey });
+    if (b.tab && b.tab !== state.tab) { state.tab = b.tab; save(); }
     render();
     scrollTo(0, b.y || 0);
   } else {
@@ -1483,6 +1488,48 @@ function goBack() {
     render();
   }
 }
+
+/* ---------- Terug-gebaar van de telefoon ----------
+   Elke stap die je terug kunt (een eerdere pagina of tab, of een open venster) krijgt een
+   eigen plek in de browsergeschiedenis. Terugvegen of de terugknop van Android gaat dan
+   eerst terug in de app; pas op de beginpagina sluit de app. */
+
+let ignorePops = 0;
+let handlingPop = false;
+const historyDepth = () => ui.stack.length + (ui.rate ? 1 : 0);
+const currentDepth = () => (history.state && Number.isInteger(history.state.mcDepth) ? history.state.mcDepth : 0);
+
+function syncHistory() {
+  if (ignorePops || handlingPop) return;
+  const want = historyDepth();
+  let cur = currentDepth();
+  if (want > cur) {
+    while (cur < want) history.pushState({ mcDepth: ++cur }, "");
+  } else if (want < cur) {
+    ignorePops++;
+    history.go(want - cur);
+  }
+}
+
+addEventListener("popstate", () => {
+  if (ignorePops) {
+    ignorePops--;
+    syncHistory();
+    return;
+  }
+  const target = currentDepth();
+  let guard = 20;
+  handlingPop = true;
+  try {
+    while (historyDepth() > target && guard--) {
+      if (ui.rate) { ui.rate = null; renderPopup(); }
+      else goBack();
+    }
+  } finally {
+    handlingPop = false;
+  }
+  syncHistory();
+});
 
 /* ---------- Acties ---------- */
 
@@ -1515,7 +1562,9 @@ document.addEventListener("click", async (ev) => {
     case "inc": changeQty(el.dataset.scope, id, 1); break;
     case "dec": changeQty(el.dataset.scope, id, -1); break;
     case "tab":
-      state.tab = id; ui.view = "main"; ui.draft = null; ui.stack = [];
+      if (state.tab === id && ui.view === "main") { scrollTo({ top: 0, behavior: "smooth" }); return; }
+      remember();
+      state.tab = id; ui.view = "main"; ui.draft = null;
       save(); render(); scrollTo(0, 0);
       return;
     case "open-settings": go("settings"); return;
@@ -1875,7 +1924,7 @@ document.addEventListener("change", async (ev) => {
   const url = findUrl(params.get("link")) || findUrl(params.get("tekst")) || findUrl(params.get("titel"));
   for (const k of ["link", "tekst", "titel"]) params.delete(k);
   const qs = params.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
   if (!url) return;
   state.onboarded = true;
   Object.assign(ui, { view: "add", addKind: "link", addUrl: url, addToMenu: true, addError: "" });

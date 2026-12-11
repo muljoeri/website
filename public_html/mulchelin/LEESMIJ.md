@@ -54,6 +54,12 @@ zoekt op de gekozen receptensites).
 in de AH-app of de browser delen met Mulchelin. Mulchelin haalt het recept dan meteen op en zet het, na
 nakijken, op het voorlopige menu.
 
+## Terug
+
+Terugvegen (iPhone) of de terugknop of het terug-gebaar (Android) gaat terug in de app: eerst een
+open venster dicht, dan naar de vorige pagina of het vorige tabblad. Pas op de pagina waar je begon,
+sluit de app.
+
 ## Wensen in je eigen woorden
 
 Bij *Instellingen > Vertel het in je eigen woorden* typ of zeg je wat jullie wel of niet willen, zoals
