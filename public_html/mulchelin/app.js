@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences } from "./claude.js";
+import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "3";
+const APP_VERSION = "4";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -35,7 +35,7 @@ const defaultState = () => ({
   onboarded: false,
   theme: "pastel",
   apiKey: "",
-  tab: "kiezen",     // kiezen | menu | recepten
+  tab: "kiezen",     // kiezen | menu (Voorlopig) | koken | recepten
   deck: null,        // de waaiers: { seed, avond: [ids], lunch: [ids], tussendoor: [ids] }
   quick: { name: "", meal: "avond", items: [] }, // het open regeltje bij Voorlopig: losse ingrediënten die een gerecht worden
   // gedeeld binnen het huishouden
@@ -136,7 +136,7 @@ const sync = { loaded: false, migrating: false, last: {}, dirty: new Set(), time
   localStorage.setItem(INVITE_KEY, hid);
   params.delete("huishouden");
   const qs = params.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
 })();
 
 function sharedSnapshot() {
@@ -371,7 +371,6 @@ function profile() {
 
 const planItems = (status) => (state.plan || []).filter((p) => p.status === status && recipeById(p.id));
 const onMenu = (id) => (state.plan || []).find((p) => p.id === id && p.status !== "gekookt") || null;
-const menuCount = () => (state.plan || []).filter((p) => p.status !== "gekookt" && recipeById(p.id)).length;
 
 function addToPlan(id, status = "voorlopig") {
   const r = recipeById(id);
@@ -428,7 +427,7 @@ function dishMeta(r) {
 }
 
 function dishCard(r) {
-  const on = !!onMenu(r.id);
+  const on = onMenu(r.id);
   const stars = starsLine(r.id);
   const h = taste().rec?.[r.id] || {};
   const kind = stars ? `<span class="dish-kind known">${stars}</span>`
@@ -439,15 +438,15 @@ function dishCard(r) {
     <article class="dish ${on ? "picked" : ""}" data-dish="${esc(r.id)}">
       <div class="dish-photo" data-action="dish-open" data-id="${esc(r.id)}" role="button" aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r)}</div>
       ${r.source ? `<span class="dish-source">${esc(r.source)}</span>` : ""}
-      ${on ? `<span class="dish-check" aria-label="Op het menu">${icon("check")}</span>`
+      ${on ? `<span class="dish-check" aria-label="${on.status === "koken" ? "Bij Koken" : "Bij Voorlopig"}">${icon("check")}</span>`
         : state.favorites?.[r.id] ? `<span class="dish-check fav" aria-label="Favoriet">${icon("heart", "filled")}</span>` : ""}
       <div class="dish-body">
         ${kind}
         <h4 data-action="dish-open" data-id="${esc(r.id)}" role="button">${esc(r.name)}</h4>
         <div class="small muted dish-meta">${dishMeta(r)}</div>
         <div class="small dish-ing">${esc(r.ingredients.slice(0, 6).map((i) => i.name).join(", "))}</div>
-        <button type="button" class="btn small block ${on ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${on}">
-          ${on ? `${icon("check", "inline")} Op het menu` : `${icon("plus", "inline")} Op het menu`}</button>
+        <button type="button" class="btn small block ${on ? "" : "primary"}" data-action="dish-pick" data-id="${esc(r.id)}" aria-pressed="${!!on}">
+          ${on ? `${icon("check", "inline")} ${on.status === "koken" ? "Gaan we koken" : "Voorlopig"}` : `${icon("plus", "inline")} Voorlopig`}</button>
       </div>
     </article>`;
 }
@@ -460,7 +459,7 @@ function fanBlock(meal) {
     <section class="meal-block">
       <div class="meal-head">
         <h3>${icon(MEAL_ICON[meal])} ${MEAL_LABEL[meal]}</h3>
-        ${n ? `<span class="badge good">${n} op het menu</span>` : ""}
+        ${n ? `<span class="badge good">${n} gekozen</span>` : ""}
       </div>
       ${busy ? `<p class="small muted search-note"><span class="spinner"></span> ${busy === "online" ? "Claude zoekt echte recepten..." : "Claude bedenkt nieuwe gerechten..."}</p>` : ""}
       ${ui.mealError[meal] ? `<p class="small bad search-note">${esc(ui.mealError[meal])}</p>` : ""}
@@ -487,13 +486,13 @@ function renderKiezen() {
       ${bottomBar(`<button type="button" class="btn primary" data-action="taste-done">Verder</button>`)}`;
   }
   ensureDeck();
-  const n = menuCount();
+  const n = planItems("voorlopig").length;
   return `
     ${toRateCard()}
     ${MEALS.map(([k]) => fanBlock(k)).join("")}
     <div class="spacer"></div>
     ${addCard("Zelf een gerecht toevoegen", true)}
-    ${bottomBar(`<button type="button" class="btn primary" data-action="tab" data-id="menu">${icon("list-checks", "inline")} Naar het menu${n ? ` (${n})` : ""}</button>`)}`;
+    ${bottomBar(`<button type="button" class="btn primary" data-action="tab" data-id="menu">${icon("users", "inline")} Naar voorlopig${n ? ` (${n})` : ""}</button>`)}`;
 }
 
 function addCard(title, toMenu) {
@@ -591,7 +590,7 @@ function planRow(p, mode) {
           <button type="button" class="name link-like" ${open}>${esc(r.name)}</button>
           <div class="meta small muted">${MEAL_LABEL[r.meal || "avond"]}${r.minutes ? ` · ${r.minutes} min` : ""} ${starsLine(r.id)}</div>
         </div>
-        ${mode === "voorlopig" ? `<button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} van het menu halen">${icon("x")}</button>` : ""}
+        ${mode === "voorlopig" ? `<button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} weghalen">${icon("x")}</button>` : ""}
       </div>
       <div class="plan-ctl">
         ${personsCtl("plan", p.key, p.persons || state.household)}
@@ -632,29 +631,33 @@ function toRateCard() {
 
 function renderMenu() {
   const draft = planItems("voorlopig");
-  const cook = planItems("koken");
-  const empty = !draft.length && !cook.length;
   return `
-    ${toRateCard()}
     <div class="card">
-      <h3>Voorlopig ${draft.length ? `<span class="badge">${draft.length}</span>` : ""}</h3>
-      <p class="small muted">${empty ? `Nog niets op het menu. Kies gerechten uit de <button type="button" class="link-inline" data-action="tab" data-id="kiezen">waaier</button>, of schrijf hieronder losse ingrediënten op.` : "Ideeën voor de komende tijd. Zet vast wat jullie echt gaan koken."}</p>
+      <h3>${icon("users", "inline")} Samen kiezen ${draft.length ? `<span class="badge">${draft.length}</span>` : ""}</h3>
+      <p class="small muted">${draft.length ? "Ideeën voor de komende tijd. Kies samen wat jullie echt gaan koken; dat gaat naar Koken." : `Nog niets voorlopig. Kies gerechten uit de <button type="button" class="link-inline" data-action="tab" data-id="kiezen">waaier</button>, of schrijf hieronder losse ingrediënten op.`}</p>
       ${draft.length ? `<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
       ${quickBlock()}
     </div>
-    ${cook.length ? `
-      <div class="card tint-mint">
-        <h3>Gaan we koken <span class="badge good">${cook.length}</span></h3>
-        <p class="small muted">Tik op het rondje als het gekookt is.</p>
-        <div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>
-      </div>` : ""}
-    ${addCard("Iets toevoegen aan het menu", true)}
-    ${draft.length ? bottomBar(`<button type="button" class="btn primary" data-action="plan-confirm-all">${icon("check", "inline")} Alles vastzetten (${draft.length})</button>`) : ""}`;
+    ${addCard("Iets anders toevoegen", true)}
+    ${draft.length ? bottomBar(`<button type="button" class="btn primary" data-action="plan-confirm-all">${icon("cooking-pot", "inline")} Alles naar Koken (${draft.length})</button>`) : ""}`;
+}
+
+function renderKoken() {
+  const cook = planItems("koken");
+  return `
+    ${toRateCard()}
+    <div class="card">
+      <h3>${icon("cooking-pot", "inline")} Gaan we koken ${cook.length ? `<span class="badge good">${cook.length}</span>` : ""}</h3>
+      ${cook.length
+        ? `<p class="small muted">Tik op een gerecht voor het recept, en op het rondje als het gekookt is.</p>
+           <div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
+        : `<p class="small muted">Nog niets om te koken. Kies samen bij <button type="button" class="link-inline" data-action="tab" data-id="menu">Voorlopig</button> wat jullie gaan maken.</p>`}
+    </div>`;
 }
 
 /* ---------- Het open regeltje: losse ingrediënten die een gerecht worden ---------- */
 
-const QUICK_MIN = 3;
+const QUICK_MIN = 2;
 // Altijd minstens drie regels, en altijd één lege regel onderaan.
 function quickItems() {
   const items = [...(state.quick?.items || [])];
@@ -663,7 +666,6 @@ function quickItems() {
   while (items.length < QUICK_MIN) items.push("");
   return items;
 }
-const QUICK_HINT = ["Bijv. 400 g kipdijen", "Bijv. spinazie", "Bijv. feta"];
 
 function quickBlock() {
   const q = state.quick || {};
@@ -671,15 +673,20 @@ function quickBlock() {
   return `
     <div class="quick">
       <div class="quick-head">${icon("plus", "inline")} Nieuw gerecht van losse ingrediënten</div>
-      <input type="text" data-input="quick-name" placeholder="Naam (mag leeg)" value="${esc(q.name || "")}" aria-label="Naam van het gerecht">
+      <label class="quick-label" for="quick-name">Naam</label>
+      <div class="input-btn">
+        <input type="text" id="quick-name" data-input="quick-name" value="${esc(q.name || "")}">
+        ${state.apiKey ? `<button type="button" class="name-ai" data-action="quick-name-ai" ${ui.nameBusy ? "disabled" : ""} aria-label="Laat Claude een naam bedenken">${ui.nameBusy ? `<span class="spinner"></span>` : icon("sparkles")}</button>` : ""}
+      </div>
+      <div class="quick-label">Ingrediënten</div>
       <div class="quick-items">${items.map((v, i) => `
-        <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" placeholder="${QUICK_HINT[i] || "Nog een ingrediënt"}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
+        <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
       <div class="seg quick-meal" role="group" aria-label="Soort gerecht">${MEALS.map(([k, l]) => `<button type="button" class="${(q.meal || "avond") === k ? "on" : ""}" data-action="quick-meal" data-id="${k}">${l}</button>`).join("")}</div>
       ${ui.quickBusy ? `<p class="small muted"><span class="spinner"></span> Claude maakt er een recept van...</p>` : ""}
       ${ui.quickError ? `<p class="small bad">${esc(ui.quickError)}</p>` : ""}
       <div class="btn-row">
         ${state.apiKey ? `<button type="button" class="btn small primary" data-action="quick-claude" ${ui.quickBusy ? "disabled" : ""}>${icon("sparkles", "inline")} Maak er een recept van</button>` : ""}
-        <button type="button" class="btn small" data-action="quick-save" ${ui.quickBusy ? "disabled" : ""}>Zo op het menu</button>
+        <button type="button" class="btn small" data-action="quick-save" ${ui.quickBusy ? "disabled" : ""}>Zo toevoegen</button>
       </div>
     </div>`;
 }
@@ -706,7 +713,21 @@ function quickSave() {
   addToPlan(r.id);
   clearQuick();
   save(); render();
-  toast("Op het voorlopige menu. Tik erop om de bereiding toe te voegen.");
+  toast("Staat bij Voorlopig. Tik erop om de bereiding toe te voegen.");
+}
+
+async function quickName() {
+  const items = quickFilled();
+  if (!items.length) { toast("Schrijf eerst een paar ingrediënten op"); return; }
+  ui.nameBusy = true; ui.quickError = ""; render();
+  try {
+    state.quick = { ...state.quick, name: await nameDish(state.apiKey, { ingredients: items, meal: state.quick?.meal || "avond" }) };
+    save();
+  } catch (e) {
+    ui.quickError = apiError(e, "Dat lukte niet.");
+  }
+  ui.nameBusy = false;
+  render();
 }
 
 async function quickClaude() {
@@ -722,7 +743,7 @@ async function quickClaude() {
     addToPlan(r.id);
     clearQuick();
     save();
-    toast(`${r.name} staat op het voorlopige menu`);
+    toast(`${r.name} staat bij Voorlopig`);
   } catch (e) {
     ui.quickError = apiError(e, "Dat lukte niet.");
   }
@@ -743,37 +764,48 @@ function renderRecepten() {
     .sort((a, b) => b.s - a.s || a.r.name.localeCompare(b.r.name, "nl"))
     .map(({ r }) => r);
   const favCount = Object.keys(state.favorites || {}).filter((id) => recipeById(id)).length;
-  const card = (r) => {
-    const notes = (state.ratings?.[r.id] || []).filter((x) => x.note);
-    const fav = !!state.favorites?.[r.id];
-    return `
-      <div class="card recipe-item">
-        <button type="button" class="plan-thumb" data-action="recipe-open" data-id="${esc(r.id)}" aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r, "thumb")}</button>
-        <div class="info">
-          <button type="button" class="name link-like" data-action="recipe-open" data-id="${esc(r.id)}">${esc(r.name)}</button>
-          <div class="small muted">${MEAL_LABEL[r.meal || "avond"]}${r.minutes ? ` · ${r.minutes} min` : ""}${r.source ? ` · ${esc(r.source)}` : isOwn(r) ? " · eigen recept" : ""}${r.edited ? " · aangepast" : ""}</div>
-          ${starsLine(r.id) || onMenu(r.id) ? `<div class="small">${starsLine(r.id)} ${onMenu(r.id) ? `<span class="badge good">op het menu</span>` : ""}</div>` : ""}
-          ${notes.length ? `<div class="small note-line">“${esc(notes.at(-1).note)}”</div>` : ""}
-        </div>
-        <button type="button" class="fav-btn ${fav ? "on" : ""}" data-action="fav-toggle" data-id="${esc(r.id)}" aria-pressed="${fav}" aria-label="Favoriet: ${esc(r.name)}">${icon("heart", fav ? "filled" : "")}</button>
-      </div>`;
-  };
+  const total = allRecipes().length;
+  const shelves = MEALS
+    .filter(([k]) => ui.recMeal === "alle" || ui.recMeal === k)
+    .map(([k, l]) => [l, list.filter((r) => (r.meal || "avond") === k)])
+    .filter(([, books]) => books.length);
   return `
-    <div class="card tint-butter">
+    <div class="card library-head">
+      <div class="library-title">${icon("library-big")}<div><h2>Bibliotheek</h2>
+        <div class="small muted">${total} recepten${favCount ? ` · ${favCount} favoriet${favCount === 1 ? "" : "en"}` : ""}</div></div></div>
       <div class="search">
         <input type="search" data-input="rec-search" placeholder="Zoek op naam of ingrediënt" value="${esc(ui.recSearch)}" autocomplete="off" aria-label="Zoek recepten">
       </div>
-      <div class="spacer"></div>
-      <div class="seg recipe-filter" role="group" aria-label="Favorieten">
-        <button type="button" class="${ui.recFilter === "alle" ? "on" : ""}" data-action="rec-filter" data-id="alle">Alle recepten</button>
-        <button type="button" class="${ui.recFilter === "fav" ? "on" : ""}" data-action="rec-filter" data-id="fav">${icon("heart", "inline")} Favorieten (${favCount})</button>
-      </div>
-      <div class="chips" style="margin-top:10px">${[["alle", "Alles"], ...MEALS.map(([k, l]) => [k, l])].map(([k, l]) => `
+      <div class="chips" style="margin-top:10px">
+        <button type="button" class="chip ${ui.recFilter === "fav" ? "on" : ""}" data-action="rec-filter" data-id="${ui.recFilter === "fav" ? "alle" : "fav"}" aria-pressed="${ui.recFilter === "fav"}">${icon("heart", "inline")} Favorieten</button>
+        ${[["alle", "Alles"], ...MEALS.map(([k, l]) => [k, l])].map(([k, l]) => `
         <button type="button" class="chip ${ui.recMeal === k ? "on" : ""}" data-action="rec-meal" data-id="${k}">${l}</button>`).join("")}</div>
     </div>
-    ${list.length ? list.map(card).join("") : `<div class="card"><div class="empty">${ui.recFilter === "fav" && !favCount ? "Nog geen favorieten. Tik bij een recept op het hartje." : "Geen recepten gevonden."}</div></div>`}
+    ${shelves.length ? shelves.map(([label, books]) => `
+      <section class="shelf">
+        <h3 class="shelf-title">${label} <span class="muted">${books.length}</span></h3>
+        <div class="shelf-books">${books.map(bookCover).join("")}</div>
+      </section>`).join("")
+      : `<div class="card"><div class="empty">${ui.recFilter === "fav" && !favCount ? "Nog geen favorieten. Tik bij een recept op het hartje." : "Geen recepten gevonden."}</div></div>`}
     ${addCard("Recept toevoegen", false)}
     ${(state.hidden || []).length ? `<button type="button" class="btn small ghost" data-action="recipes-unhide">Verborgen recepten terugzetten (${state.hidden.length})</button>` : ""}`;
+}
+
+// Elk recept is een boek op de plank, met een vaste kaftkleur en hoogte.
+const COVERS = ["roze", "oker", "brique", "hout", "salie", "duif"];
+function hashOf(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function bookCover(r) {
+  const h = hashOf(r.id);
+  const fav = !!state.favorites?.[r.id];
+  const plan = onMenu(r.id);
+  const avg = averageStars((state.ratings?.[r.id] || []).filter((x) => x.stars));
+  return `
+    <div class="book-slot"><button type="button" class="book c-${COVERS[h % COVERS.length]} h${(h >> 3) % 3}" data-action="recipe-open" data-id="${esc(r.id)}" aria-label="Recept ${esc(r.name)}">
+      ${plan ? `<span class="book-mark" title="${plan.status === "koken" ? "Bij Koken" : "Bij Voorlopig"}"></span>` : ""}
+      ${photoBox(r, "thumb")}
+      <span class="book-title">${esc(r.name)}</span>
+      <span class="book-foot">${avg != null ? `${icon("star", "inline filled")}${starNum(avg)}` : ""}${fav ? icon("heart", "inline filled") : ""}${r.minutes ? `<span>${r.minutes}′</span>` : ""}</span>
+    </button></div>`;
 }
 
 /* ---------- Recept bekijken ---------- */
@@ -872,8 +904,8 @@ function renderDetail(r) {
         : `<button type="button" class="btn ghost" data-action="recipe-hide" data-id="${esc(r.id)}">Verbergen</button>`}
     </div>
     ${bottomBar(plan
-      ? `<button type="button" class="btn" data-action="tab" data-id="menu">${icon("check", "inline")} Staat op het menu</button>`
-      : `<button type="button" class="btn primary" data-action="plan-add" data-id="${esc(r.id)}">${icon("plus", "inline")} Op het menu</button>`)}`;
+      ? `<button type="button" class="btn" data-action="tab" data-id="${plan.status === "koken" ? "koken" : "menu"}">${icon("check", "inline")} Staat bij ${plan.status === "koken" ? "Koken" : "Voorlopig"}</button>`
+      : `<button type="button" class="btn primary" data-action="plan-add" data-id="${esc(r.id)}">${icon("plus", "inline")} Bij Voorlopig zetten</button>`)}`;
 }
 
 /* ---------- Recept wijzigen of nieuw ---------- */
@@ -894,7 +926,7 @@ function renderEdit() {
     <div class="spacer"></div>
     <div class="card tint-butter">
       <h2>${d.isNew ? "Nieuw recept" : "Recept wijzigen"}</h2>
-      ${d.isNew ? "" : `<p class="small muted">Wat je hier verandert, blijft zo: ook in de waaier en op het menu.</p>`}
+      ${d.isNew ? "" : `<p class="small muted">Wat je hier verandert, blijft zo: ook in de waaier, bij Voorlopig en bij Koken.</p>`}
       <label class="field-label" for="d-name">Naam</label>
       <input id="d-name" type="text" data-input="draft-name" placeholder="Bijv. Ovenschotel met kip en broccoli" value="${esc(d.name)}">
       <div class="spacer"></div>
@@ -926,7 +958,7 @@ function renderEdit() {
       <span class="field-label">Kenmerken</span>
       <div class="chips">${TASTES.map(([k, l]) => `<button type="button" class="chip small ${d.tags.includes(k) ? "on" : ""}" data-action="draft-tag" data-id="${k}" aria-pressed="${d.tags.includes(k)}">${esc(l)}</button>`).join("")}</div>
     </div>
-    ${d.isNew ? `<div class="card"><label class="toggle-row"><span>Ook op het voorlopige menu zetten</span>
+    ${d.isNew ? `<div class="card"><label class="toggle-row"><span>Ook bij Voorlopig zetten</span>
       <input type="checkbox" data-input="draft-tomenu" ${ui.addToMenu ? "checked" : ""}></label></div>` : ""}
     ${bottomBar(`<button type="button" class="btn primary" data-action="draft-save">Opslaan</button>`)}`;
 }
@@ -1167,6 +1199,7 @@ function ratePopup() {
 }
 
 function renderPopup() {
+  syncHistory();
   const html = ui.rate ? ratePopup() : "";
   if (html === popupHtml) return;
   const opening = !popupHtml && !!html;
@@ -1200,7 +1233,7 @@ function learnedText() {
   const tags = Object.entries(taste().tags || {}).filter(([k]) => TASTE_LABEL[k]).sort((a, b) => b[1] - a[1]);
   const likes = tags.filter(([, v]) => v >= 1).slice(0, 6).map(([k]) => TASTE_LABEL[k]);
   const less = tags.filter(([, v]) => v <= -1).slice(-4).map(([k]) => TASTE_LABEL[k]);
-  if (!likes.length && !less.length) return `<p class="small muted">Nog niets geleerd. Zet gerechten op het menu en geef ze sterren als ze gekookt zijn.</p>`;
+  if (!likes.length && !less.length) return `<p class="small muted">Nog niets geleerd. Kies gerechten en geef ze sterren als ze gekookt zijn.</p>`;
   return `${likes.length ? `<p class="small"><strong>Vaker:</strong> ${esc(likes.join(", "))}</p>` : ""}${less.length ? `<p class="small"><strong>Minder vaak:</strong> ${esc(less.join(", "))}</p>` : ""}`;
 }
 
@@ -1272,7 +1305,7 @@ function sharingCard() {
   if (!syncConfigured) body = `<p class="small muted">Samen gebruiken is niet ingesteld. Alles staat alleen op dit apparaat.</p>`;
   else if (!syncState.ready) body = `<p class="small"><span class="spinner"></span> Verbinden...</p>`;
   else if (!syncState.user) {
-    body = `<p class="small muted">Log in met Google om Mulchelin te delen met je partner: dezelfde recepten, hetzelfde menu en dezelfde beoordelingen op beide telefoons.</p>
+    body = `<p class="small muted">Log in met Google om Mulchelin te delen met je partner: dezelfde recepten, dezelfde keuzes en dezelfde beoordelingen op beide telefoons.</p>
       <button type="button" class="btn primary block" data-action="sign-in">Inloggen met Google</button>`;
   } else if (!syncState.householdId) {
     body = `<p class="small">Ingelogd als <strong>${esc(syncState.user.email)}</strong></p>
@@ -1390,7 +1423,7 @@ function installCard(where) {
 
 function renderWelcome() {
   return `
-    ${hero("logo", "Welkom bij Mulchelin", "Jullie eigen sterrengids. Kies gerechten uit de waaier, zet ze op het menu en geef wat jullie gekookt hebben Mulchelin-sterren. Wat veel sterren krijgt, komt vaker terug.")}
+    ${hero("logo", "Welkom bij Mulchelin", "Jullie eigen sterrengids. Kies gerechten uit de waaier, beslis samen wat jullie gaan koken en geef wat jullie gekookt hebben Mulchelin-sterren. Wat veel sterren krijgt, komt vaker terug.")}
     <div class="card">
       <h3>Met hoeveel personen eten jullie meestal?</h3>
       <div class="toggle-row"><span>Personen</span>${personsCtl("household", "household", state.household)}</div>
@@ -1423,15 +1456,16 @@ function topbar() {
 }
 
 function tabs() {
-  const n = menuCount();
-  const t = [["kiezen", "Kiezen", "sparkles"], ["menu", "Menu", "list-checks"], ["recepten", "Recepten", "book-open"]];
-  return `<div class="seg sections" role="tablist">${t.map(([k, l, ic]) => `
-    <button type="button" role="tab" class="${state.tab === k ? "on" : ""}" aria-selected="${state.tab === k}" data-action="tab" data-id="${k}">${icon(ic, "inline")} ${l}${k === "menu" && n ? ` <span class="tab-count">${n}</span>` : ""}</button>`).join("")}</div>`;
+  const t = [["kiezen", "Kiezen", "sparkles", 0], ["menu", "Voorlopig", "users", planItems("voorlopig").length],
+    ["koken", "Koken", "cooking-pot", planItems("koken").length], ["recepten", "Recepten", "library-big", 0]];
+  return `<div class="seg sections" role="tablist">${t.map(([k, l, ic, n]) => `
+    <button type="button" role="tab" class="${state.tab === k ? "on" : ""}" aria-selected="${state.tab === k}" data-action="tab" data-id="${k}">
+      <span class="tab-ic">${icon(ic)}${n ? `<span class="tab-count">${n}</span>` : ""}</span><span class="tab-label">${l}</span></button>`).join("")}</div>`;
 }
 
 /* ---------- Render ---------- */
 
-const STEP_COLOR = { kiezen: "gerechten", menu: "lijst", recepten: "recepten" };
+const STEP_COLOR = { kiezen: "gerechten", menu: "lijst", koken: "koken", recepten: "recepten" };
 
 function render() {
   ui.deferRender = false;
@@ -1448,7 +1482,7 @@ function render() {
   else if (ui.view === "add") html = renderAdd();
   else {
     ui.view = "main";
-    const view = { kiezen: renderKiezen, menu: renderMenu, recepten: renderRecepten }[state.tab] || renderKiezen;
+    const view = { kiezen: renderKiezen, menu: renderMenu, koken: renderKoken, recepten: renderRecepten }[state.tab] || renderKiezen;
     html = `${topbar()}${installCard("main")}${tabs()}${view()}`;
   }
   document.documentElement.dataset.step = color;
@@ -1464,8 +1498,11 @@ function renderSoon() {
   render();
 }
 
+function remember() {
+  ui.stack = [...ui.stack.slice(-9), { view: ui.view, tab: state.tab, recipeId: ui.recipeId, planKey: ui.planKey, y: scrollY }];
+}
 function go(view, extra = {}) {
-  ui.stack = [...ui.stack.slice(-9), { view: ui.view, recipeId: ui.recipeId, planKey: ui.planKey, y: scrollY }];
+  remember();
   Object.assign(ui, { view, ...extra });
   render();
   scrollTo(0, 0);
@@ -1475,6 +1512,7 @@ function goBack() {
   const b = ui.stack.pop();
   if (b && (b.view !== "detail" || recipeById(b.recipeId))) {
     Object.assign(ui, { view: b.view, recipeId: b.recipeId, planKey: b.planKey });
+    if (b.tab && b.tab !== state.tab) { state.tab = b.tab; save(); }
     render();
     scrollTo(0, b.y || 0);
   } else {
@@ -1483,6 +1521,48 @@ function goBack() {
     render();
   }
 }
+
+/* ---------- Terug-gebaar van de telefoon ----------
+   Elke stap die je terug kunt (een eerdere pagina of tab, of een open venster) krijgt een
+   eigen plek in de browsergeschiedenis. Terugvegen of de terugknop van Android gaat dan
+   eerst terug in de app; pas op de beginpagina sluit de app. */
+
+let ignorePops = 0;
+let handlingPop = false;
+const historyDepth = () => ui.stack.length + (ui.rate ? 1 : 0);
+const currentDepth = () => (history.state && Number.isInteger(history.state.mcDepth) ? history.state.mcDepth : 0);
+
+function syncHistory() {
+  if (ignorePops || handlingPop) return;
+  const want = historyDepth();
+  let cur = currentDepth();
+  if (want > cur) {
+    while (cur < want) history.pushState({ mcDepth: ++cur }, "");
+  } else if (want < cur) {
+    ignorePops++;
+    history.go(want - cur);
+  }
+}
+
+addEventListener("popstate", () => {
+  if (ignorePops) {
+    ignorePops--;
+    syncHistory();
+    return;
+  }
+  const target = currentDepth();
+  let guard = 20;
+  handlingPop = true;
+  try {
+    while (historyDepth() > target && guard--) {
+      if (ui.rate) { ui.rate = null; renderPopup(); }
+      else goBack();
+    }
+  } finally {
+    handlingPop = false;
+  }
+  syncHistory();
+});
 
 /* ---------- Acties ---------- */
 
@@ -1515,7 +1595,9 @@ document.addEventListener("click", async (ev) => {
     case "inc": changeQty(el.dataset.scope, id, 1); break;
     case "dec": changeQty(el.dataset.scope, id, -1); break;
     case "tab":
-      state.tab = id; ui.view = "main"; ui.draft = null; ui.stack = [];
+      if (state.tab === id && ui.view === "main") { scrollTo({ top: 0, behavior: "smooth" }); return; }
+      remember();
+      state.tab = id; ui.view = "main"; ui.draft = null;
       save(); render(); scrollTo(0, 0);
       return;
     case "open-settings": go("settings"); return;
@@ -1542,8 +1624,8 @@ document.addEventListener("click", async (ev) => {
     case "dish-pick": {
       const p = onMenu(id);
       if (p && p.status === "koken") { toast("Dit gerecht staat al bij Gaan we koken"); return; }
-      if (p) { removePlan(p.key); toast("Van het menu gehaald"); }
-      else if (addToPlan(id)) toast("Op het voorlopige menu gezet");
+      if (p) { removePlan(p.key); toast("Weggehaald"); }
+      else if (addToPlan(id)) toast("Bij Voorlopig gezet");
       break;
     }
     case "deck-more": {
@@ -1568,12 +1650,12 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "plan-add":
-      if (addToPlan(id)) toast("Op het voorlopige menu gezet");
+      if (addToPlan(id)) toast("Bij Voorlopig gezet");
       ui.planKey = onMenu(id)?.key || null;
       if (ui.persons[id]) updatePlan(ui.planKey, { persons: ui.persons[id] });
       break;
-    case "plan-confirm": updatePlan(id, { status: "koken" }); toast("Staat bij Gaan we koken"); break;
-    case "plan-confirm-all": state.plan = (state.plan || []).map((p) => (p.status === "voorlopig" ? { ...p, status: "koken" } : p)); break;
+    case "plan-confirm": updatePlan(id, { status: "koken" }); toast("Staat bij Koken"); break;
+    case "plan-confirm-all": state.plan = (state.plan || []).map((p) => (p.status === "voorlopig" ? { ...p, status: "koken" } : p)); toast("Alles staat bij Koken"); break;
     case "plan-back": updatePlan(id, { status: "voorlopig" }); break;
     case "plan-remove": removePlan(id); break;
     case "plan-cooked": {
@@ -1661,6 +1743,7 @@ document.addEventListener("click", async (ev) => {
     case "note-remove": state.notes = (state.notes || []).filter((_, i) => i !== Number(id)); break;
     case "quick-meal": state.quick = { ...(state.quick || {}), meal: id }; break;
     case "quick-save": quickSave(); return;
+    case "quick-name-ai": quickName(); return;
     case "quick-claude": quickClaude(); return;
     case "ai-undo": undoAi(); break;
 
@@ -1740,7 +1823,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "reset-all":
-      if (!confirm("Alles wissen op dit apparaat? Eigen recepten, beoordelingen en het menu gaan verloren (als je niet deelt).")) return;
+      if (!confirm("Alles wissen op dit apparaat? Eigen recepten, beoordelingen en wat bij Voorlopig en Koken staat gaan verloren (als je niet deelt).")) return;
       state = { ...defaultState(), apiKey: state.apiKey, theme: state.theme };
       ui.view = "main"; ui.stack = [];
       break;
@@ -1875,7 +1958,7 @@ document.addEventListener("change", async (ev) => {
   const url = findUrl(params.get("link")) || findUrl(params.get("tekst")) || findUrl(params.get("titel"));
   for (const k of ["link", "tekst", "titel"]) params.delete(k);
   const qs = params.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
   if (!url) return;
   state.onboarded = true;
   Object.assign(ui, { view: "add", addKind: "link", addUrl: url, addToMenu: true, addError: "" });

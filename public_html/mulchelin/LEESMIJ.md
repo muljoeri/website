@@ -17,29 +17,34 @@ standaardrecepten in `recipes.js` volgen deze regel, en Claude houdt zich eraan 
 of aanpast. Een recept dat je via een link of foto toevoegt en dat er niet bij past, krijgt een kort advies
 met de knop *Laat Claude het zo aanpassen*.
 
-## Drie tabbladen
+## Vier tabbladen
 
-**Kiezen.** Drie waaiers: diner, lunch en tussendoortjes. Veeg erdoor en tik op *Op het menu*. Wat in de
+**Kiezen.** Drie waaiers: diner, lunch en tussendoortjes. Veeg erdoor en tik op *Voorlopig*. Wat in de
 waaier komt, hangt af van wat jullie lekker vinden (de keuze bij het begin), wat jullie eerder kozen, en
 vooral van de sterren die jullie gekookte gerechten gaven. Gerechten die niet bij de voedingswensen
 passen, of met een ingrediënt dat jullie liever niet eten, komen er niet in. Aan het eind van elke waaier:
 *Andere gerechten*, *Nieuwe ideeën* (Claude bedenkt er een paar bij) en *Echte recepten zoeken* (Claude
 zoekt op de gekozen receptensites).
 
-**Menu.** Twee lijstjes:
+**Voorlopig.** Samen kiezen: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld
+een goede aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent
+mee. Wat jullie echt gaan maken, zet je met *Gaan we koken* (of *Alles naar Koken*) door naar Koken.
+Onderaan staat altijd een open regeltje voor een nieuw gerecht van losse ingrediënten: typ een
+ingrediënt per regel (er komt vanzelf steeds een lege regel bij), kies diner, lunch of tussendoortje en
+tik op *Maak er een recept van* (Claude) of *Zo toevoegen* (met een naam, zonder bereiding). Het sterretje in
+het naamveld laat Claude een naam bedenken bij de ingrediënten, zoals thuis: aardappel, spruitjes en een
+vegaschnitzel worden "AVG met spruitjes". Wat je half
+invult, blijft staan tot je verder gaat.
 
-- *Voorlopig*: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld een goede
-  aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent mee.
-  Onderaan staat altijd een open regeltje voor een nieuw gerecht van losse ingrediënten: typ een
-  ingrediënt per regel (er komt vanzelf steeds een lege regel bij), kies diner, lunch of tussendoortje
-  en tik op *Maak er een recept van* (Claude) of *Zo op het menu* (met een naam, zonder bereiding).
-  Wat je half invult, blijft staan tot je verder gaat.
-- *Gaan we koken*: wat vaststaat. Tik op het rondje als het gekookt is. Dan vraagt de app hoe het was:
-  1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan staat het gerecht bovenaan
-  bij *Hoe was het?* en geef je met één tik sterren.
+**Koken.** Wat vaststaat. Tik op een gerecht voor het recept en op het rondje als het gekookt is. Dan
+vraagt de app hoe het was: 1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan
+staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren. *Toch voorlopig* zet een
+gerecht terug.
 
-**Recepten.** De receptenbank: zoeken, filteren op diner, lunch of tussendoortje, en op *Favorieten*
-(het hartje bij een recept). Bij elk recept:
+**Recepten.** De bibliotheek: elk recept is een boek op de plank, met een plank voor diner, lunch en
+tussendoortjes. Een lintje betekent dat het gerecht bij Voorlopig of Koken staat; sterren, hartje en
+bereidingstijd staan onderaan de kaft. Zoeken kan op naam of ingrediënt, en filteren op soort en op
+*Favorieten* (het hartje bij een recept). Bij elk recept:
 
 - ingrediënten voor het aantal personen dat je kiest;
 - **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er
@@ -52,7 +57,13 @@ zoekt op de gekozen receptensites).
 
 **Delen vanuit een andere app.** Op je telefoon (als Mulchelin op het beginscherm staat) kun je een recept
 in de AH-app of de browser delen met Mulchelin. Mulchelin haalt het recept dan meteen op en zet het, na
-nakijken, op het voorlopige menu.
+nakijken, bij Voorlopig.
+
+## Terug
+
+Terugvegen (iPhone) of de terugknop of het terug-gebaar (Android) gaat terug in de app: eerst een
+open venster dicht, dan naar de vorige pagina of het vorige tabblad. Pas op de pagina waar je begon,
+sluit de app.
 
 ## Wensen in je eigen woorden
 

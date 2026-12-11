@@ -46,6 +46,7 @@ html[data-step="aanvullen"], html[data-step="scan"] { --s-soft: var(--oker-soft)
 html[data-step="lijst"] { --s-soft: var(--oker-soft); --s-mid: var(--oker-mid); --s-ink: var(--oker-ink); }
 html[data-step="bestellen"] { --s-soft: var(--brique-soft); --s-mid: var(--brique-mid); --s-ink: var(--brique-ink); }
 html[data-step="recepten"] { --s-soft: var(--hout-soft); --s-mid: var(--hout-mid); --s-ink: var(--hout-ink); }
+html[data-step="koken"] { --s-soft: var(--brique-soft); --s-mid: var(--brique-mid); --s-ink: var(--brique-ink); }
 html[data-step="instellingen"] { --s-soft: var(--salie-soft); --s-mid: var(--salie-mid); --s-ink: var(--salie-ink); }
 
 /* Zwart-wit: alles zwart op wit (na de stapkleuren, zodat dit wint) */
@@ -598,6 +599,7 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .quick { margin-top: 12px; padding: 12px; border-radius: 18px; border: 1.5px dashed var(--s-ink); background: var(--s-soft); display: flex; flex-direction: column; gap: 8px; }
 [data-theme="zw"] .quick { border: 2px dashed #000; }
 .quick-head { font-weight: 650; }
+.quick-label { margin: 2px 0 -4px; font-size: 13px; font-weight: 600; }
 .quick input { padding: 9px 12px; font-size: 15px; border-radius: 12px; }
 .quick-items { display: flex; flex-direction: column; gap: 6px; }
 .quick-meal { align-self: flex-start; }
@@ -610,3 +612,61 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .note-list { display: flex; flex-direction: column; gap: 6px; }
 .note-item { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 14px; padding: 4px 4px 4px 12px; font-size: 14px; }
 .note-item span { flex: 1; }
+
+/* Tabbladen: icoon boven het woord, met een tellertje op het icoon */
+.sections button { flex-direction: column; gap: 2px; padding: 8px 4px 7px; font-size: 13px; line-height: 1.1; }
+.tab-ic { position: relative; display: inline-grid; place-items: center; }
+.tab-ic .ic { width: 22px; height: 22px; }
+.tab-ic .tab-count { position: absolute; top: -6px; left: calc(100% - 6px); min-width: 17px; height: 17px; padding: 0 4px; font-size: 11px; }
+
+/* Bibliotheek: elk recept is een boek op de plank */
+.library-head h2 { margin: 0; font-family: Georgia, "Iowan Old Style", "Palatino", serif; font-size: 24px; }
+.library-title { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.library-title > .ic { width: 34px; height: 34px; color: var(--hout-ink); stroke-width: 1.6; }
+.shelf { margin: 20px 0 10px; }
+.shelf-title { margin: 0 4px 8px; font-family: Georgia, "Iowan Old Style", "Palatino", serif; font-size: 20px; }
+.shelf-title .muted { font-family: inherit; font-size: 15px; font-weight: 400; }
+.shelf-books {
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 170px; row-gap: 14px;
+  background: repeating-linear-gradient(to bottom, transparent 0 158px, var(--hout-mid) 158px 166px, #b89a7c 166px 170px, transparent 170px 184px);
+}
+.book-slot { display: flex; align-items: flex-end; padding: 0 6px 12px; }
+.book {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 146px;
+  padding: 10px 7px 7px 13px; border: 0; border-radius: 3px 9px 9px 3px; font: inherit; text-align: center; cursor: pointer;
+  background: var(--cv); color: var(--cv-ink);
+  box-shadow: inset 5px 0 0 rgba(0, 0, 0, 0.1), inset 7px 0 0 rgba(255, 255, 255, 0.28), 0 2px 3px rgba(51, 40, 31, 0.2);
+  transition: transform 0.15s;
+}
+.book:active { transform: translateY(-4px); }
+.book.h1 { height: 138px; }
+.book.h2 { height: 130px; }
+.book.c-roze { --cv: var(--roze-mid); --cv-ink: #5a322c; }
+.book.c-oker { --cv: var(--oker-mid); --cv-ink: #4f3a0c; }
+.book.c-brique { --cv: var(--brique-mid); --cv-ink: #582816; }
+.book.c-hout { --cv: var(--hout-mid); --cv-ink: #45311f; }
+.book.c-salie { --cv: var(--salie-mid); --cv-ink: #33412a; }
+.book.c-duif { --cv: var(--duif-mid); --cv-ink: #2f3e43; }
+.book { overflow: hidden; }
+.book .photo.thumb { flex: 0 0 auto; width: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.45); color: var(--cv-ink); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.book .photo.thumb .photo-fallback .ic { width: 20px; height: 20px; }
+.book-title {
+  font-family: Georgia, "Iowan Old Style", "Palatino", serif; font-weight: 700; font-size: 12.5px; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; hyphens: manual;
+}
+.book.h0 .book-title { -webkit-line-clamp: 4; }
+.book-foot { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 14px; font-size: 11px; font-weight: 600; opacity: 0.85; }
+.book-foot .ic { width: 12px; height: 12px; }
+.book-mark { position: absolute; top: -2px; right: 10px; width: 11px; height: 22px; background: var(--brique-ink); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+[data-theme="zw"] .shelf-books { background: repeating-linear-gradient(to bottom, transparent 0 158px, #000 158px 166px, transparent 166px 184px); }
+[data-theme="zw"] .book { --cv: #fff; --cv-ink: #000; border: 2px solid #000; box-shadow: none; }
+[data-theme="zw"] .book-mark { background: #000; }
+
+/* Naamveld met een knop erin: Claude bedenkt een naam */
+.input-btn { position: relative; }
+.input-btn input { width: 100%; padding-right: 48px; }
+.name-ai { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--s-mid); color: var(--ink); cursor: pointer; }
+.name-ai .ic { width: 18px; height: 18px; }
+.name-ai .spinner { width: 16px; height: 16px; margin: 0; }
+.name-ai:disabled { opacity: 0.7; }
+[data-theme="zw"] .name-ai { background: #000; color: #fff; }
