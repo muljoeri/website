@@ -1,4 +1,4 @@
-// Alles wat Smulmul aan Claude vraagt: recepten lezen (link, tekst, foto), nieuwe ideeën,
+// Alles wat Mulchelin aan Claude vraagt: recepten lezen (link, tekst, foto), nieuwe ideeën,
 // een gerecht maken van een paar ingrediënten, een recept aanpassen en echte recepten zoeken.
 // De API-sleutel staat alleen lokaal in deze browser (localStorage) en gaat rechtstreeks naar Anthropic.
 
