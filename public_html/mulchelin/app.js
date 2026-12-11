@@ -654,7 +654,7 @@ function renderMenu() {
 
 /* ---------- Het open regeltje: losse ingrediënten die een gerecht worden ---------- */
 
-const QUICK_MIN = 3;
+const QUICK_MIN = 2;
 // Altijd minstens drie regels, en altijd één lege regel onderaan.
 function quickItems() {
   const items = [...(state.quick?.items || [])];
@@ -663,7 +663,6 @@ function quickItems() {
   while (items.length < QUICK_MIN) items.push("");
   return items;
 }
-const QUICK_HINT = ["Bijv. 400 g kipdijen", "Bijv. spinazie", "Bijv. feta"];
 
 function quickBlock() {
   const q = state.quick || {};
@@ -671,9 +670,11 @@ function quickBlock() {
   return `
     <div class="quick">
       <div class="quick-head">${icon("plus", "inline")} Nieuw gerecht van losse ingrediënten</div>
-      <input type="text" data-input="quick-name" placeholder="Naam (mag leeg)" value="${esc(q.name || "")}" aria-label="Naam van het gerecht">
+      <label class="quick-label" for="quick-name">Naam</label>
+      <input type="text" id="quick-name" data-input="quick-name" value="${esc(q.name || "")}">
+      <div class="quick-label">Ingrediënten</div>
       <div class="quick-items">${items.map((v, i) => `
-        <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" placeholder="${QUICK_HINT[i] || "Nog een ingrediënt"}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
+        <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
       <div class="seg quick-meal" role="group" aria-label="Soort gerecht">${MEALS.map(([k, l]) => `<button type="button" class="${(q.meal || "avond") === k ? "on" : ""}" data-action="quick-meal" data-id="${k}">${l}</button>`).join("")}</div>
       ${ui.quickBusy ? `<p class="small muted"><span class="spinner"></span> Claude maakt er een recept van...</p>` : ""}
       ${ui.quickError ? `<p class="small bad">${esc(ui.quickError)}</p>` : ""}

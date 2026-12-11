@@ -598,6 +598,7 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .quick { margin-top: 12px; padding: 12px; border-radius: 18px; border: 1.5px dashed var(--s-ink); background: var(--s-soft); display: flex; flex-direction: column; gap: 8px; }
 [data-theme="zw"] .quick { border: 2px dashed #000; }
 .quick-head { font-weight: 650; }
+.quick-label { margin: 2px 0 -4px; font-size: 13px; font-weight: 600; }
 .quick input { padding: 9px 12px; font-size: 15px; border-radius: 12px; }
 .quick-items { display: flex; flex-direction: column; gap: 6px; }
 .quick-meal { align-self: flex-start; }
