@@ -36,10 +36,11 @@ het naamveld laat Claude een naam bedenken bij de ingrediënten, zoals thuis: aa
 vegaschnitzel worden "AVG met spruitjes". Wat je half
 invult, blijft staan tot je verder gaat.
 
-**Koken.** Wat vaststaat. Tik op een gerecht voor het recept en op het rondje als het gekookt is. Dan
+**Koken.** Wat vaststaat, blijft hier staan tot het gekookt is of tot je het weghaalt (het kruisje, met
+een paar seconden *Herstel*). Terugzetten naar Voorlopig kan niet. Tik op een gerecht voor het recept en
+op *Gekookt!* (het pannetje uit het logo; de ster springt eruit) als het op tafel heeft gestaan. Dan
 vraagt de app hoe het was: 1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan
-staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren. *Toch voorlopig* zet een
-gerecht terug.
+staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren.
 
 **Recepten.** De bibliotheek: alle recepten onder elkaar, per soort (diner, lunch, tussendoortje), met
 favorieten en de best beoordeelde bovenaan. Zoeken kan op naam of ingrediënt. Filteren gaat met het hartje

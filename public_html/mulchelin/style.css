@@ -667,3 +667,26 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .name-ai .spinner { width: 16px; height: 16px; margin: 0; }
 .name-ai:disabled { opacity: 0.7; }
 [data-theme="zw"] .name-ai { background: #000; color: #fff; }
+
+/* Gekookt!-knop: het pannetje uit het logo */
+.cooked-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px 6px 10px; min-height: 44px;
+  border: 0; border-radius: 999px; background: #b65a3c; color: #f7eddf; cursor: pointer;
+  font-family: Georgia, "Iowan Old Style", "Palatino", serif; font-style: italic; font-weight: 700; font-size: 17px;
+  box-shadow: 0 3px 0 #8f4329; transition: transform 0.12s, box-shadow 0.12s;
+}
+.cooked-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f4329; }
+.cooked-btn .pan { width: 34px; height: 24px; overflow: visible; }
+.cooked-btn .pan-body { fill: #f7eddf; }
+.cooked-btn .pan-star { fill: #e3b04b; transform-box: fill-box; transform-origin: center; }
+.cooked-btn.pop { animation: cooked-wiggle 0.6s ease; }
+.cooked-btn.pop .pan-star { animation: star-hop 0.6s ease forwards; }
+@keyframes star-hop {
+  0% { transform: translateY(0) rotate(0) scale(1); }
+  45% { transform: translateY(-14px) rotate(144deg) scale(1.6); }
+  100% { transform: translateY(-4px) rotate(216deg) scale(1.25); }
+}
+@keyframes cooked-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 60% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .cooked-btn.pop, .cooked-btn.pop .pan-star { animation: none; } }
+[data-theme="zw"] .cooked-btn { background: #000; color: #fff; box-shadow: none; }
+[data-theme="zw"] .cooked-btn .pan-body, [data-theme="zw"] .cooked-btn .pan-star { fill: #fff; }

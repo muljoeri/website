@@ -388,6 +388,27 @@ function addToPlan(id, status = "voorlopig") {
 const updatePlan = (key, patch) => { state.plan = (state.plan || []).map((p) => (p.key === key ? { ...p, ...patch } : p)); };
 const removePlan = (key) => { state.plan = (state.plan || []).filter((p) => p.key !== key); };
 
+// Weghalen van Voorlopig of Koken, met een paar seconden "Herstel".
+function removePlanWithUndo(key) {
+  const at = (state.plan || []).findIndex((x) => x.key === key);
+  if (at < 0) return;
+  const p = state.plan[at];
+  removePlan(key);
+  toast(`Weggehaald: ${recipeById(p.id)?.name || "gerecht"}`, () => {
+    if ((state.plan || []).some((x) => x.key === key)) return;
+    const plan = [...(state.plan || [])];
+    plan.splice(Math.min(at, plan.length), 0, p);
+    state.plan = plan;
+  });
+}
+
+// Het pannetje uit het logo, met een ster die opspringt als iets gekookt is.
+const PAN = `<svg class="pan" viewBox="0 0 44 30" aria-hidden="true">
+  <polygon class="pan-star" points="15,1 16.9,5.6 21.8,5.9 18,9 19.2,13.8 15,11.2 10.8,13.8 12,9 8.2,5.9 13.1,5.6"/>
+  <path class="pan-body" d="M1.5 15.5 H29.5 Q28.6 27 21.5 27 H9.5 Q2.4 27 1.5 15.5 Z"/>
+  <path class="pan-body" d="M29.5 16.6 L41.2 12.9 a1.6 1.6 0 0 1 1 3 L29.3 20.5 Z"/>
+</svg>`;
+
 /* ---------- Waaier ---------- */
 
 const DECK_SIZE = 8;
@@ -590,19 +611,18 @@ function planRow(p, mode) {
   return `
     <div class="plan-row ${mode}">
       <div class="plan-top">
-        ${mode === "koken" ? `<button type="button" class="check-btn" data-action="plan-cooked" data-id="${esc(p.key)}" aria-label="${esc(r.name)} is gekookt">${icon("check")}</button>` : ""}
         <button type="button" class="plan-thumb" ${open} aria-label="Recept ${esc(r.name)} bekijken">${photoBox(r, "thumb")}</button>
         <div class="info">
           <button type="button" class="name link-like" ${open}>${esc(r.name)}</button>
           <div class="meta small muted">${MEAL_LABEL[r.meal || "avond"]}${r.minutes ? ` · ${r.minutes} min` : ""} ${starsLine(r.id)}</div>
         </div>
-        ${mode === "voorlopig" ? `<button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} weghalen">${icon("x")}</button>` : ""}
+        <button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} weghalen">${icon("x")}</button>
       </div>
       <div class="plan-ctl">
         ${personsCtl("plan", p.key, p.persons || state.household)}
         ${mode === "voorlopig"
           ? `<button type="button" class="btn small primary" data-action="plan-confirm" data-id="${esc(p.key)}">Gaan we koken</button>`
-          : `<button type="button" class="btn small ghost" data-action="plan-back" data-id="${esc(p.key)}">Toch voorlopig</button>`}
+          : `<button type="button" class="cooked-btn" data-action="plan-cooked" data-id="${esc(p.key)}" aria-label="${esc(r.name)} is gekookt">${PAN}<span>Gekookt!</span></button>`}
       </div>
     </div>`;
 }
@@ -655,7 +675,7 @@ function renderKoken() {
     <div class="card">
       <h3>${icon("cooking-pot", "inline")} Gaan we koken ${cook.length ? `<span class="badge good">${cook.length}</span>` : ""}</h3>
       ${cook.length
-        ? `<p class="small muted">Tik op een gerecht voor het recept, en op het rondje als het gekookt is.</p>
+        ? `<p class="small muted">Wat hier staat, gaan we maken. Tik op een gerecht voor het recept, en op <em>Gekookt!</em> als het op tafel heeft gestaan.</p>
            <div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
         : `<p class="small muted">Nog niets om te koken. Kies samen bij <button type="button" class="link-inline" data-action="tab" data-id="menu">Voorlopig</button> wat jullie gaan maken.</p>`}
     </div>`;
@@ -1699,14 +1719,18 @@ document.addEventListener("click", async (ev) => {
       break;
     case "plan-confirm": updatePlan(id, { status: "koken" }); toast("Staat bij Koken"); break;
     case "plan-confirm-all": state.plan = (state.plan || []).map((p) => (p.status === "voorlopig" ? { ...p, status: "koken" } : p)); toast("Alles staat bij Koken"); break;
-    case "plan-back": updatePlan(id, { status: "voorlopig" }); break;
-    case "plan-remove": removePlan(id); break;
+    case "plan-remove": removePlanWithUndo(id); break;
     case "plan-cooked": {
       const p = (state.plan || []).find((x) => x.key === id);
-      if (!p) return;
-      updatePlan(id, { status: "gekookt", cookedAt: Date.now() });
-      ui.rate = { key: id, id: p.id, stars: 0, note: "" };
-      break;
+      if (!p || el.classList.contains("pop")) return;
+      // Eerst springt de ster uit het pannetje, dan pas de vraag hoe het was.
+      el.classList.add("pop");
+      setTimeout(() => {
+        updatePlan(id, { status: "gekookt", cookedAt: Date.now() });
+        ui.rate = { key: id, id: p.id, stars: 0, note: "" };
+        save(); render();
+      }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650);
+      return;
     }
 
     // Beoordelen
