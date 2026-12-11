@@ -1,12 +1,12 @@
-// Service worker: laat de app ook openen zonder internet (bijvoorbeeld in de winkel).
+// Service worker: laat de app ook openen zonder internet (bijvoorbeeld in de keuken met slecht bereik).
 // - Eigen bestanden: eerst het netwerk (zodat updates meteen binnenkomen), anders de opgeslagen versie.
 // - Vaste versies van externe bibliotheken (Firebase, Claude-SDK): uit de opslag als ze er al zijn.
-// De gedeelde lijst zelf wordt offline bewaard door Firebase; die verzoeken gaan hier niet langs.
+// De gedeelde recepten en het menu worden offline bewaard door Firebase; die verzoeken gaan hier niet langs.
 
-const CACHE = "smulmul-v12";
+const CACHE = "smulmul-v13";
 const SHELL = [
-  "./", "index.html", "style.css", "app.js", "catalog.js", "learn.js", "vision.js", "recipes.js", "textlist.js",
-  "sync.js", "icons.js", "push.js", "photos.js", "firebase-config.js", "manifest.webmanifest",
+  "./", "index.html", "style.css", "app.js", "recipes.js", "claude.js", "catalog.js",
+  "sync.js", "icons.js", "photos.js", "firebase-config.js", "manifest.webmanifest",
   "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
 ];
 const LIBRARIES = ["https://www.gstatic.com/firebasejs/", "https://esm.sh/"];
@@ -55,35 +55,4 @@ self.addEventListener("fetch", (event) => {
       })),
     );
   }
-});
-
-// Pushmelding "Claude is klaar", verstuurd door de computer waarop Claude bestelde.
-// Staat Mulschappen open en in beeld, dan laat de app zelf de vraag zien en is een melding niet nodig.
-self.addEventListener("push", (event) => {
-  let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch { /* lege of onleesbare melding */ }
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      if (list.some((c) => c.visibilityState === "visible" && c.url.startsWith(self.registration.scope))) return;
-      return self.registration.showNotification(String(d.title || "Claude is klaar").slice(0, 80), {
-        body: String(d.body || "Open Mulschappen om je bestelling na te kijken.").slice(0, 200),
-        icon: "icon-192.png",
-        badge: "icon-192.png",
-        tag: "claude-klaar",
-        renotify: true,
-        requireInteraction: true,
-      });
-    }),
-  );
-});
-
-// Tik op de melding "Claude is klaar": open Mulschappen (of ga naar het open venster).
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      const open = list.find((c) => c.url.startsWith(self.registration.scope));
-      return open ? open.focus() : self.clients.openWindow(self.registration.scope);
-    }),
-  );
 });

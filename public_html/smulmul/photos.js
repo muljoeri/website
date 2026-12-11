@@ -31,9 +31,3 @@ document.addEventListener("error", (e) => {
   const credit = box?.querySelector(".photo-credit");
   if (credit) credit.hidden = true;
 }, true);
-
-// Productfoto van AH die niet laadt: terug naar het icoontje.
-document.addEventListener("error", (e) => {
-  const img = e.target;
-  if (img?.matches?.("img[data-prod-img]")) img.closest(".prod-thumb")?.classList.remove("has-img");
-}, true);

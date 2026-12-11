@@ -1,109 +1,84 @@
 # Smulmul
 
-Een tweede versie van Mulschappen, ingericht voor bestellen bij **Albert Heijn**. De gewone app
-(`../boodschappen/`) blijft zoals hij is. Beide apps gebruiken dezelfde gegevens: dezelfde opslag op je
-toestel en hetzelfde gedeelde huishouden. Wat je in de ene app kiest of beoordeelt, zie je in de andere.
+Onze receptenapp. Smulmul onthoudt welke recepten we willen, leert wat we lekker vinden en stelt daar
+gerechten bij voor. Boodschappen doen en bestellen zit er niet meer in.
 
 Adres: https://muljoeri.github.io/website/public_html/smulmul/
 
-## Wat is anders dan in de gewone app
+De oude app (`../boodschappen/`) blijft zoals hij is, met zijn eigen gegevens.
 
-**Vier stappen: Gerechten, Boodschappen, Bestellen, Koken.** Er is geen stap Aanvullen of voorraadfoto meer.
+## Huisregel
 
-1. **Gerechten**: dezelfde waaier als in de gewone app, voor avondeten, lunch en tussendoor. Elke ronde
-   een mix van bekende en nieuwe gerechten, met echte recepten van de gekozen sites. Je kiest geen
-   aantallen vooraf: de waaiers staan meteen klaar en je kiest zoveel gerechten als je wilt. Onderaan
-   staat **Je keuze**, met per soort hoeveel je hebt gekozen, voordat je naar de boodschappen gaat.
-2. **Boodschappen**: per gekozen gerecht zie je welke producten erbij horen, met plus en min. Een product
-   dat bij twee gerechten hoort, staat bij het eerste; bij het tweede staat "staat al bij...". Olie,
-   kruiden en wat waarschijnlijk in huis is, staan grijs met **Erbij**. Daaronder **Zelf erbij**: zoeken
-   en vaak gekochte producten met één tik. Wat bij de vorige bestelling niet in je mandje lag (niet
-   gevonden of niet leverbaar), gaat niet mee naar de nieuwe lijst: die begint leeg.
-   Bij producten met een bekend AH-product zie je de AH-naam, de **productfoto** en, als die deze week
-   bij het inlezen van je mandje stond, de **bonus**.
-3. **Bestellen**: Claude in Chrome vult je mandje bij AH. Nieuw in de opdracht:
-   - kies de bonusvariant als die even goed past (nooit een ander soort product vanwege de bonus);
-   - bij acties als 1+1 gratis of 2e halve prijs aanvullen tot de actie, alleen bij houdbare producten;
-   - aan het eind het mandje nakijken op half benutte acties en die in het overzicht noemen;
-   - **liefst biologisch** (voedingswens) is een voorkeur, geen eis: Claude kiest de biologische variant
-     als die er is, ook als de gewone in de bonus is, en anders de gewone;
-   - **bonus die je misschien mist**: zag Claude een vergelijkbare variant in de bonus die hij niet nam
-     (bijvoorbeeld de gewone variant omdat jullie biologisch willen), of een half benutte actie, dan laat
-     hij het mandje zoals het is en zet hij die in de klaar-link (`&bonus=product: bonus (wat je koos) | ...`).
-     De app laat ze zien in de melding *Claude is klaar* en bij Bestellen, vóór je het mandje inleest.
+Elk gerecht is vooral **groente en een eiwitbron**, met een **beetje koolhydraten** (aardappel, pasta,
+rijst). Een tussendoortje is groente of fruit met een eiwitbron, zonder koek, snoep of chips. De
+standaardrecepten in `recipes.js` volgen deze regel, en Claude houdt zich eraan bij alles wat het bedenkt
+of aanpast. Een recept dat je via een link of foto toevoegt en dat er niet bij past, krijgt een kort advies
+met de knop *Laat Claude het zo aanpassen*.
 
-4. **Koken**: de gerechten van deze week, per soort, met de knop **Recept**. Na het afronden van je
-   bestelling ga je hier vanzelf heen. Vink een gerecht af met **Gekookt** (wat je gebruikte, gaat uit
-   de voorraad) en geef een duimpje; daar leert de app van. Vóór de bestelling zie je hier de gerechten
-   die je nu hebt gekozen. De lijst blijft staan tot je volgende bestelling (`lastMeals`, met `cooked`).
+## Drie tabbladen
 
-**Vega-versie in plaats van vlees of vis.** Gerechten met vlees of vis staan er meteen als vega-versie:
-kip wordt vegetarische kipstukjes, gehakt vegetarisch gehakt, spek vegetarische spekreepjes, vis tofu.
-Per gerecht zet je het origineel terug (onthouden voor de volgende keer). Uitzetten kan bij Instellingen.
-Is jullie voedingswens vegetarisch, dan is het altijd de vega-versie. De vervanging staat in `toVega`
-en `vegaFor` in `app.js`; voor producten uit online recepten kijkt de app naar de naam.
-Omdat de app zelf vervangt, zoekt Claude bij avondeten en lunch ook recepten met vlees, kip of vis
-(ongeveer een kwart); de voedingswens "vegetarisch" geeft de app dan niet mee aan de zoekopdracht. In de
-waaier is ongeveer elke vierde kaart een gerecht met vlees of vis (als vega-versie), de rest vegetarisch
-(`mixMeat`), ook als jullie smaak vooral vegetarisch is.
+**Kiezen.** Drie waaiers: diner, lunch en tussendoortjes. Veeg erdoor en tik op *Op het menu*. Wat in de
+waaier komt, hangt af van wat jullie lekker vinden (de keuze bij het begin), wat jullie eerder kozen, en
+vooral van de sterren die jullie gekookte gerechten gaven. Gerechten die niet bij de voedingswensen
+passen, of met een ingrediënt dat jullie liever niet eten, komen er niet in. Aan het eind van elke waaier:
+*Andere gerechten*, *Nieuwe ideeën* (Claude bedenkt er een paar bij) en *Echte recepten zoeken* (Claude
+zoekt op de gekozen receptensites).
 
-**Gezonder kiezen.** Bij Boodschappen staat een kaart met lichtere varianten voor wat op de lijst staat:
-slagroom light of kookroom light in plaats van slagroom, cottage cheese of roomkaas light in plaats van
-roomkaas, halvanaise in plaats van mayonaise, volkoren in plaats van witte pasta en rijst, enzovoort
-(`HEALTH_SWAPS` in `catalog.js`). Tik op een variant om te wisselen; de app onthoudt het en gebruikt de
-lichtere variant voortaan in alle gerechten ("lichter dan ..." met **terug**). **Zo laten** onthoudt dat
-jullie het origineel houden. Bij Instellingen staan alle keuzes, en kun je de voorstellen uitzetten.
+**Menu.** Twee lijstjes:
 
-**Zelf toevoegen.** In het bestelscherm heeft elk product een knop **Open**: die opent het gekoppelde
-product bij de winkel, of anders de zoekpagina met de productnaam (`productUrl`). Smulmul onthoudt welk
-product open staat (`orderActive`, per apparaat) en vraagt bij terugkomst "Ligt ... in je mandje?". Na
-**Ja** staat het volgende product klaar; als alles is afgevinkt, rond je af.
+- *Voorlopig*: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld een goede
+  aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent mee.
+- *Gaan we koken*: wat vaststaat. Tik op het rondje als het gekookt is. Dan vraagt de app hoe het was:
+  1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan staat het gerecht bovenaan
+  bij *Hoe was het?* en geef je met één tik sterren.
 
-**Bestellen gaat via Claude in Chrome.** Een eigen AH-bot (Playwright) is geprobeerd en weer
-verwijderd: AH weert geautomatiseerde browsers, en dat omzeilen doen we niet. Claude werkt in je eigen
-Chrome waarin je bij AH bent ingelogd, en meldt zich met de klaar-link als het mandje vol is.
+**Recepten.** De receptenbank: zoeken, filteren op diner, lunch of tussendoortje, en op *Favorieten*
+(het hartje bij een recept). Bij elk recept:
 
-**Productfoto's.** Na het bestellen lees je je mandje in (Chrome-extensie *Mulschappen koppeling*, vanaf
-versie 0.3.0). De extensie neemt dan per product de foto en het bonuslabel mee; de app bewaart die bij
-het gekoppelde AH-product (`storeLinks.ah[id].image` en `.bonus`). Een bonus telt alleen in de week
-(vanaf maandag) waarin hij is gezien.
+- ingrediënten voor het aantal personen dat je kiest;
+- **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er
+  paprika in"), of typ het. Als je klaar bent met praten, past Claude het recept meteen blijvend aan.
+  De knop *Laatste aanpassing terugdraaien* zet het terug;
+- **Wijzigen**: zelf de naam, ingrediënten (vervangen of weghalen) en bereiding aanpassen;
+- beoordelingen met datum en opmerking;
+- standaardrecepten: *Verbergen* en, na een aanpassing, *Terug naar het origineel*. Eigen recepten:
+  *Verwijderen*.
 
-**Sneller nieuwe recepten.** Zodra je naar Boodschappen gaat, zoekt Claude op de achtergrond alvast
-nieuwe recepten voor de volgende ronde (`refillOnline`), aangevuld tot dezelfde voorraad die de waaier
-anders zelf zou zoeken: het kost dus niet meer. De volgende keer staat de waaier meteen vol nieuwe
-recepten. Zoeken naar nieuwe recepten gaat altijd voor het koppelen van echte recepten aan bekende
-gerechten (`linkJobs`), zodat de nieuwe recepten zo snel mogelijk binnen zijn. Houd de app open terwijl
-je je boodschappen doet; gaat hij dicht, dan zoekt hij de volgende keer verder.
+**Delen vanuit een andere app.** Op je telefoon (als Smulmul op het beginscherm staat) kun je een recept
+in de AH-app of de browser delen met Smulmul. Smulmul haalt het recept dan meteen op en zet het, na
+nakijken, op het voorlopige menu.
 
-**Recept bekijken.** Tik in de waaier of in de boodschappenlijst op de foto, de naam of de knop *Recept*
-van een gerecht; *Terug* brengt je weer op dezelfde plek. Een recept staat altijd in dezelfde vorm:
-kop (foto, soort, personen, tijd), **Ingrediënten** beknopt als in een kookboek (één regel per product,
-zoals "400 g kikkererwten" of "halve citroen", met alleen bij een vega-vervanging "in plaats van ..."),
-**Bereiding** in genummerde stappen,
-**Voedingswaarden per portie** (energie, eiwit, koolhydraten waarvan suikers, vet waarvan verzadigd,
-vezels, zout) en jullie oordeel. De voedingswaarden schat Claude (snel model) de eerste keer dat je een
-recept opent, op basis van de ingrediënten; dat wordt bewaard (`recipeNutrition`) en opnieuw geschat als
-de ingrediënten veranderen (vega-versie, lichtere variant). Heeft een recept maar een korte bereiding (de
-ingebouwde recepten), dan schrijft Claude die in dezelfde vraag uit in duidelijke stappen. Zonder
-API-sleutel zie je de bereiding zoals die is en geen voedingswaarden.
-Een recept noemt niet of iets al in huis is, en toont geen gezondheidslabels: die staan alleen in de
-boodschappenlijst, waar je ze koopt. De lijst blijft wel overslaan wat jullie waarschijnlijk al hebben.
+## Claude
 
-**Receptenboek** (tabblad Recepten):
-- favorieten bovenaan, dan eerder gekozen, nog niet geprobeerd en onderaan minder lekker;
-- filters op soort gerecht, **seizoen** en **keuken**. Het seizoen leidt de app af uit de ingrediënten
-  (bijv. pompoen en boerenkool: herfst en winter) en kenmerken; zonder duidelijk seizoen: hele jaar;
-- toevoegen **via link** of met een **foto van een kookboekpagina** (twee aparte knoppen), of zelf schrijven;
-- bij elk recept: duimpje omhoog of omlaag, een opmerking voor de volgende keer en **Deze week maken**.
+Voor alles met Claude (nieuwe ideeën, recepten via link of foto, gerecht van een paar ingrediënten,
+aanpassen) is een API-sleutel nodig: *Instellingen > API-sleutel van Claude*. De sleutel blijft alleen op
+dat apparaat en gaat rechtstreeks naar Anthropic. Alle vragen aan Claude staan in `claude.js`.
 
-**Eerste keer openen**: alleen inloggen, personen, voedingswensen en smaak. De winkel is altijd AH.
+Inspreken gebruikt de spraakherkenning van de browser. Zie je geen microfoonknop, of werkt hij niet, tik
+dan in het tekstvak en gebruik de microfoon van je toetsenbord.
 
-## Gedeelde gegevens
+## Bestanden
 
-Nieuwe gedeelde velden (de gewone app laat ze ongemoeid): `vegaSwap`, `originals` (recepten waarvan
-jullie het origineel willen), `mealAdded` (wat de app voor de gerechten op de lijst zette, om het weer
-weg te halen als je een gerecht niet meer kiest), `recipeNotes`, `healthSwaps` (gekozen lichtere
-varianten), `healthTips` en `recipeNutrition` (geschatte voedingswaarden en uitgeschreven bereiding).
+- `app.js`: de schermen en wat de knoppen doen.
+- `recipes.js`: de standaardrecepten, omrekenen naar personen (`scaleAmount`) en het leren van smaak
+  (`learnTaste`, `rankRecipes`).
+- `claude.js`: de vragen aan Claude.
+- `sync.js`, `firebase-config.js`: samen gebruiken via Firebase.
+- `photos.js`, `icons.js`: foto's bij recepten en de icoontjes.
+- `catalog.js`: alleen nog nodig om eigen recepten uit de vorige Smulmul over te nemen.
 
-De service worker ruimt alleen zijn eigen caches op (`smulmul-...`); die van de gewone app doet
-hetzelfde met `boodschappen-...`. `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden.
+## Gegevens
+
+Op het apparaat staat alles onder `smulmul-recepten-v1`. Bij de eerste keer openen neemt Smulmul uit de
+vorige versie (opslag `boodschappen-v1`) eenmalig over: eigen recepten, opmerkingen (als beoordeling
+zonder sterren), wat de app over jullie smaak had geleerd (een duimpje omhoog wordt een favoriet),
+verborgen recepten, huishouden, voedingswensen, thema en API-sleutel. De oude opslag zelf blijft
+ongewijzigd.
+
+In het gedeelde huishouden (Firebase) heten de velden `sm_household`, `sm_diets`, `sm_avoid`,
+`sm_taste`, `sm_ratings`, `sm_favorites`, `sm_recipes`, `sm_edits`, `sm_hidden`, `sm_plan` en `sm_sites`.
+Zo blijven de velden van de oude app ongemoeid. Een huishouden zonder `sm_`-velden wordt bij de eerste
+keer op dezelfde manier overgenomen.
+
+`APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden. De service worker ruimt alleen zijn eigen
+caches op (`smulmul-...`).

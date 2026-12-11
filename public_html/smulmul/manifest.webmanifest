@@ -1,7 +1,7 @@
 {
   "name": "Smulmul",
   "short_name": "Smulmul",
-  "description": "Kies je gerechten uit de waaier, zie je boodschappen per gerecht en laat Claude je mandje bij Albert Heijn vullen.",
+  "description": "Jullie receptenapp: kies gerechten uit de waaier, maak een menu, vink af wat je gekookt hebt en geef het sterren.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
