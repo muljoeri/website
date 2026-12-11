@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "4";
+const APP_VERSION = "5";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -251,6 +251,8 @@ const ui = {
   photos: [],
   recFilter: "alle",  // alle | fav
   recMeal: "alle",
+  recCuisine: "alle", // keuken (italiaans, aziatisch, ...)
+  recOrigin: "alle",  // herkomst: std | eigen | claude | foto | link | site:<naam>
   recSearch: "",
   viewed: new Set(),
   fanScroll: {},
@@ -753,59 +755,96 @@ async function quickClaude() {
 
 /* ---------- Receptenbank ---------- */
 
+// Keukens om op te filteren (uit de kenmerken van een recept).
+const CUISINES = ["italiaans", "aziatisch", "mexicaans", "hollands", "mediterraan", "indiaas"];
+const cuisineOf = (r) => (r.tags || []).find((t) => CUISINES.includes(t)) || "";
+
+// Waar een recept vandaan komt.
+function originOf(r) {
+  if (!isOwn(r)) return "std";
+  if (r.source) return "site:" + r.source;
+  if (r.origin === "foto") return "foto";
+  if (r.origin === "claude" || r.origin === "deal") return "claude";
+  if (r.origin === "link" || r.origin === "online") return "link";
+  return "eigen";
+}
+const ORIGIN_LABEL = { std: "Mulchelin-basis", eigen: "Eigen recept", claude: "Bedacht door Claude", foto: "Foto uit kookboek", link: "Via een link" };
+const originLabel = (k) => (k.startsWith("site:") ? k.slice(5) : ORIGIN_LABEL[k] || k);
+
+function filterSelect(input, label, value, options) {
+  return `<label class="filter-select ${value !== "alle" ? "on" : ""}"><span class="sr-only">${label}</span>
+    <select data-input="${input}" aria-label="${label}">${options.map(([k, l]) => `<option value="${esc(k)}" ${k === value ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+}
+
 function renderRecepten() {
   const q = norm(ui.recSearch).trim();
   const t = taste();
-  const list = allRecipes()
+  const all = allRecipes();
+  // Opties alleen voor wat er echt in de bibliotheek staat; een filter dat niet meer bestaat, valt terug op "alle".
+  const cuisines = CUISINES.filter((k) => all.some((r) => cuisineOf(r) === k));
+  const origins = [...new Set(all.map(originOf))].sort((a, b) => {
+    const order = (k) => (k.startsWith("site:") ? 5 : ["std", "eigen", "claude", "foto", "link"].indexOf(k));
+    return order(a) - order(b) || originLabel(a).localeCompare(originLabel(b), "nl");
+  });
+  if (ui.recCuisine !== "alle" && !cuisines.includes(ui.recCuisine)) ui.recCuisine = "alle";
+  if (ui.recOrigin !== "alle" && !origins.includes(ui.recOrigin)) ui.recOrigin = "alle";
+  const list = all
     .filter((r) => ui.recFilter !== "fav" || state.favorites?.[r.id])
     .filter((r) => ui.recMeal === "alle" || (r.meal || "avond") === ui.recMeal)
+    .filter((r) => ui.recCuisine === "alle" || cuisineOf(r) === ui.recCuisine)
+    .filter((r) => ui.recOrigin === "alle" || originOf(r) === ui.recOrigin)
     .filter((r) => !q || norm(r.name).includes(q) || r.ingredients.some((i) => norm(i.name).includes(q)))
     .map((r) => ({ r, s: (state.favorites?.[r.id] ? 100 : 0) + recipeScore(r, t, state.ratings) }))
     .sort((a, b) => b.s - a.s || a.r.name.localeCompare(b.r.name, "nl"))
     .map(({ r }) => r);
   const favCount = Object.keys(state.favorites || {}).filter((id) => recipeById(id)).length;
-  const total = allRecipes().length;
-  const shelves = MEALS
-    .filter(([k]) => ui.recMeal === "alle" || ui.recMeal === k)
-    .map(([k, l]) => [l, list.filter((r) => (r.meal || "avond") === k)])
-    .filter(([, books]) => books.length);
+  const filtered = ui.recFilter === "fav" || ui.recMeal !== "alle" || ui.recCuisine !== "alle" || ui.recOrigin !== "alle" || q;
+  const groups = MEALS
+    .map(([k, l]) => [k, l, list.filter((r) => (r.meal || "avond") === k)])
+    .filter(([, , rows]) => rows.length);
   return `
     <div class="card library-head">
       <div class="library-title">${icon("library-big")}<div><h2>Bibliotheek</h2>
-        <div class="small muted">${total} recepten${favCount ? ` · ${favCount} favoriet${favCount === 1 ? "" : "en"}` : ""}</div></div></div>
+        <div class="small muted">${filtered ? `${list.length} van ${all.length} recepten` : `${all.length} recepten`}${favCount ? ` · ${favCount} favoriet${favCount === 1 ? "" : "en"}` : ""}</div></div></div>
       <div class="search">
         <input type="search" data-input="rec-search" placeholder="Zoek op naam of ingrediënt" value="${esc(ui.recSearch)}" autocomplete="off" aria-label="Zoek recepten">
       </div>
-      <div class="chips" style="margin-top:10px">
+      <div class="filters">
         <button type="button" class="chip ${ui.recFilter === "fav" ? "on" : ""}" data-action="rec-filter" data-id="${ui.recFilter === "fav" ? "alle" : "fav"}" aria-pressed="${ui.recFilter === "fav"}">${icon("heart", "inline")} Favorieten</button>
-        ${[["alle", "Alles"], ...MEALS.map(([k, l]) => [k, l])].map(([k, l]) => `
-        <button type="button" class="chip ${ui.recMeal === k ? "on" : ""}" data-action="rec-meal" data-id="${k}">${l}</button>`).join("")}</div>
+        ${filterSelect("rec-meal", "Soort", ui.recMeal, [["alle", "Alle soorten"], ...MEALS.map(([k, l]) => [k, l])])}
+        ${filterSelect("rec-cuisine", "Keuken", ui.recCuisine, [["alle", "Alle keukens"], ...cuisines.map((k) => [k, TASTE_LABEL[k]])])}
+        ${filterSelect("rec-origin", "Herkomst", ui.recOrigin, [["alle", "Alle herkomst"], ...origins.map((k) => [k, originLabel(k)])])}
+        ${filtered ? `<button type="button" class="link-inline" data-action="rec-clear">Wis filters</button>` : ""}
+      </div>
     </div>
-    ${shelves.length ? shelves.map(([label, books]) => `
-      <section class="shelf">
-        <h3 class="shelf-title">${label} <span class="muted">${books.length}</span></h3>
-        <div class="shelf-books">${books.map(bookCover).join("")}</div>
+    ${groups.length ? groups.map(([k, label, rows]) => `
+      <section class="lib-group">
+        <h3 class="lib-title">${icon(MEAL_ICON[k])} ${label} <span class="muted">${rows.length}</span></h3>
+        <div class="card lib-list">${rows.map(libRow).join("")}</div>
       </section>`).join("")
       : `<div class="card"><div class="empty">${ui.recFilter === "fav" && !favCount ? "Nog geen favorieten. Tik bij een recept op het hartje." : "Geen recepten gevonden."}</div></div>`}
     ${addCard("Recept toevoegen", false)}
-    ${(state.hidden || []).length ? `<button type="button" class="btn small ghost" data-action="recipes-unhide">Verborgen recepten terugzetten (${state.hidden.length})</button>` : ""}`;
+    ${(state.hidden || []).length ? `<button type="button" class="btn small ghost" data-action="recipes-unhide">Verwijderde basisrecepten terugzetten (${state.hidden.length})</button>` : ""}`;
 }
 
-// Elk recept is een boek op de plank, met een vaste kaftkleur en hoogte.
-const COVERS = ["roze", "oker", "brique", "hout", "salie", "duif"];
-function hashOf(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function bookCover(r) {
-  const h = hashOf(r.id);
+function libRow(r) {
   const fav = !!state.favorites?.[r.id];
   const plan = onMenu(r.id);
-  const avg = averageStars((state.ratings?.[r.id] || []).filter((x) => x.stars));
+  const origin = originOf(r);
+  const meta = [r.minutes ? `${r.minutes} min` : "", TASTE_LABEL[cuisineOf(r)] || "", origin === "std" ? "" : originLabel(origin)].filter(Boolean).map(esc).join(" · ");
   return `
-    <div class="book-slot"><button type="button" class="book c-${COVERS[h % COVERS.length]} h${(h >> 3) % 3}" data-action="recipe-open" data-id="${esc(r.id)}" aria-label="Recept ${esc(r.name)}">
-      ${plan ? `<span class="book-mark" title="${plan.status === "koken" ? "Bij Koken" : "Bij Voorlopig"}"></span>` : ""}
-      ${photoBox(r, "thumb")}
-      <span class="book-title">${esc(r.name)}</span>
-      <span class="book-foot">${avg != null ? `${icon("star", "inline filled")}${starNum(avg)}` : ""}${fav ? icon("heart", "inline filled") : ""}${r.minutes ? `<span>${r.minutes}′</span>` : ""}</span>
-    </button></div>`;
+    <div class="lib-row">
+      <button type="button" class="lib-open" data-action="recipe-open" data-id="${esc(r.id)}">
+        ${photoBox(r, "thumb")}
+        <span class="lib-info">
+          <span class="lib-name">${esc(r.name)}</span>
+          <span class="small muted">${meta}${r.edited ? " · aangepast" : ""}</span>
+          ${starsLine(r.id) || plan ? `<span class="small">${starsLine(r.id)} ${plan ? `<span class="badge good">${plan.status === "koken" ? "bij Koken" : "voorlopig"}</span>` : ""}</span>` : ""}
+        </span>
+      </button>
+      <button type="button" class="lib-btn ${fav ? "on" : ""}" data-action="fav-toggle" data-id="${esc(r.id)}" aria-pressed="${fav}" aria-label="Favoriet: ${esc(r.name)}">${icon("heart", fav ? "filled" : "")}</button>
+      <button type="button" class="lib-btn" data-action="${isOwn(r) ? "recipe-delete" : "recipe-hide"}" data-id="${esc(r.id)}" aria-label="${esc(r.name)} verwijderen">${icon("trash-2")}</button>
+    </div>`;
 }
 
 /* ---------- Recept bekijken ---------- */
@@ -901,7 +940,7 @@ function renderDetail(r) {
       ${r.edited ? `<button type="button" class="btn ghost" data-action="recipe-reset" data-id="${esc(r.id)}">Terug naar het origineel</button>` : ""}
       ${isOwn(r)
         ? `<button type="button" class="btn ghost" data-action="recipe-delete" data-id="${esc(r.id)}">${icon("trash-2", "inline")} Verwijderen</button>`
-        : `<button type="button" class="btn ghost" data-action="recipe-hide" data-id="${esc(r.id)}">Verbergen</button>`}
+        : `<button type="button" class="btn ghost" data-action="recipe-hide" data-id="${esc(r.id)}">${icon("trash-2", "inline")} Verwijderen</button>`}
     </div>
     ${bottomBar(plan
       ? `<button type="button" class="btn" data-action="tab" data-id="${plan.status === "koken" ? "koken" : "menu"}">${icon("check", "inline")} Staat bij ${plan.status === "koken" ? "Koken" : "Voorlopig"}</button>`
@@ -1697,6 +1736,7 @@ document.addEventListener("click", async (ev) => {
     // Receptenbank
     case "rec-filter": ui.recFilter = id; break;
     case "rec-meal": ui.recMeal = id; break;
+    case "rec-clear": Object.assign(ui, { recFilter: "alle", recMeal: "alle", recCuisine: "alle", recOrigin: "alle", recSearch: "" }); break;
     case "recipe-open": openRecipe(id); return;
     case "fav-toggle": {
       const f = { ...(state.favorites || {}) };
@@ -1723,11 +1763,12 @@ document.addEventListener("click", async (ev) => {
     case "recipe-delete":
     case "recipe-hide": {
       const r = recipeById(id);
-      if (!r || !confirm(action === "recipe-delete" ? `${r.name} verwijderen?` : `${r.name} verbergen? Je kunt het later terugzetten bij Recepten.`)) return;
+      if (!r || !confirm(action === "recipe-delete" ? `${r.name} verwijderen?` : `${r.name} uit de bibliotheek verwijderen? Dit is een basisrecept: je kunt het later terugzetten onderaan bij Recepten.`)) return;
       if (action === "recipe-delete") state.recipes = (state.recipes || []).filter((x) => x.id !== id);
       else state.hidden = [...new Set([...(state.hidden || []), id])];
       state.plan = (state.plan || []).filter((p) => p.id !== id);
-      ui.view = "main"; ui.stack = [];
+      toast("Verwijderd");
+      if (ui.view !== "main") { save(); goBack(); return; }
       break;
     }
     case "advice-hide": {
@@ -1934,6 +1975,11 @@ document.addEventListener("focusout", () => { if (ui.deferRender) setTimeout(() 
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
   const kind = t.dataset?.input;
+  if (kind === "rec-meal" || kind === "rec-cuisine" || kind === "rec-origin") {
+    ui[{ "rec-meal": "recMeal", "rec-cuisine": "recCuisine", "rec-origin": "recOrigin" }[kind]] = t.value;
+    render();
+    return;
+  }
   if (kind === "add-tomenu" || kind === "draft-tomenu") { ui.addToMenu = t.checked; return; }
   if (kind === "add-photo" && t.files?.length) {
     for (const f of [...t.files].slice(0, MAX_PHOTOS - ui.photos.length)) {
