@@ -661,3 +661,12 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 [data-theme="zw"] .shelf-books { background: repeating-linear-gradient(to bottom, transparent 0 158px, #000 158px 166px, transparent 166px 184px); }
 [data-theme="zw"] .book { --cv: #fff; --cv-ink: #000; border: 2px solid #000; box-shadow: none; }
 [data-theme="zw"] .book-mark { background: #000; }
+
+/* Naamveld met een knop erin: Claude bedenkt een naam */
+.input-btn { position: relative; }
+.input-btn input { width: 100%; padding-right: 48px; }
+.name-ai { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--s-mid); color: var(--ink); cursor: pointer; }
+.name-ai .ic { width: 18px; height: 18px; }
+.name-ai .spinner { width: 16px; height: 16px; margin: 0; }
+.name-ai:disabled { opacity: 0.7; }
+[data-theme="zw"] .name-ai { background: #000; color: #fff; }

@@ -362,3 +362,30 @@ export async function parsePreferences(apiKey, { sentence, current }) {
   if (!out) throw new Error("Geen bruikbaar antwoord ontvangen.");
   return out;
 }
+
+/* ---------- Naam bedenken bij losse ingrediënten ---------- */
+
+const NAME = { type: "object", properties: { name: { type: "string" } }, required: ["name"], additionalProperties: false };
+
+export async function nameDish(apiKey, { ingredients, meal = "avond" }) {
+  const c = await client(apiKey);
+  const response = await send(c, {
+    model: SEARCH_MODEL,
+    max_tokens: 300,
+    output_config: { format: { type: "json_schema", schema: NAME } },
+    messages: [{
+      role: "user",
+      content:
+        "Bedenk een naam voor een " + ({ avond: "diner", lunch: "lunch", tussendoor: "tussendoortje" }[meal] || "gerecht") +
+        " met deze ingrediënten: " + ingredients.join(", ") + ".\n" +
+        "Zoals je het thuis zou noemen: kort (hooguit vijf woorden), gewoon Nederlands, geen reclametaal. Een klassieke " +
+        "Hollandse maaltijd van aardappel, groente en vlees (of vleesvervanger) heet gewoon AVG, eventueel met de groente " +
+        "erbij, zoals \"AVG met spruitjes\". Bekende gerechten krijgen hun gewone naam (\"Stamppot boerenkool\", " +
+        "\"Nasi\"). Anders noem je de hoofdingrediënten (\"Zalm met spinazie en krieltjes\").",
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Claude kon hier geen naam voor bedenken.");
+  const out = lastJson(response);
+  if (!out?.name?.trim()) throw new Error("Geen naam ontvangen.");
+  return out.name.trim();
+}

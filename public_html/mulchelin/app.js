@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences } from "./claude.js";
+import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -674,7 +674,10 @@ function quickBlock() {
     <div class="quick">
       <div class="quick-head">${icon("plus", "inline")} Nieuw gerecht van losse ingrediënten</div>
       <label class="quick-label" for="quick-name">Naam</label>
-      <input type="text" id="quick-name" data-input="quick-name" value="${esc(q.name || "")}">
+      <div class="input-btn">
+        <input type="text" id="quick-name" data-input="quick-name" value="${esc(q.name || "")}">
+        ${state.apiKey ? `<button type="button" class="name-ai" data-action="quick-name-ai" ${ui.nameBusy ? "disabled" : ""} aria-label="Laat Claude een naam bedenken">${ui.nameBusy ? `<span class="spinner"></span>` : icon("sparkles")}</button>` : ""}
+      </div>
       <div class="quick-label">Ingrediënten</div>
       <div class="quick-items">${items.map((v, i) => `
         <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
@@ -711,6 +714,20 @@ function quickSave() {
   clearQuick();
   save(); render();
   toast("Staat bij Voorlopig. Tik erop om de bereiding toe te voegen.");
+}
+
+async function quickName() {
+  const items = quickFilled();
+  if (!items.length) { toast("Schrijf eerst een paar ingrediënten op"); return; }
+  ui.nameBusy = true; ui.quickError = ""; render();
+  try {
+    state.quick = { ...state.quick, name: await nameDish(state.apiKey, { ingredients: items, meal: state.quick?.meal || "avond" }) };
+    save();
+  } catch (e) {
+    ui.quickError = apiError(e, "Dat lukte niet.");
+  }
+  ui.nameBusy = false;
+  render();
 }
 
 async function quickClaude() {
@@ -1726,6 +1743,7 @@ document.addEventListener("click", async (ev) => {
     case "note-remove": state.notes = (state.notes || []).filter((_, i) => i !== Number(id)); break;
     case "quick-meal": state.quick = { ...(state.quick || {}), meal: id }; break;
     case "quick-save": quickSave(); return;
+    case "quick-name-ai": quickName(); return;
     case "quick-claude": quickClaude(); return;
     case "ai-undo": undoAi(); break;
 

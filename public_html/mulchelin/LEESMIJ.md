@@ -31,7 +31,9 @@ een goede aanbieding) of zelf geschreven. Per gerecht stel je het aantal persone
 mee. Wat jullie echt gaan maken, zet je met *Gaan we koken* (of *Alles naar Koken*) door naar Koken.
 Onderaan staat altijd een open regeltje voor een nieuw gerecht van losse ingrediënten: typ een
 ingrediënt per regel (er komt vanzelf steeds een lege regel bij), kies diner, lunch of tussendoortje en
-tik op *Maak er een recept van* (Claude) of *Zo toevoegen* (met een naam, zonder bereiding). Wat je half
+tik op *Maak er een recept van* (Claude) of *Zo toevoegen* (met een naam, zonder bereiding). Het sterretje in
+het naamveld laat Claude een naam bedenken bij de ingrediënten, zoals thuis: aardappel, spruitjes en een
+vegaschnitzel worden "AVG met spruitjes". Wat je half
 invult, blijft staan tot je verder gaat.
 
 **Koken.** Wat vaststaat. Tik op een gerecht voor het recept en op het rondje als het gekookt is. Dan
