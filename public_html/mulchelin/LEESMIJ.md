@@ -54,7 +54,7 @@ echt weg; een basisrecept van Mulchelin kun je onderaan weer terugzetten. Bij el
   De knop *Laatste aanpassing terugdraaien* zet het terug;
 - **Wijzigen**: zelf de naam, ingrediënten (vervangen of weghalen) en bereiding aanpassen;
 - beoordelingen met datum en opmerking;
-- standaardrecepten: *Verbergen* en, na een aanpassing, *Terug naar het origineel*. Eigen recepten:
+- standaardrecepten: *Verwijderen* (onderaan de bibliotheek terug te zetten) en, na een aanpassing, *Terug naar het origineel*. Eigen recepten:
   *Verwijderen*.
 
 **Delen vanuit een andere app.** Op je telefoon (als Mulchelin op het beginscherm staat) kun je een recept
