@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "5";
+const APP_VERSION = "6";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -284,12 +284,16 @@ const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-function toast(msg) {
+// Korte melding onderin. Met undo erbij staat er een knop "Herstel", een paar seconden lang.
+let toastUndo = null;
+function toast(msg, undo = null) {
   const el = document.getElementById("toast");
-  el.textContent = msg;
+  toastUndo = undo;
+  el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button type="button" class="toast-undo" data-action="toast-undo">${icon("undo-2", "inline")} Herstel</button>` : ""}`;
+  el.classList.toggle("has-undo", !!undo);
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+  toastTimer = setTimeout(() => { el.classList.remove("show"); toastUndo = null; }, undo ? 6000 : 2800);
 }
 
 const taste = () => ({ ...emptyTaste(), ...(state.taste || {}) });
@@ -1736,6 +1740,14 @@ document.addEventListener("click", async (ev) => {
     // Receptenbank
     case "rec-filter": ui.recFilter = id; break;
     case "rec-meal": ui.recMeal = id; break;
+    case "toast-undo": {
+      const undo = toastUndo;
+      toastUndo = null;
+      clearTimeout(toastTimer);
+      document.getElementById("toast").classList.remove("show");
+      if (undo) { undo(); save(); render(); }
+      return;
+    }
     case "rec-clear": Object.assign(ui, { recFilter: "alle", recMeal: "alle", recCuisine: "alle", recOrigin: "alle", recSearch: "" }); break;
     case "recipe-open": openRecipe(id); return;
     case "fav-toggle": {
@@ -1763,11 +1775,20 @@ document.addEventListener("click", async (ev) => {
     case "recipe-delete":
     case "recipe-hide": {
       const r = recipeById(id);
-      if (!r || !confirm(action === "recipe-delete" ? `${r.name} verwijderen?` : `${r.name} uit de bibliotheek verwijderen? Dit is een basisrecept: je kunt het later terugzetten onderaan bij Recepten.`)) return;
+      if (!r) return;
+      // Meteen weg, met een paar seconden "Ongedaan maken".
+      const before = { recipes: state.recipes, hidden: state.hidden, plan: state.plan };
       if (action === "recipe-delete") state.recipes = (state.recipes || []).filter((x) => x.id !== id);
       else state.hidden = [...new Set([...(state.hidden || []), id])];
       state.plan = (state.plan || []).filter((p) => p.id !== id);
-      toast("Verwijderd");
+      toast(`Verwijderd: ${r.name}`, () => {
+        if (action === "recipe-delete") {
+          const own = (before.recipes || []).find((x) => x.id === id);
+          if (own && !recipeById(id)) state.recipes = [...(state.recipes || []), own];
+        } else state.hidden = (state.hidden || []).filter((x) => x !== id);
+        const gone = (before.plan || []).filter((p) => p.id === id && !(state.plan || []).some((q) => q.key === p.key));
+        state.plan = [...(state.plan || []), ...gone];
+      });
       if (ui.view !== "main") { save(); goBack(); return; }
       break;
     }

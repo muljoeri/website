@@ -45,8 +45,9 @@ gerecht terug.
 favorieten en de best beoordeelde bovenaan. Zoeken kan op naam of ingrediënt. Filteren gaat met het hartje
 (*Favorieten*) en drie uitklapmenu's: soort, keuken (Italiaans, Aziatisch, ...) en herkomst (eigen recept,
 bedacht door Claude, foto uit een kookboek, of de website waar het vandaan komt). Een menu toont alleen wat
-er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. Een eigen recept is dan
-echt weg; een basisrecept van Mulchelin kun je onderaan weer terugzetten. Bij elk recept:
+er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. De prullenbak vraagt niets:
+het recept is meteen weg, en een paar seconden lang staat onderin *Herstel*. Een basisrecept van Mulchelin
+kun je ook later nog onderaan terugzetten. Bij elk recept:
 
 - ingrediënten voor het aantal personen dat je kiest;
 - **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er
