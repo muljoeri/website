@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "2";
+const APP_VERSION = "3";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -1438,7 +1438,7 @@ function render() {
   recipeMemo = null;
   for (const f of app.querySelectorAll("[data-fan]")) ui.fanScroll[f.dataset.fan] = f.scrollLeft;
   document.documentElement.dataset.theme = state.theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "zw" ? "#ffffff" : "#fbf7f2");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "zw" ? "#ffffff" : "#f8f3ed");
   let html;
   let color = STEP_COLOR[state.tab] || "gerechten";
   if (!state.onboarded) { html = renderWelcome(); color = "start"; }
