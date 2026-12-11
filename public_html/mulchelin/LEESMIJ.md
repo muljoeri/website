@@ -1,8 +1,8 @@
 # Mulchelin
 
 Onze eigen sterrengids voor recepten. Mulchelin onthoudt welke recepten we willen, leert wat we lekker
-vinden en stelt daar gerechten bij voor. Wat we gekookt hebben, krijgt 1 tot 5 Mulchelin-sterren, van
-"Liever niet meer" tot "Een reis waard".
+vinden en stelt daar gerechten bij voor. Wat we gekookt hebben, krijgt 1 tot 5 Mulchelin-sterren: Liever niet
+meer, Gaat wel, Lekker, Heel lekker, Chef's kiss.
 
 Adres: https://muljoeri.github.io/website/public_html/mulchelin/
 
@@ -30,6 +30,10 @@ zoekt op de gekozen receptensites).
 
 - *Voorlopig*: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld een goede
   aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent mee.
+  Onderaan staat altijd een open regeltje voor een nieuw gerecht van losse ingrediënten: typ een
+  ingrediënt per regel (er komt vanzelf steeds een lege regel bij), kies diner, lunch of tussendoortje
+  en tik op *Maak er een recept van* (Claude) of *Zo op het menu* (met een naam, zonder bereiding).
+  Wat je half invult, blijft staan tot je verder gaat.
 - *Gaan we koken*: wat vaststaat. Tik op het rondje als het gekookt is. Dan vraagt de app hoe het was:
   1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan staat het gerecht bovenaan
   bij *Hoe was het?* en geef je met één tik sterren.
@@ -50,6 +54,14 @@ zoekt op de gekozen receptensites).
 in de AH-app of de browser delen met Mulchelin. Mulchelin haalt het recept dan meteen op en zet het, na
 nakijken, op het voorlopige menu.
 
+## Wensen in je eigen woorden
+
+Bij *Instellingen > Vertel het in je eigen woorden* typ of zeg je wat jullie wel of niet willen, zoals
+"We eten geen vlees meer, vis mag nog wel, en liever geen koriander". Claude haalt eruit wat er moet
+veranderen: voedingswensen, ingrediënten die jullie liever niet eten, en waar jullie meer of minder
+van willen. Wat daar niet in past ("doordeweeks binnen een half uur klaar") wordt een *onthouden wens*
+die bij elke vraag aan Claude meegaat. Onthouden wensen kun je weer weghalen.
+
 ## Claude
 
 Voor alles met Claude (nieuwe ideeën, recepten via link of foto, gerecht van een paar ingrediënten,
@@ -67,7 +79,7 @@ dan in het tekstvak en gebruik de microfoon van je toetsenbord.
 - `claude.js`: de vragen aan Claude.
 - `sync.js`, `firebase-config.js`: samen gebruiken via Firebase.
 - `photos.js`, `icons.js`: foto's bij recepten en de icoontjes.
-- `icon.svg` en de PNG's: het app-icoon (koksmuts met gouden ster). Gemaakt van `icon.svg`; de
+- `icon.svg` en de PNG's: het app-icoon (een effen koksmuts met een gouden ster op bordeauxrood). Gemaakt van `icon.svg`; de
   `icon-maskable-512.png` heeft extra ruimte rondom voor Android.
 - `oude-namen.js`: productnamen van de oude apps, alleen nodig om oude eigen recepten over te nemen.
 
@@ -80,7 +92,7 @@ omhoog wordt een favoriet), verborgen recepten, huishouden, voedingswensen, them
 oude opslag zelf blijft ongewijzigd.
 
 In het gedeelde huishouden (Firebase, hetzelfde project als de oude apps) heten de velden `mc_household`,
-`mc_diets`, `mc_avoid`, `mc_taste`, `mc_ratings`, `mc_favorites`, `mc_recipes`, `mc_edits`, `mc_hidden`,
+`mc_diets`, `mc_avoid`, `mc_notes`, `mc_taste`, `mc_ratings`, `mc_favorites`, `mc_recipes`, `mc_edits`, `mc_hidden`,
 `mc_plan` en `mc_sites`. Zo blijven de velden van de oude apps ongemoeid. Een huishouden zonder
 `mc_`-velden wordt bij de eerste keer op dezelfde manier overgenomen. Wie al samen een lijst deelde in
 de oude app, hoeft dus alleen in Mulchelin opnieuw in te loggen met Google.

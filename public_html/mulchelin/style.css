@@ -593,3 +593,20 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .hero-icon.logo img { width: 72px; height: 72px; border-radius: 20px; display: block; box-shadow: 0 6px 16px rgba(75, 24, 48, 0.25); }
 .popup-icon.lemon .ic.filled { color: #e0a21a; }
 [data-theme="zw"] .popup-icon.lemon .ic.filled { color: #000; }
+
+/* Open regeltje bij Voorlopig */
+.quick { margin-top: 12px; padding: 12px; border-radius: 18px; border: 1.5px dashed var(--s-ink); background: var(--s-soft); display: flex; flex-direction: column; gap: 8px; }
+[data-theme="zw"] .quick { border: 2px dashed #000; }
+.quick-head { font-weight: 650; }
+.quick input { padding: 9px 12px; font-size: 15px; border-radius: 12px; }
+.quick-items { display: flex; flex-direction: column; gap: 6px; }
+.quick-meal { align-self: flex-start; }
+.quick-meal button { padding: 6px 12px; font-size: 14px; }
+.quick .btn-row { margin-top: 2px; }
+.link-inline { padding: 0; border: 0; background: none; font: inherit; color: var(--s-ink); text-decoration: underline; cursor: pointer; }
+
+/* Wensen in eigen woorden */
+.pref-reply { margin-top: 10px; max-width: 100%; }
+.note-list { display: flex; flex-direction: column; gap: 6px; }
+.note-item { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 14px; padding: 4px 4px 4px 12px; font-size: 14px; }
+.note-item span { flex: 1; }
