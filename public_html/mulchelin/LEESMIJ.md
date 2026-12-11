@@ -79,7 +79,7 @@ dan in het tekstvak en gebruik de microfoon van je toetsenbord.
 - `claude.js`: de vragen aan Claude.
 - `sync.js`, `firebase-config.js`: samen gebruiken via Firebase.
 - `photos.js`, `icons.js`: foto's bij recepten en de icoontjes.
-- `icon.svg` en de PNG's: het app-icoon (een rond embleem in oud roze met "mul" en een okergele ster). Gemaakt van `icon.svg`; de
+- `icon.svg` en de PNG's: het app-icoon (een koekenpan van bovenaf met "mul" erin en een okergele ster, op brique). Gemaakt van `icon.svg`; de
   `icon-maskable-512.png` heeft extra ruimte rondom voor Android.
 - `oude-namen.js`: productnamen van de oude apps, alleen nodig om oude eigen recepten over te nemen.
 
