@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64 } from "./claude.js";
+import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "1";
+const APP_VERSION = "3";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -37,10 +37,12 @@ const defaultState = () => ({
   apiKey: "",
   tab: "kiezen",     // kiezen | menu | recepten
   deck: null,        // de waaiers: { seed, avond: [ids], lunch: [ids], tussendoor: [ids] }
+  quick: { name: "", meal: "avond", items: [] }, // het open regeltje bij Voorlopig: losse ingrediënten die een gerecht worden
   // gedeeld binnen het huishouden
   household: 2,
   diets: [],
   avoid: [],         // ingrediënten die jullie liever niet eten
+  notes: [],         // overige wensen in eigen woorden ("doordeweeks binnen 30 minuten")
   taste: emptyTaste(),
   ratings: {},       // recept-id -> [{ stars, note, at }]
   favorites: {},     // recept-id -> true
@@ -50,7 +52,7 @@ const defaultState = () => ({
   plan: [],          // [{ key, id, persons, status: "voorlopig" | "koken" | "gekookt", at, cookedAt }]
   sites: { list: [...DEFAULT_SITES] },
 });
-const SHARED = ["household", "diets", "avoid", "taste", "ratings", "favorites", "recipes", "edits", "hidden", "plan", "sites"];
+const SHARED = ["household", "diets", "avoid", "notes", "taste", "ratings", "favorites", "recipes", "edits", "hidden", "plan", "sites"];
 
 function load() {
   try {
@@ -259,7 +261,12 @@ const ui = {
   aiBusy: false,
   aiLog: {},          // recept-id -> [{ who, text }]
   aiUndo: null,       // { id, before, std }
-  listening: false,
+  listening: false,   // "ai" | "pref" | false
+  quickBusy: false,
+  quickError: "",
+  prefText: "",
+  prefBusy: false,
+  prefReply: "",
   deferRender: false,
 };
 
@@ -357,7 +364,7 @@ function profile() {
   const top = Object.entries(t.tags || {}).sort((a, b) => b[1] - a[1]);
   const likes = [...new Set([...(t.base || []), ...top.filter(([, v]) => v >= 2).map(([k]) => k)])].slice(0, 6).map((k) => TASTE_LABEL[k] || k);
   const dislikes = top.filter(([, v]) => v <= -2).map(([k]) => TASTE_LABEL[k] || k).slice(0, 4);
-  return { household: state.household, diets: (state.diets || []).map((d) => DIET_LABEL[d] || d), likes, dislikes, avoidIngredients: state.avoid || [] };
+  return { household: state.household, diets: (state.diets || []).map((d) => DIET_LABEL[d] || d), likes, dislikes, avoidIngredients: state.avoid || [], notes: state.notes || [] };
 }
 
 /* ---------- Menu ---------- */
@@ -629,15 +636,12 @@ function renderMenu() {
   const empty = !draft.length && !cook.length;
   return `
     ${toRateCard()}
-    ${empty ? `
-      <div class="card"><div class="empty">Nog niets op het menu. Kies gerechten uit de waaier of voeg er zelf een toe.</div>
-        <div class="btn-row"><button type="button" class="btn primary" data-action="tab" data-id="kiezen">${icon("sparkles", "inline")} Naar de waaier</button></div></div>` : ""}
-    ${draft.length ? `
-      <div class="card">
-        <h3>Voorlopig <span class="badge">${draft.length}</span></h3>
-        <p class="small muted">Ideeën voor de komende tijd. Zet vast wat jullie echt gaan koken.</p>
-        <div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>
-      </div>` : ""}
+    <div class="card">
+      <h3>Voorlopig ${draft.length ? `<span class="badge">${draft.length}</span>` : ""}</h3>
+      <p class="small muted">${empty ? `Nog niets op het menu. Kies gerechten uit de <button type="button" class="link-inline" data-action="tab" data-id="kiezen">waaier</button>, of schrijf hieronder losse ingrediënten op.` : "Ideeën voor de komende tijd. Zet vast wat jullie echt gaan koken."}</p>
+      ${draft.length ? `<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
+      ${quickBlock()}
+    </div>
     ${cook.length ? `
       <div class="card tint-mint">
         <h3>Gaan we koken <span class="badge good">${cook.length}</span></h3>
@@ -646,6 +650,84 @@ function renderMenu() {
       </div>` : ""}
     ${addCard("Iets toevoegen aan het menu", true)}
     ${draft.length ? bottomBar(`<button type="button" class="btn primary" data-action="plan-confirm-all">${icon("check", "inline")} Alles vastzetten (${draft.length})</button>`) : ""}`;
+}
+
+/* ---------- Het open regeltje: losse ingrediënten die een gerecht worden ---------- */
+
+const QUICK_MIN = 3;
+// Altijd minstens drie regels, en altijd één lege regel onderaan.
+function quickItems() {
+  const items = [...(state.quick?.items || [])];
+  while (items.length && !items.at(-1).trim() && !(items.at(-2) ?? "x").trim()) items.pop();
+  if (!items.length || items.at(-1).trim()) items.push("");
+  while (items.length < QUICK_MIN) items.push("");
+  return items;
+}
+const QUICK_HINT = ["Bijv. 400 g kipdijen", "Bijv. spinazie", "Bijv. feta"];
+
+function quickBlock() {
+  const q = state.quick || {};
+  const items = quickItems();
+  return `
+    <div class="quick">
+      <div class="quick-head">${icon("plus", "inline")} Nieuw gerecht van losse ingrediënten</div>
+      <input type="text" data-input="quick-name" placeholder="Naam (mag leeg)" value="${esc(q.name || "")}" aria-label="Naam van het gerecht">
+      <div class="quick-items">${items.map((v, i) => `
+        <input type="text" class="quick-ing" data-input="quick-ing" data-id="${i}" placeholder="${QUICK_HINT[i] || "Nog een ingrediënt"}" value="${esc(v)}" aria-label="Ingrediënt ${i + 1}" enterkeyhint="next">`).join("")}</div>
+      <div class="seg quick-meal" role="group" aria-label="Soort gerecht">${MEALS.map(([k, l]) => `<button type="button" class="${(q.meal || "avond") === k ? "on" : ""}" data-action="quick-meal" data-id="${k}">${l}</button>`).join("")}</div>
+      ${ui.quickBusy ? `<p class="small muted"><span class="spinner"></span> Claude maakt er een recept van...</p>` : ""}
+      ${ui.quickError ? `<p class="small bad">${esc(ui.quickError)}</p>` : ""}
+      <div class="btn-row">
+        ${state.apiKey ? `<button type="button" class="btn small primary" data-action="quick-claude" ${ui.quickBusy ? "disabled" : ""}>${icon("sparkles", "inline")} Maak er een recept van</button>` : ""}
+        <button type="button" class="btn small" data-action="quick-save" ${ui.quickBusy ? "disabled" : ""}>Zo op het menu</button>
+      </div>
+    </div>`;
+}
+
+// "400 g kipdijen" → { amount: "400 g", name: "kipdijen" }
+const UNIT = "g|gr|gram|kg|ml|cl|dl|l|liter|el|tl|eetlepels?|theelepels?|stuks?|blik(?:ken|je|jes)?|pak(?:ken|je|jes)?|zak(?:ken|je|jes)?|bos(?:sen|je)?|tenen|teen|plakken|plak|snufje|handje|handjes";
+function splitIngredient(text) {
+  const t = text.trim();
+  const m = t.match(new RegExp(`^((?:\\d+(?:[.,]\\d+)?|½|¼|¾|\\d+/\\d+)(?:\\s*-\\s*\\d+)?\\s*(?:(?:${UNIT})\\b)?)\\s+(.+)$`, "i"));
+  return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: t };
+}
+
+function quickFilled() { return (state.quick?.items || []).map((x) => x.trim()).filter(Boolean); }
+function clearQuick() { state.quick = { name: "", meal: state.quick?.meal || "avond", items: [] }; }
+
+function quickSave() {
+  const items = quickFilled();
+  const name = (state.quick?.name || "").trim();
+  if (!items.length) { toast("Schrijf eerst een paar ingrediënten op"); return; }
+  if (!name) { toast("Geef het gerecht een naam, of laat Claude er een recept van maken"); app.querySelector('[data-input="quick-name"]')?.focus(); return; }
+  const r = { id: "eigen:" + uid(), name, meal: state.quick.meal || "avond", minutes: 0, servings: state.household, tags: [],
+    ingredients: items.map(splitIngredient), steps: [], origin: "eigen", added: Date.now() };
+  storeRecipe(r);
+  addToPlan(r.id);
+  clearQuick();
+  save(); render();
+  toast("Op het voorlopige menu. Tik erop om de bereiding toe te voegen.");
+}
+
+async function quickClaude() {
+  const items = quickFilled();
+  if (!items.length) { toast("Schrijf eerst een paar ingrediënten op"); return; }
+  const name = (state.quick?.name || "").trim();
+  const meal = state.quick?.meal || "avond";
+  ui.quickBusy = true; ui.quickError = ""; render();
+  try {
+    const c = await recipeFromIngredients(state.apiKey, { ingredients: items.join(", "), meal, wish: name ? `Het gerecht heet "${name}".` : "", ...profile() });
+    const r = fromClaude(c, { meal, origin: "deal", ...(name ? { name } : {}) });
+    storeRecipe(r);
+    addToPlan(r.id);
+    clearQuick();
+    save();
+    toast(`${r.name} staat op het voorlopige menu`);
+  } catch (e) {
+    ui.quickError = apiError(e, "Dat lukte niet.");
+  }
+  ui.quickBusy = false;
+  render();
 }
 
 /* ---------- Receptenbank ---------- */
@@ -721,8 +803,8 @@ function aiCard(r) {
       ${log.length ? `<div class="ai-log">${log.slice(-6).map((m) => `<div class="ai-msg ${m.who}">${esc(m.text)}</div>`).join("")}</div>` : ""}
       ${ui.aiBusy ? `<p class="small muted"><span class="spinner"></span> Claude past het recept aan...</p>` : ""}
       <div class="ai-input">
-        ${SR() ? `<button type="button" class="btn mic-btn ${ui.listening ? "on" : ""}" data-action="ai-mic" data-id="${esc(r.id)}" aria-pressed="${ui.listening}" aria-label="${ui.listening ? "Stoppen met luisteren" : "Inspreken"}">${icon("mic")}</button>` : ""}
-        <textarea data-input="ai-text" rows="2" aria-label="Wat wil je veranderen?" placeholder="${ui.listening ? "Ik luister..." : "Wat wil je veranderen?"}">${esc(ui.aiText)}</textarea>
+        ${SR() ? `<button type="button" class="btn mic-btn ${ui.listening === "ai" ? "on" : ""}" data-action="ai-mic" data-id="${esc(r.id)}" aria-pressed="${ui.listening === "ai"}" aria-label="${ui.listening === "ai" ? "Stoppen met luisteren" : "Inspreken"}">${icon("mic")}</button>` : ""}
+        <textarea data-input="ai-text" rows="2" aria-label="Wat wil je veranderen?" placeholder="${ui.listening === "ai" ? "Ik luister..." : "Wat wil je veranderen?"}">${esc(ui.aiText)}</textarea>
         <button type="button" class="btn primary send-btn" data-action="ai-send" data-id="${esc(r.id)}" ${ui.aiBusy ? "disabled" : ""} aria-label="Versturen">${icon("send")}</button>
       </div>
       ${SR() ? "" : `<p class="small muted" style="margin:8px 0 0">Inspreken: tik in het tekstvak en gebruik de microfoon van je toetsenbord.</p>`}
@@ -970,19 +1052,21 @@ async function runAdd() {
 /* ---------- Aanpassen met Claude (typen of inspreken) ---------- */
 
 let recognition = null;
-function toggleMic(id) {
+// target "ai": een recept aanpassen; "pref": wensen in eigen woorden.
+function toggleMic(target, id) {
   const Rec = SR();
   if (!Rec) return;
   if (ui.listening) { recognition?.stop(); return; }
+  const key = target === "pref" ? "prefText" : "aiText";
   recognition = new Rec();
   recognition.lang = "nl-NL";
   recognition.interimResults = true;
   recognition.continuous = false;
-  ui.aiText = "";
+  ui[key] = "";
   recognition.onresult = (e) => {
-    ui.aiText = [...e.results].map((x) => x[0].transcript).join(" ").trim();
-    const ta = app.querySelector('[data-input="ai-text"]');
-    if (ta) ta.value = ui.aiText;
+    ui[key] = [...e.results].map((x) => x[0].transcript).join(" ").trim();
+    const ta = app.querySelector(`[data-input="${target === "pref" ? "pref-text" : "ai-text"}"]`);
+    if (ta) ta.value = ui[key];
   };
   recognition.onerror = (e) => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Geef Mulchelin toegang tot je microfoon, of typ wat je wilt.");
@@ -992,9 +1076,10 @@ function toggleMic(id) {
     ui.listening = false;
     recognition = null;
     render();
-    if (ui.aiText.trim()) aiSend(id); // net als praten tegen een assistent: meteen versturen
+    // Net als praten tegen een assistent: meteen versturen.
+    if (ui[key].trim()) { if (target === "pref") prefSend(); else aiSend(id); }
   };
-  try { recognition.start(); ui.listening = true; } catch { ui.listening = false; }
+  try { recognition.start(); ui.listening = target; } catch { ui.listening = false; }
   render();
 }
 
@@ -1057,8 +1142,8 @@ function saveRating(id, stars, note = "") {
   if (stars) state.taste = learnTaste(state.taste, r, stars);
 }
 
-// Een knipoog naar de bekende sterrengids.
-const STAR_LABEL = { 1: "Liever niet meer", 2: "Gaat wel", 3: "Lekker", 4: "Een omweg waard", 5: "Een reis waard" };
+// Wat elk aantal sterren betekent.
+const STAR_LABEL = { 1: "Liever niet meer", 2: "Gaat wel", 3: "Lekker", 4: "Heel lekker", 5: "Chef's kiss" };
 
 function ratePopup() {
   const x = ui.rate;
@@ -1119,6 +1204,69 @@ function learnedText() {
   return `${likes.length ? `<p class="small"><strong>Vaker:</strong> ${esc(likes.join(", "))}</p>` : ""}${less.length ? `<p class="small"><strong>Minder vaak:</strong> ${esc(less.join(", "))}</p>` : ""}`;
 }
 
+// Wensen in je eigen woorden: Claude haalt eruit wat er in de instellingen moet veranderen.
+function prefCard() {
+  const notes = state.notes || [];
+  return `
+    <div class="card tint-lavender pref-card">
+      <h3>${icon("sparkles", "inline")} Vertel het in je eigen woorden</h3>
+      <p class="small muted">Bijvoorbeeld: "We eten geen vlees meer, vis mag nog wel" of "Liever geen koriander, en doordeweeks binnen een half uur klaar". Claude past de instellingen hieronder daarop aan.</p>
+      ${state.apiKey ? `
+        <div class="ai-input">
+          ${SR() ? `<button type="button" class="btn mic-btn ${ui.listening === "pref" ? "on" : ""}" data-action="pref-mic" aria-pressed="${ui.listening === "pref"}" aria-label="${ui.listening === "pref" ? "Stoppen met luisteren" : "Inspreken"}">${icon("mic")}</button>` : ""}
+          <textarea data-input="pref-text" rows="2" aria-label="Jullie wensen" placeholder="${ui.listening === "pref" ? "Ik luister..." : "Wat willen jullie (niet) eten?"}">${esc(ui.prefText)}</textarea>
+          <button type="button" class="btn primary send-btn" data-action="pref-send" ${ui.prefBusy ? "disabled" : ""} aria-label="Verwerken">${icon("send")}</button>
+        </div>
+        ${ui.prefBusy ? `<p class="small muted"><span class="spinner"></span> Claude verwerkt jullie wensen...</p>` : ""}
+        ${ui.prefReply ? `<div class="ai-msg claude pref-reply">${esc(ui.prefReply)}</div>` : ""}`
+        : `<p class="small">Hiervoor is een API-sleutel nodig (zie hieronder).</p>`}
+      ${notes.length ? `
+        <h4 style="margin:14px 0 6px">Onthouden wensen</h4>
+        <div class="note-list">${notes.map((n, i) => `
+          <div class="note-item"><span>${esc(n)}</span><button type="button" class="btn small ghost icon-only" data-action="note-remove" data-id="${i}" aria-label="Wens weghalen">${icon("x")}</button></div>`).join("")}</div>` : ""}
+    </div>`;
+}
+
+async function prefSend() {
+  const sentence = ui.prefText.trim();
+  if (!sentence || ui.prefBusy) return;
+  ui.prefBusy = true; ui.prefReply = ""; render();
+  try {
+    const t = taste();
+    const current = {
+      diets: state.diets, avoid: state.avoid,
+      likes: [...new Set([...(t.base || []), ...Object.entries(t.tags || {}).filter(([, v]) => v >= 2).map(([k]) => k)])],
+      dislikes: Object.entries(t.tags || {}).filter(([, v]) => v <= -2).map(([k]) => k),
+      notes: state.notes || [],
+    };
+    const out = await parsePreferences(state.apiKey, { sentence, current });
+    const valid = (list, ok) => (list || []).filter((x) => ok.includes(x));
+    const diets = new Set(state.diets || []);
+    for (const d of valid(out.diets_remove, Object.keys(DIET_LABEL))) diets.delete(d);
+    for (const d of valid(out.diets_add, Object.keys(DIET_LABEL))) diets.add(d);
+    // Vegetarisch en pescotarisch sluiten elkaar uit: het nieuwste wint.
+    if (out.diets_add?.includes("pescotarisch")) { diets.delete("vega"); diets.delete("vegan"); }
+    if (out.diets_add?.includes("vega") || out.diets_add?.includes("vegan")) diets.delete("pescotarisch");
+    state.diets = [...diets];
+    const drop = new Set((out.avoid_remove || []).map(norm));
+    state.avoid = [...new Set([...(state.avoid || []).filter((a) => !drop.has(norm(a))), ...(out.avoid_add || []).map((a) => String(a).trim().toLowerCase()).filter(Boolean)])];
+    const tt = { ...t, tags: { ...(t.tags || {}) }, base: [...(t.base || [])] };
+    for (const k of valid(out.likes_add, TAG_IDS)) { if (!tt.base.includes(k)) tt.base.push(k); tt.tags[k] = Math.max(tt.tags[k] || 0, 2); }
+    for (const k of valid(out.likes_remove, TAG_IDS)) { tt.base = tt.base.filter((x) => x !== k); tt.tags[k] = Math.min(tt.tags[k] || 0, 0); }
+    for (const k of valid(out.dislikes_add, TAG_IDS)) { tt.base = tt.base.filter((x) => x !== k); tt.tags[k] = Math.min(tt.tags[k] || 0, -3); }
+    state.taste = tt;
+    if (out.note?.trim()) state.notes = [...(state.notes || []), out.note.trim().slice(0, 200)].slice(-12);
+    state.deck = null; // de waaier opnieuw schudden met de nieuwe wensen
+    ui.prefText = "";
+    ui.prefReply = out.reply || "Verwerkt.";
+    save();
+  } catch (e) {
+    ui.prefReply = apiError(e, "Dat lukte niet.");
+  }
+  ui.prefBusy = false;
+  render();
+}
+
 function sharingCard() {
   let body;
   if (!syncConfigured) body = `<p class="small muted">Samen gebruiken is niet ingesteld. Alles staat alleen op dit apparaat.</p>`;
@@ -1154,6 +1302,7 @@ function renderSettings() {
       <h3>Huishouden</h3>
       <div class="toggle-row"><span>Standaard aantal personen</span>${personsCtl("household", "household", state.household)}</div>
     </div>
+    ${prefCard()}
     <div class="card">
       <h3>Voedingswensen</h3>
       ${dietChips()}
@@ -1248,7 +1397,8 @@ function renderWelcome() {
     </div>
     <div class="card"><h3>Voedingswensen</h3>${dietChips()}</div>
     <div class="card"><h3>Wat vinden jullie lekker?</h3>${tasteChips()}</div>
-    <div class="card"><h3>Dit eten we liever niet</h3>${avoidEditor()}</div>
+    <div class="card"><h3>Dit eten we liever niet</h3>${avoidEditor()}
+      <p class="small muted" style="margin:10px 0 0">Later kun je bij Instellingen ook in je eigen woorden vertellen wat jullie wel of niet willen.</p></div>
     ${sharingCard()}
     ${bottomBar(`<button type="button" class="btn primary" data-action="welcome-done">Beginnen</button>`)}`;
 }
@@ -1288,7 +1438,7 @@ function render() {
   recipeMemo = null;
   for (const f of app.querySelectorAll("[data-fan]")) ui.fanScroll[f.dataset.fan] = f.scrollLeft;
   document.documentElement.dataset.theme = state.theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "zw" ? "#ffffff" : "#fbf7f2");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "zw" ? "#ffffff" : "#f8f3ed");
   let html;
   let color = STEP_COLOR[state.tab] || "gerechten";
   if (!state.onboarded) { html = renderWelcome(); color = "start"; }
@@ -1505,7 +1655,13 @@ document.addEventListener("click", async (ev) => {
     }
     case "ai-advice": { const r = recipeById(id); if (r?.advice) aiSend(id, r.advice); return; }
     case "ai-send": aiSend(id); return;
-    case "ai-mic": toggleMic(id); return;
+    case "ai-mic": toggleMic("ai", id); return;
+    case "pref-mic": toggleMic("pref"); return;
+    case "pref-send": prefSend(); return;
+    case "note-remove": state.notes = (state.notes || []).filter((_, i) => i !== Number(id)); break;
+    case "quick-meal": state.quick = { ...(state.quick || {}), meal: id }; break;
+    case "quick-save": quickSave(); return;
+    case "quick-claude": quickClaude(); return;
     case "ai-undo": undoAi(); break;
 
     // Wijzigen
@@ -1641,6 +1797,24 @@ document.addEventListener("input", (ev) => {
       break;
     }
     case "ai-text": ui.aiText = t.value; break;
+    case "pref-text": ui.prefText = t.value; break;
+    case "quick-name": state.quick = { ...(state.quick || {}), name: t.value }; localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); break;
+    case "quick-ing": {
+      const n = Number(t.dataset.id);
+      const items = quickItems();
+      items[n] = t.value;
+      state.quick = { ...(state.quick || {}), items };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // Iets getypt in de laatste regel: er komt meteen een nieuwe lege regel bij.
+      if (n === items.length - 1 && t.value.trim()) {
+        const pos = t.selectionStart;
+        render();
+        const again = app.querySelector(`[data-input="quick-ing"][data-id="${n}"]`);
+        again?.focus();
+        try { again?.setSelectionRange(pos, pos); } catch { /* geen cursor */ }
+      }
+      break;
+    }
     case "rate-note": if (ui.rate) ui.rate.note = t.value; break;
     case "add-url": ui.addUrl = t.value; break;
     case "add-text": ui.addText = t.value; break;
@@ -1662,6 +1836,14 @@ document.addEventListener("keydown", (ev) => {
   if (kind === "avoid-new") { ev.preventDefault(); app.querySelector('[data-action="avoid-add"]')?.click(); }
   if (kind === "ai-text" && !ev.shiftKey) { ev.preventDefault(); app.querySelector('[data-action="ai-send"]')?.click(); }
   if (kind === "add-url") { ev.preventDefault(); app.querySelector('[data-action="add-run"]')?.click(); }
+  if (kind === "pref-text" && !ev.shiftKey) { ev.preventDefault(); app.querySelector('[data-action="pref-send"]')?.click(); }
+  if (kind === "quick-ing" || kind === "quick-name") {
+    // Enter: naar de volgende regel.
+    ev.preventDefault();
+    const next = kind === "quick-name" ? app.querySelector('[data-input="quick-ing"][data-id="0"]')
+      : app.querySelector(`[data-input="quick-ing"][data-id="${Number(ev.target.dataset.id) + 1}"]`);
+    next?.focus();
+  }
 });
 
 document.addEventListener("focusout", () => { if (ui.deferRender) setTimeout(() => { if (ui.deferRender) render(); }, 0); });

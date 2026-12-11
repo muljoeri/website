@@ -86,13 +86,14 @@ const FORMAT_TEXT =
   "Schrijf alles in het Nederlands. Hoeveelheden in gram, milliliter, stuks of lepels (reken cups en ounces om). " +
   "Laat water, zout en peper weg. Kies tags die echt bij het gerecht passen (vis, kip, vlees of vega altijd invullen).";
 
-function profileText({ household = 2, diets = [], likes = [], dislikes = [], avoidIngredients = [] } = {}) {
+function profileText({ household = 2, diets = [], likes = [], dislikes = [], avoidIngredients = [], notes = [] } = {}) {
   return [
     `Huishouden: ${household} personen.`,
     diets.length ? `Voedingswensen: ${diets.join(", ")}. Alles moet daarbij passen.` : "",
     likes.length ? `Ze houden van: ${likes.join(", ")}.` : "",
     dislikes.length ? `Minder enthousiast over: ${dislikes.join(", ")}.` : "",
     avoidIngredients.length ? `Gebruik deze ingrediënten niet: ${avoidIngredients.join(", ")}.` : "",
+    notes.length ? `Andere wensen van het huishouden: ${notes.join("; ")}.` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -314,4 +315,50 @@ export function fileToJpegBase64(file, maxSide = 1568) {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Kon de foto niet lezen")); };
     img.src = url;
   });
+}
+
+/* ---------- Voedingswensen in je eigen woorden ---------- */
+
+export const DIET_IDS = ["vega", "vegan", "pescotarisch", "glutenvrij", "lactosevrij", "varkensvrij"];
+const TAGS = { type: "array", items: { type: "string", enum: TAG_IDS } };
+const PREFS = {
+  type: "object",
+  properties: {
+    diets_add: { type: "array", items: { type: "string", enum: DIET_IDS } },
+    diets_remove: { type: "array", items: { type: "string", enum: DIET_IDS } },
+    avoid_add: { type: "array", items: { type: "string" }, description: "ingrediënten die ze niet willen, kort en in kleine letters (bijv. 'champignons')" },
+    avoid_remove: { type: "array", items: { type: "string" }, description: "ingrediënten uit de huidige lijst die ze nu wel weer willen, precies zoals ze in die lijst staan" },
+    likes_add: TAGS,
+    likes_remove: TAGS,
+    dislikes_add: TAGS,
+    note: { type: "string", description: "wat niet in de velden hierboven past, als één korte zin om te onthouden (bijv. 'Doordeweeks binnen 30 minuten klaar'); anders lege string" },
+    reply: { type: "string", description: "één of twee korte zinnen in het Nederlands: wat je hebt aangepast" },
+  },
+  required: ["diets_add", "diets_remove", "avoid_add", "avoid_remove", "likes_add", "likes_remove", "dislikes_add", "note", "reply"],
+  additionalProperties: false,
+};
+
+// "We eten sinds kort geen vlees meer, maar vis mag nog wel. En liever geen koriander."
+// geeft: pescotarisch erbij, koriander bij "liever niet", enzovoort.
+export async function parsePreferences(apiKey, { sentence, current }) {
+  const c = await client(apiKey);
+  const response = await send(c, {
+    model: MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "low", format: { type: "json_schema", schema: PREFS } },
+    messages: [{
+      role: "user",
+      content:
+        "Een huishouden beschrijft in eigen woorden (vaak ingesproken) wat ze wel of niet willen eten. Zet dat om in wijzigingen " +
+        "van hun instellingen in de receptenapp. Verander alleen wat ze echt zeggen.\n" +
+        "- diets: vega (geen vlees, kip of vis), vegan, pescotarisch (geen vlees of kip, wel vis), glutenvrij, lactosevrij, " +
+        "varkensvrij.\n- avoid: losse ingrediënten die ze niet willen.\n- likes/dislikes: keukens of kenmerken waar ze meer of " +
+        "minder van willen.\n- note: de rest, als korte zin om bij het voorstellen van recepten rekening mee te houden.\n" +
+        "Huidige instellingen: " + JSON.stringify(current) + "\n\nWat ze zeggen: " + sentence,
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Claude kon dit niet verwerken.");
+  const out = lastJson(response);
+  if (!out) throw new Error("Geen bruikbaar antwoord ontvangen.");
+  return out;
 }
