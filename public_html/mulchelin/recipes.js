@@ -23,17 +23,16 @@ export const TASTE_LABEL = Object.fromEntries(TASTES);
 export const TAG_IDS = TASTES.map(([k]) => k);
 
 // Receptensites waar Claude echte recepten zoekt (met een eigen API-sleutel).
+// Alleen sites die Claude mag openen (sommige sites blokkeren dat; die staan er niet in).
 export const RECIPE_SITES = [
   { id: "allerhande", name: "Allerhande", domain: "ah.nl" },
   { id: "picnic", name: "Picnic", domain: "picnic.app" },
   { id: "greenkitchen", name: "Green Kitchen Stories", domain: "greenkitchenstories.com" },
   { id: "ottolenghi", name: "Ottolenghi", domain: "ottolenghi.co.uk" },
-  { id: "guardian", name: "The Guardian", domain: "theguardian.com" },
   { id: "lekkerensimpel", name: "Lekker en Simpel", domain: "lekkerensimpel.com" },
   { id: "paulines", name: "Uit Paulines Keuken", domain: "uitpaulineskeuken.nl" },
   { id: "leukerecepten", name: "Leuke Recepten", domain: "leukerecepten.nl" },
   { id: "jamie", name: "Jamie Oliver", domain: "jamieoliver.com" },
-  { id: "bbc", name: "BBC Good Food", domain: "bbcgoodfood.com" },
 ];
 export const DEFAULT_SITES = ["allerhande", "lekkerensimpel", "greenkitchen"];
 
@@ -43,7 +42,6 @@ export const SIMILAR_SITES = [
   { name: "24Kitchen", domain: "24kitchen.nl" },
   { name: "Smulweb", domain: "smulweb.nl" },
   { name: "Eef Kookt Zo", domain: "eefkooktzo.nl" },
-  { name: "Culy", domain: "culy.nl" },
   { name: "Miljuschka", domain: "miljuschka.nl" },
   { name: "Francesca Kookt", domain: "francescakookt.nl" },
   { name: "Keukenliefde", domain: "keukenliefde.nl" },

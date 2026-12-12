@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "8";
+const APP_VERSION = "9";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -298,7 +298,17 @@ function toast(msg, undo = null) {
 }
 
 const taste = () => ({ ...emptyTaste(), ...(state.taste || {}) });
-const apiError = (e, fallback) => (e?.status === 401 ? "De API-sleutel klopt niet. Controleer hem bij Instellingen." : e?.message || fallback);
+// Een nette melding in plaats van de ruwe tekst van de API (zonder request-id en foutcodes).
+function apiError(e, fallback) {
+  if (e?.status === 401) return "De API-sleutel klopt niet. Controleer hem bij Instellingen.";
+  if (e?.status === 429) return "Claude heeft het even te druk. Probeer het over een minuut nog eens.";
+  if (e?.status >= 500) return "Claude is nu even niet bereikbaar. Probeer het straks nog eens.";
+  if (e?.status) {
+    const msg = String(e.message || "").replace(/^\d{3}\s*/, "").replace(/\s*\(request_id[\s\S]*$/, "").replace(/\s*Read more:[\s\S]*$/, "").trim();
+    return `Claude gaf een foutmelding${msg ? `: ${msg.slice(0, 160)}` : ""}. Probeer het nog eens.`;
+  }
+  return e?.message || fallback;
+}
 
 // Haalt een link uit een veld of uit geplakte tekst ("Bekijk dit recept: https://...").
 function findUrl(s) {

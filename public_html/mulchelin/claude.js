@@ -252,14 +252,39 @@ function urlsIn(blocks) {
   return seen;
 }
 
+// Sommige sites weigeren Claude. De API weigert dan de hele vraag en noemt die sites; die slaan we
+// voortaan over (onthouden op dit apparaat) en we proberen het meteen opnieuw zonder.
+const BLOCKED_KEY = "mulchelin-geweigerde-sites";
+const blockedDomains = () => { try { return JSON.parse(localStorage.getItem(BLOCKED_KEY)) || []; } catch { return []; } };
+const usable = (domains) => domains.filter((d) => !blockedDomains().includes(d));
+function refusedDomains(e) {
+  const m = String(e?.message || "").match(/not accessible to our user agent:\s*\[([^\]]*)\]/i);
+  return m ? [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1].toLowerCase()) : [];
+}
+async function withDomains(domains, call) {
+  let list = usable(domains);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!list.length) throw new Error("Geen van de receptensites is nu te doorzoeken. Kies andere sites bij Instellingen.");
+    try {
+      return await call(list);
+    } catch (e) {
+      const refused = refusedDomains(e);
+      if (!refused.length) throw e;
+      localStorage.setItem(BLOCKED_KEY, JSON.stringify([...new Set([...blockedDomains(), ...refused])]));
+      list = list.filter((d) => !refused.includes(d));
+    }
+  }
+  throw new Error("Het zoeken lukte niet. Probeer het nog eens.");
+}
+
 // Wacht niet langer dan ms; een trage pagina wordt dan overgeslagen.
 const within = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("te traag")), ms))]);
 
 async function readRecipePage(c, url, domains) {
-  const response = await runWithTools(c, {
+  const response = await withDomains(domains, (allowed) => runWithTools(c, {
     model: SEARCH_MODEL,
     max_tokens: 6000,
-    tools: [{ type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: 1 }],
+    tools: [{ type: "web_fetch_20260318", name: "web_fetch", allowed_domains: allowed, max_uses: 1 }],
     output_config: { effort: "low", format: { type: "json_schema", schema: EXTRACT } },
     messages: [{
       role: "user",
@@ -268,7 +293,7 @@ async function readRecipePage(c, url, domains) {
         "geen recept op, geef dan een lege lijst ingrediënten terug. Vat de bereiding samen in eigen woorden. " + FORMAT_TEXT +
         "\nBeoordeel of het past bij deze huisregel:\n" + HOUSE_RULE,
     }],
-  }, 3);
+  }, 3));
   const r = lastJson(response);
   return r?.ingredients?.length ? r : null; // past het niet helemaal, dan komt het erin met een advies
 }
@@ -280,10 +305,11 @@ export async function findOnlineRecipes(apiKey, { meal, count = 6, sites = [], e
   if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
   const list = (xs) => xs.map((x) => `${x.name} (${x.domain})`).join(", ");
   const c = await client(apiKey);
-  const search = await runWithTools(c, {
+  let searched = domains;
+  const search = await withDomains(domains, (allowed) => { searched = allowed; return runWithTools(c, {
     model: SEARCH_MODEL,
     max_tokens: 5000,
-    tools: [{ type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 4 }],
+    tools: [{ type: "web_search_20260318", name: "web_search", allowed_domains: allowed, max_uses: 4 }],
     output_config: { effort: "low", format: { type: "json_schema", schema: CANDIDATES } },
     messages: [{
       role: "user",
@@ -296,7 +322,7 @@ export async function findOnlineRecipes(apiKey, { meal, count = 6, sites = [], e
         "Kies recepten die bij de huisregel passen, of met een kleine aanpassing:\n" + HOUSE_RULE + "\n" + profileText(profile) + "\n" +
         (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.` : ""),
     }],
-  }, 3);
+  }, 3); });
   if (search.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten zoeken.");
   const seen = urlsIn(search.allContent);
   const known = new Set(avoid.map((x) => x.toLowerCase()));
@@ -308,7 +334,7 @@ export async function findOnlineRecipes(apiKey, { meal, count = 6, sites = [], e
     if (picks.length >= count) break;
   }
   if (!picks.length) return [];
-  const read = await Promise.allSettled(picks.map((cand) => within(readRecipePage(c, cand.url, domains), 75000)));
+  const read = await Promise.allSettled(picks.map((cand) => within(readRecipePage(c, cand.url, usable(searched)), 75000)));
   const found = read.map((x, i) => (x.status === "fulfilled" && x.value ? { ...x.value, url: picks[i].url, source: picks[i].source } : null)).filter(Boolean);
   // Wat helemaal past eerst; de rest met een advies erachter.
   return [...found.filter((r) => r.fits_house_rule), ...found.filter((r) => !r.fits_house_rule)];
