@@ -185,3 +185,45 @@ export function inviteLink() {
 
 // Firestore accepteert geen undefined; JSON-kopie haalt die weg.
 function clean(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+/* ---------- Foto's van gerechten: elk in een eigen document onder het huishouden ---------- */
+// Zo telt een foto niet mee voor de grens van 1 MB van het huishouden zelf.
+// Nodig in de Firestore-regels: households/{id}/photos/{photoId} (zie firestore.rules in deze map).
+
+export const photoSync = { error: "" };
+
+const photoDoc = (id) => fs.doc(db, "households", householdId, "photos", id);
+
+// Het huishouden waar foto's nu naartoe gaan, of null (niet ingelogd, of nog geen huishouden).
+export const photoHousehold = () => (db && householdId && syncState.user ? householdId : null);
+
+export async function putPhotoDoc(id, src) {
+  const hid = photoHousehold();
+  if (!hid) return null;
+  try {
+    await fs.setDoc(photoDoc(id), { src, by: syncState.user.uid, at: Date.now() });
+    if (photoSync.error) { photoSync.error = ""; emit(); }
+    return hid;
+  } catch (e) {
+    photoSync.error = String(e?.code || "").includes("permission-denied")
+      ? "Foto's worden nog niet gedeeld: zet de nieuwe Firestore-regels in de Firebase-console (zie LEESMIJ)."
+      : foutmelding(e);
+    emit();
+    return null;
+  }
+}
+
+export async function getPhotoDoc(id) {
+  if (!photoHousehold()) return null;
+  try {
+    const snap = await fs.getDoc(photoDoc(id));
+    return snap.exists() ? String(snap.data().src || "") : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deletePhotoDoc(id) {
+  if (!photoHousehold()) return;
+  try { await fs.deleteDoc(photoDoc(id)); } catch { /* later nog eens */ }
+}

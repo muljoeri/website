@@ -63,9 +63,12 @@ kun je ook later nog onderaan terugzetten.
 **Foto uit een kookboek.** Maak een foto van de bladzijde (of van twee bladzijden: tekst en foto). Claude
 leest het recept en zet het beknopt in het format van de app: korte ingrediënten in gram, milliliter of
 stuks, en hoogstens zes korte stappen, zonder inleiding of tips. Staat er een foto van het gerecht op,
-dan snijdt de app die uit als klein plaatje voor het recept. Je ziet alles eerst in het bewerkscherm; daar
-kun je de foto ook weghalen. De plaatjes zijn klein gehouden, omdat alle eigen recepten samen in één
-gedeeld document staan; past er geen foto meer bij, dan zegt de app dat.
+dan snijdt de app die uit en gebruikt hem als foto bij het recept. Je ziet alles eerst in het bewerkscherm;
+daar kun je de foto ook weghalen. Zulke foto's staan op je telefoon en, als jullie Mulchelin delen, ook in
+het gedeelde huishouden: je partner ziet ze dan ook. Daarvoor is één keer een nieuwe Firestore-regel
+nodig (zie *Firebase-regels* hieronder); zonder die regel blijven de foto's op je eigen telefoon en
+meldt *Instellingen* dat ze nog niet gedeeld worden. Zodra de regel er staat, worden ze alsnog gedeeld.
+Een reservekopie (Instellingen) bevat de recepten, maar niet deze foto's.
 
 Bij elk recept:
 
@@ -112,7 +115,8 @@ dan in het tekstvak en gebruik de microfoon van je toetsenbord.
   (`learnTaste`, `rankRecipes`).
 - `claude.js`: de vragen aan Claude.
 - `sync.js`, `firebase-config.js`: samen gebruiken via Firebase.
-- `photos.js`, `icons.js`: foto's bij recepten en de icoontjes.
+- `firestore.rules`: de beveiligingsregels voor Firebase (zie hieronder).
+- `photos.js`, `icons.js`: foto's bij recepten (ook de eigen foto's uit een kookboek) en de icoontjes.
 - `icon.svg` en de PNG's: het app-icoon (een schuine "mul" boven een koekenpan, met een okergele ster, op brique). Gemaakt van `icon.svg`; de
   `icon-maskable-512.png` heeft extra ruimte rondom voor Android.
 - `oude-namen.js`: productnamen van de oude apps, alleen nodig om oude eigen recepten over te nemen.
@@ -130,6 +134,21 @@ In het gedeelde huishouden (Firebase, hetzelfde project als de oude apps) heten 
 `mc_plan` en `mc_sites`. Zo blijven de velden van de oude apps ongemoeid. Een huishouden zonder
 `mc_`-velden wordt bij de eerste keer op dezelfde manier overgenomen. Wie al samen een lijst deelde in
 de oude app, hoeft dus alleen in Mulchelin opnieuw in te loggen met Google.
+
+Eigen foto's van gerechten staan niet in die velden (dan zou het huishouden te groot worden; Firestore
+staat 1 MB per document toe). Elke foto is een eigen document: `households/{id}/photos/{fotonummer}`, met
+`src` (een webp- of jpeg-plaatje), `by` en `at`. Een recept bewaart alleen het nummer: `image: { photo }`.
+Op het apparaat staan de foto's in IndexedDB (`mulchelin-fotos`). Een foto die in geen enkel recept meer
+staat, ruimt de app na een dag op, maar alleen als zeker is welke recepten er zijn (het gedeelde
+huishouden is binnen, of er wordt niet gedeeld).
+
+## Firebase-regels
+
+Voor gedeelde foto's moeten de Firestore-regels één keer worden bijgewerkt. Open de Firebase-console,
+ga naar *Firestore Database > Regels*, vervang de tekst door die van `firestore.rules` uit deze map en
+kies *Publiceren*. Het is dezelfde tekst als de regels van de boodschappen-app, met alleen het stukje
+`photos` erbij: alleen leden van het huishouden mogen foto's lezen, opslaan of weghalen, en alleen
+plaatjes tot 1 MB. De oude apps merken er niets van.
 
 `APP_VERSION` in `app.js` en `CACHE` in `sw.js` gelijk houden. De service worker ruimt alleen zijn eigen
 caches op (`mulchelin-...`).

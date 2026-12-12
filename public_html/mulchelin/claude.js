@@ -391,9 +391,9 @@ export function fileToJpegBase64(file, maxSide = 1568) {
   });
 }
 
-// Snijd de foto van het gerecht uit (box in procenten) tot een klein plaatje, dat met het recept mee kan.
-// Klein houden: alle eigen recepten staan samen in één gedeeld document.
-export function cropThumb(dataUrl, box, maxSide = 420) {
+// Snijd de foto van het gerecht uit (box in procenten). Elk plaatje komt in een eigen document (grens 1 MB),
+// dus scherp genoeg voor de grote foto bovenaan een recept.
+export function cropThumb(dataUrl, box, maxSide = 800) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -415,8 +415,8 @@ export function cropThumb(dataUrl, box, maxSide = 420) {
         const webp = canvas.toDataURL("image/webp", q);
         return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", q);
       };
-      let out = encode(maxSide, 0.7);
-      if (out.length > 45000) out = encode(320, 0.6);
+      let out = encode(maxSide, 0.75);
+      if (out.length > 500000) out = encode(600, 0.65);
       resolve(out);
     };
     img.onerror = () => reject(new Error("Kon de foto niet lezen"));
