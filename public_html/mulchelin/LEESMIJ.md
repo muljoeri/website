@@ -58,7 +58,16 @@ favorieten en de best beoordeelde bovenaan. Zoeken kan op naam of ingrediënt. F
 bedacht door Claude, foto uit een kookboek, of de website waar het vandaan komt). Een menu toont alleen wat
 er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. De prullenbak vraagt niets:
 het recept is meteen weg, en een paar seconden lang staat onderin *Herstel*. Een basisrecept van Mulchelin
-kun je ook later nog onderaan terugzetten. Bij elk recept:
+kun je ook later nog onderaan terugzetten.
+
+**Foto uit een kookboek.** Maak een foto van de bladzijde (of van twee bladzijden: tekst en foto). Claude
+leest het recept en zet het beknopt in het format van de app: korte ingrediënten in gram, milliliter of
+stuks, en hoogstens zes korte stappen, zonder inleiding of tips. Staat er een foto van het gerecht op,
+dan snijdt de app die uit als klein plaatje voor het recept. Je ziet alles eerst in het bewerkscherm; daar
+kun je de foto ook weghalen. De plaatjes zijn klein gehouden, omdat alle eigen recepten samen in één
+gedeeld document staan; past er geen foto meer bij, dan zegt de app dat.
+
+Bij elk recept:
 
 - ingrediënten voor het aantal personen dat je kiest;
 - **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er

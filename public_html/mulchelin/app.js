@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES, SIMILAR_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
+import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, cropThumb, parsePreferences, nameDish } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "9";
+const APP_VERSION = "10";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -1017,6 +1017,9 @@ function renderEdit() {
     <div class="card tint-butter">
       <h2>${d.isNew ? "Nieuw recept" : "Recept wijzigen"}</h2>
       ${d.isNew ? "" : `<p class="small muted">Wat je hier verandert, blijft zo: ook in de waaier, bij Voorlopig en bij Koken.</p>`}
+      ${d.image?.src ? `<div class="draft-photo">${photoBox({ ...d, id: "draft" }, "thumb")}
+        <span class="small muted">${/^data:/.test(d.image.src) ? "Foto van het gerecht" : "Foto van de website"}</span>
+        <button type="button" class="btn small ghost" data-action="draft-photo-remove" aria-label="Foto weghalen">${icon("x", "inline")} Weghalen</button></div>` : ""}
       <label class="field-label" for="d-name">Naam</label>
       <input id="d-name" type="text" data-input="draft-name" placeholder="Bijv. Ovenschotel met kip en broccoli" value="${esc(d.name)}">
       <div class="spacer"></div>
@@ -1071,6 +1074,23 @@ function saveDraft() {
 }
 
 /* ---------- Toevoegen: link, eigen gerecht, foto ---------- */
+
+// Foto's van gerechten (uit een kookboek) gaan als klein plaatje mee in het recept. Alle eigen recepten staan samen
+// in één gedeeld document met een grens van 1 MB: boven dit totaal komt er geen nieuwe foto meer bij.
+const PHOTO_BUDGET = 550000;
+const photoBytes = () => [...state.recipes, ...Object.values(state.edits || {})]
+  .reduce((n, r) => n + (/^data:/.test(r?.image?.src || "") ? r.image.src.length : 0), 0);
+
+async function addDishPhoto(r, box) {
+  const n = Number(box?.photo) || 0;
+  const source = ui.photos[n - 1];
+  if (!source) return;
+  try {
+    const src = await cropThumb(source.dataUrl, box);
+    if (photoBytes() + src.length > PHOTO_BUDGET) { ui.photoFull = true; return; }
+    r.image = { src };
+  } catch { /* geen bruikbare uitsnede: dan het gewone plaatje */ }
+}
 
 const MAX_PHOTOS = 4;
 function renderAdd() {
@@ -1158,11 +1178,13 @@ async function runAdd() {
         ...(url ? { url, source: sourceName(url) } : {}),
         ...(c.fits_house_rule === false && c.advice ? { advice: String(c.advice).slice(0, 300) } : {}),
       });
+      if (k === "foto") await addDishPhoto(r, c.dish_photo);
     }
     ui.draft = draftFrom({ ...r, isNew: true });
     ui.view = "edit";
     ui.photos = []; ui.addUrl = ""; ui.addText = ""; ui.dealText = ""; ui.dealWish = "";
-    toast("Klaar. Kijk het even na en sla het op.");
+    toast(ui.photoFull ? "Klaar. De foto past er niet meer bij: haal bij een paar recepten de foto weg." : "Klaar. Kijk het even na en sla het op.");
+    ui.photoFull = false;
   } catch (e) {
     ui.addError = apiError(e, "Dat lukte niet.");
   }
@@ -1889,6 +1911,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "draft-ing-remove": ui.draft.ingredients.splice(Number(id), 1); break;
+    case "draft-photo-remove": ui.draft.image = null; break;
     case "draft-save": {
       const saved = saveDraft();
       if (!saved) return;
