@@ -27,7 +27,9 @@ passen, of met een ingrediënt dat jullie liever niet eten, komen er niet in. Aa
 model) doet een paar zoekopdrachten en kiest zes receptpagina's die bij de huisregel en jullie wensen lijken
 te passen. Het begint op de gekozen receptensites; staat *Ook zoeken op vergelijkbare sites* aan (bij
 Instellingen, standaard aan), dan zoekt het ook op de andere sites uit de lijst en op sites als Jumbo,
-24Kitchen, Smulweb, Eef Kookt Zo, Culy, Miljuschka en Dagelijkse kost. De zes pagina's worden tegelijk
+24Kitchen, Smulweb, Eef Kookt Zo, Miljuschka en Dagelijkse kost. Sommige sites weigeren Claude (zoals BBC Good
+Food, The Guardian en Culy); die staan niet in de lijst. Weigert een site het later alsnog, dan slaat de app
+die voortaan over en zoekt meteen verder zonder. De zes pagina's worden tegelijk
 geopend en uitgelezen. Wat helemaal past, komt vooraan in de waaier; een recept dat met een kleine
 aanpassing past, komt erachter met een advies (*Laat Claude het zo aanpassen*). Een pagina die te lang duurt,
 wordt overgeslagen.
