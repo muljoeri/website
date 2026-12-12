@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
+import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -251,6 +251,7 @@ const ui = {
   photos: [],
   recFilter: "alle",  // alle | fav
   recMeal: "alle",
+  openIng: new Set(),  // plan-items waarvan de ingrediënten zijn uitgeklapt
   recCuisine: "alle", // keuken (italiaans, aziatisch, ...)
   recOrigin: "alle",  // herkomst: std | eigen | claude | foto | link | site:<naam>
   recSearch: "",
@@ -488,7 +489,7 @@ function fanBlock(meal) {
         <h3>${icon(MEAL_ICON[meal])} ${MEAL_LABEL[meal]}</h3>
         ${n ? `<span class="badge good">${n} gekozen</span>` : ""}
       </div>
-      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> ${busy === "online" ? "Claude zoekt echte recepten..." : "Claude bedenkt nieuwe gerechten..."}</p>` : ""}
+      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(chosenSites().map((x) => x.name).join(", "))}...</p>` : ""}
       ${ui.mealError[meal] ? `<p class="small bad search-note">${esc(ui.mealError[meal])}</p>` : ""}
       <div class="fan" data-fan="${meal}">
         ${ids.map((id) => dishCard(recipeById(id))).join("")}
@@ -496,10 +497,9 @@ function fanBlock(meal) {
           <div class="popup-icon">${icon("refresh-cw")}</div>
           <p class="small">Zit er niets lekkers bij?</p>
           <button type="button" class="btn small block" data-action="deck-more" data-id="${meal}">Andere gerechten</button>
-          ${state.apiKey ? `
-            <button type="button" class="btn small block primary" data-action="deck-claude" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("sparkles", "inline")} Nieuwe ideeën</button>
-            ${chosenSites().length ? `<button type="button" class="btn small block" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("book-open", "inline")} Echte recepten zoeken</button>` : ""}`
-            : `<p class="small muted">Met een API-sleutel (Instellingen) bedenkt Claude er nieuwe gerechten bij.</p>`}
+          ${!state.apiKey ? `<p class="small muted">Met een API-sleutel (Instellingen) zoekt Claude er echte recepten bij.</p>`
+            : chosenSites().length ? `<button type="button" class="btn small block primary" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("search", "inline")} Recepten zoeken op internet</button>`
+            : `<button type="button" class="btn small block" data-action="open-settings">Kies receptensites om te zoeken</button>`}
         </article>
       </div>
     </section>`;
@@ -568,19 +568,16 @@ function centerDish(card) {
   fan.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - fan.clientWidth / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-// Nieuwe gerechten van Claude (bedacht of echt gevonden) vooraan in de waaier.
-async function moreFromClaude(meal, kind) {
+// Echte recepten van de gekozen sites, vooraan in de waaier.
+const ONLINE_COUNT = 4;
+async function moreFromClaude(meal) {
   if (ui.busyMeal[meal]) return;
-  ui.busyMeal[meal] = kind; ui.mealError[meal] = ""; render();
+  ui.busyMeal[meal] = "online"; ui.mealError[meal] = ""; render();
   try {
     const avoid = allRecipes().filter((r) => r.meal === meal).map((r) => r.name).slice(0, 60);
-    const found = kind === "online"
-      ? await findOnlineRecipes(state.apiKey, { meal, count: 3, sites: chosenSites(), avoid, ...profile() })
-      : await suggestRecipes(state.apiKey, { meal, count: 4, avoid, ...profile() });
-    const added = found.map((c) => fromClaude(c, kind === "online"
-      ? { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60) }
-      : { meal, origin: "claude" }));
-    if (!added.length) throw new Error(kind === "online" ? "Er zijn nu geen passende recepten gevonden. Probeer het nog eens." : "Claude gaf geen gerechten terug.");
+    const found = await findOnlineRecipes(state.apiKey, { meal, count: ONLINE_COUNT, sites: chosenSites(), avoid, ...profile() });
+    const added = found.map((c) => fromClaude(c, { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60) }));
+    if (!added.length) throw new Error("Er zijn nu geen passende recepten gevonden. Probeer het nog eens.");
     for (const r of added) storeRecipe(r);
     ensureDeck();
     state.deck[meal] = [...added.map((r) => r.id), ...state.deck[meal].filter((id) => !added.some((r) => r.id === id))];
@@ -618,6 +615,7 @@ function planRow(p, mode) {
         </div>
         <button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} weghalen">${icon("x")}</button>
       </div>
+      ${ingredientsFold(p, r)}
       <div class="plan-ctl">
         ${personsCtl("plan", p.key, p.persons || state.household)}
         ${mode === "voorlopig"
@@ -625,6 +623,18 @@ function planRow(p, mode) {
           : `<button type="button" class="cooked-btn" data-action="plan-cooked" data-id="${esc(p.key)}" aria-label="${esc(r.name)} is gekookt">${PAN}<span>Gekookt!</span></button>`}
       </div>
     </div>`;
+}
+
+// Uitklapbare ingrediëntenlijst, omgerekend naar het aantal personen van dit gerecht (om te bestellen).
+function ingredientsFold(p, r) {
+  const open = ui.openIng.has(p.key);
+  const persons = p.persons || state.household;
+  const factor = persons / (r.servings || persons);
+  return `
+    <button type="button" class="ing-fold ${open ? "open" : ""}" data-action="ing-fold" data-id="${esc(p.key)}" aria-expanded="${open}">
+      ${icon("shopping-basket", "inline")} Ingrediënten (${r.ingredients.length}) <span class="fold-arrow" aria-hidden="true"></span></button>
+    ${open ? `<ul class="ing-list fold-list">${r.ingredients.map((i) => `<li>${esc(ingredientText(i, factor))}</li>`).join("")}</ul>
+      <p class="small muted fold-note">Voor ${persons} ${persons === 1 ? "persoon" : "personen"}${Math.abs(factor - 1) > 0.01 ? ` (recept is voor ${r.servings})` : ""}.</p>` : ""}`;
 }
 
 function starButtons(action, id, current = 0, big = false) {
@@ -661,11 +671,17 @@ function renderMenu() {
     <div class="card">
       <h3>${icon("users", "inline")} Samen kiezen ${draft.length ? `<span class="badge">${draft.length}</span>` : ""}</h3>
       <p class="small muted">${draft.length ? "Ideeën voor de komende tijd. Kies samen wat jullie echt gaan koken; dat gaat naar Koken." : `Nog niets voorlopig. Kies gerechten uit de <button type="button" class="link-inline" data-action="tab" data-id="kiezen">waaier</button>, of schrijf hieronder losse ingrediënten op.`}</p>
-      ${draft.length ? `<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
+      ${draft.length ? `${foldAllBtn("voorlopig", draft)}<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
       ${quickBlock()}
     </div>
     ${addCard("Iets anders toevoegen", true)}
     ${draft.length ? bottomBar(`<button type="button" class="btn primary" data-action="plan-confirm-all">${icon("cooking-pot", "inline")} Alles naar Koken (${draft.length})</button>`) : ""}`;
+}
+
+function foldAllBtn(status, list) {
+  if (list.length < 2) return "";
+  const allOpen = list.every((p) => ui.openIng.has(p.key));
+  return `<button type="button" class="link-inline fold-all" data-action="ing-fold-all" data-id="${status}">${allOpen ? "Alle ingrediënten inklappen" : "Alle ingrediënten uitklappen"}</button>`;
 }
 
 function renderKoken() {
@@ -676,7 +692,7 @@ function renderKoken() {
       <h3>${icon("cooking-pot", "inline")} Gaan we koken ${cook.length ? `<span class="badge good">${cook.length}</span>` : ""}</h3>
       ${cook.length
         ? `<p class="small muted">Wat hier staat, gaan we maken. Tik op een gerecht voor het recept, en op <em>Gekookt!</em> als het op tafel heeft gestaan.</p>
-           <div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
+           ${foldAllBtn("koken", cook)}<div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
         : `<p class="small muted">Nog niets om te koken. Kies samen bij <button type="button" class="link-inline" data-action="tab" data-id="menu">Voorlopig</button> wat jullie gaan maken.</p>`}
     </div>`;
 }
@@ -1417,7 +1433,7 @@ function renderSettings() {
     </div>
     <div class="card">
       <h3>Receptensites</h3>
-      <p class="small muted">Hier zoekt Claude echte recepten als je in de waaier op "Echte recepten zoeken" tikt.</p>
+      <p class="small muted">Hier zoekt Claude recepten als je aan het eind van de waaier op "Recepten zoeken op internet" tikt.</p>
       <div class="chips">${RECIPE_SITES.map((x) => `<button type="button" class="chip ${siteList().includes(x.id) ? "on" : ""}" data-action="site-toggle" data-id="${x.id}" aria-pressed="${siteList().includes(x.id)}">${esc(x.name)}</button>`).join("")}</div>
     </div>
     <div class="card">
@@ -1703,8 +1719,7 @@ document.addEventListener("click", async (ev) => {
       ui.fanScroll[id] = 0;
       break;
     }
-    case "deck-claude": moreFromClaude(id, "claude"); return;
-    case "deck-online": moreFromClaude(id, "online"); return;
+    case "deck-online": moreFromClaude(id); return;
 
     // Menu
     case "plan-open": {
@@ -1720,6 +1735,14 @@ document.addEventListener("click", async (ev) => {
     case "plan-confirm": updatePlan(id, { status: "koken" }); toast("Staat bij Koken"); break;
     case "plan-confirm-all": state.plan = (state.plan || []).map((p) => (p.status === "voorlopig" ? { ...p, status: "koken" } : p)); toast("Alles staat bij Koken"); break;
     case "plan-remove": removePlanWithUndo(id); break;
+    case "ing-fold": ui.openIng.has(id) ? ui.openIng.delete(id) : ui.openIng.add(id); render(); return;
+    case "ing-fold-all": {
+      const keys = planItems(id).map((p) => p.key);
+      const allOpen = keys.every((k) => ui.openIng.has(k));
+      for (const k of keys) allOpen ? ui.openIng.delete(k) : ui.openIng.add(k);
+      render();
+      return;
+    }
     case "plan-cooked": {
       const p = (state.plan || []).find((x) => x.key === id);
       if (!p || el.classList.contains("pop")) return;

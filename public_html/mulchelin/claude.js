@@ -46,12 +46,15 @@ async function runWithTools(c, params, rounds = 5) {
   const messages = [...params.messages];
   let response;
   let container;
+  const all = [];
   for (let i = 0; i < rounds; i++) {
     response = await send(c, { ...params, messages, ...(container ? { container } : {}) });
+    all.push(...response.content);
     if (response.container?.id) container = response.container.id;
     if (response.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: response.content });
   }
+  response.allContent = all; // alles uit alle rondes, ook zoek- en ophaalresultaten van eerdere rondes
   return response;
 }
 
@@ -147,31 +150,8 @@ export async function extractRecipe(apiKey, { url = "", text = "", images = [] }
   return recipe;
 }
 
-/* ---------- Nieuwe ideeën voor de waaier ---------- */
-
 const MEAL_TEXT = { avond: "diners", lunch: "lunchgerechten", tussendoor: "tussendoortjes" };
-const LIST = { type: "object", properties: { recipes: { type: "array", items: RECIPE } }, required: ["recipes"], additionalProperties: false };
 
-export async function suggestRecipes(apiKey, { meal, count = 4, avoid = [], ...profile }) {
-  const c = await client(apiKey);
-  const response = await send(c, {
-    model: MODEL,
-    max_tokens: 16000,
-    output_config: { effort: "low", format: { type: "json_schema", schema: LIST } },
-    messages: [{
-      role: "user",
-      content:
-        `Bedenk ${count} ${MEAL_TEXT[meal] || "gerechten"} voor een huishouden in Nederland. Gewone, haalbare gerechten met ` +
-        "ingrediënten uit een Nederlandse supermarkt; varieer in keuken en hoofdingrediënt.\n" +
-        profileText(profile) + "\n" + HOUSE_RULE + "\n" +
-        (avoid.length ? `Deze gerechten kennen ze al, bedenk iets anders: ${avoid.join("; ")}.\n` : "") + FORMAT_TEXT,
-    }],
-  });
-  if (response.stop_reason === "refusal") throw new Error("Claude kon nu geen gerechten bedenken.");
-  const out = lastJson(response);
-  if (!out) throw new Error("Geen bruikbaar antwoord ontvangen.");
-  return out.recipes || [];
-}
 
 /* ---------- Eigen gerecht van een paar ingrediënten (bijvoorbeeld een aanbieding) ---------- */
 
@@ -238,62 +218,94 @@ export async function reviseRecipe(apiKey, { recipe, instruction, ...profile }) 
 
 /* ---------- Echte recepten zoeken op receptensites ---------- */
 
-const ONLINE = {
+// In twee stappen, zodat het sneller gaat:
+// 1. één zoekronde levert een handvol receptpagina's op (alleen adressen en titels);
+// 2. die pagina's worden tegelijk geopend en uitgelezen, elk door een eigen vraag aan Claude.
+const CANDIDATES = {
   type: "object",
   properties: {
-    recipes: {
+    candidates: {
       type: "array",
       items: {
         type: "object",
         properties: {
-          url: { type: "string", description: "exact adres van de receptpagina die je met web_fetch hebt geopend" },
+          url: { type: "string", description: "exact adres van een receptpagina uit de zoekresultaten" },
+          title: { type: "string" },
           source: { type: "string", description: "naam van de site, bijv. Allerhande" },
-          image_url: { type: "string", description: "adres van de hoofdfoto (og:image), of lege string" },
-          ...RECIPE_PROPS,
         },
-        required: ["url", "source", "image_url", ...RECIPE_KEYS],
+        required: ["url", "title", "source"],
         additionalProperties: false,
       },
     },
   },
-  required: ["recipes"],
+  required: ["candidates"],
   additionalProperties: false,
 };
 
-export async function findOnlineRecipes(apiKey, { meal, count = 3, sites = [], avoid = [], ...profile }) {
-  const domains = sites.map((x) => x.domain);
-  if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
-  const c = await client(apiKey);
+const urlKey = (u) => String(u || "").trim().replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
+function urlsIn(blocks) {
+  const seen = new Set();
+  for (const b of blocks) {
+    if (!/_tool_result$/.test(b.type || "")) continue;
+    for (const m of JSON.stringify(b).matchAll(/https?:\/\/[^\s"'\\<>]+/g)) seen.add(urlKey(m[0]));
+  }
+  return seen;
+}
+
+// Wacht niet langer dan ms; een trage pagina wordt dan overgeslagen.
+const within = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("te traag")), ms))]);
+
+async function readRecipePage(c, url, domains) {
   const response = await runWithTools(c, {
     model: SEARCH_MODEL,
-    max_tokens: 20000,
-    tools: [
-      { type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 3 },
-      { type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: 5 },
-    ],
-    output_config: { effort: "low", format: { type: "json_schema", schema: ONLINE } },
+    max_tokens: 6000,
+    tools: [{ type: "web_fetch_20260318", name: "web_fetch", allowed_domains: domains, max_uses: 1 }],
+    output_config: { effort: "low", format: { type: "json_schema", schema: EXTRACT } },
     messages: [{
       role: "user",
       content:
-        `Zoek ${count} echte ${MEAL_TEXT[meal] || "gerechten"} op deze receptensites: ${sites.map((x) => `${x.name} (${x.domain})`).join(", ")}. ` +
-        "Doe één of twee zoekopdrachten, open dan alleen receptpagina's met web_fetch en stop zodra je er genoeg hebt. Neem alleen recepten " +
-        "over die je echt hebt geopend, met het exacte adres. Verzin niets: lukt het niet, geef dan minder recepten.\n" +
-        "Kies alleen recepten die bij de huisregel passen:\n" + HOUSE_RULE + "\n" + profileText(profile) + "\n" +
-        (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.\n` : "") +
-        "Vat de bereiding samen in eigen woorden. " + FORMAT_TEXT,
+        `Haal met web_fetch deze receptpagina op: ${url}\nGebruik alleen het recept op die pagina. Lukt het ophalen niet, of staat er ` +
+        "geen recept op, geef dan een lege lijst ingrediënten terug. Vat de bereiding samen in eigen woorden. " + FORMAT_TEXT +
+        "\nBeoordeel of het past bij deze huisregel:\n" + HOUSE_RULE,
     }],
-  }, 6);
-  if (response.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten zoeken.");
-  if (response.stop_reason === "pause_turn") throw new Error("Het zoeken duurde te lang. Probeer het nog een keer.");
-  // Alleen adressen die echt uit zoeken of ophalen kwamen tellen.
-  const seen = new Set();
-  for (const b of response.content) {
-    if (!/_tool_result$/.test(b.type || "")) continue;
-    for (const m of JSON.stringify(b).matchAll(/https?:\/\/[^\s"'\\<>]+/g)) seen.add(m[0].replace(/\/$/, ""));
+  }, 3);
+  const r = lastJson(response);
+  if (!r?.ingredients?.length || !r.fits_house_rule) return null;
+  return r;
+}
+
+export async function findOnlineRecipes(apiKey, { meal, count = 4, sites = [], avoid = [], ...profile }) {
+  const domains = sites.map((x) => x.domain);
+  if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
+  const c = await client(apiKey);
+  const search = await runWithTools(c, {
+    model: SEARCH_MODEL,
+    max_tokens: 4000,
+    tools: [{ type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 2 }],
+    output_config: { effort: "low", format: { type: "json_schema", schema: CANDIDATES } },
+    messages: [{
+      role: "user",
+      content:
+        `Zoek met web_search ${count + 2} echte ${MEAL_TEXT[meal] || "gerechten"} op deze receptensites: ` +
+        `${sites.map((x) => `${x.name} (${x.domain})`).join(", ")}. Doe hooguit twee zoekopdrachten. Geef alleen adressen van losse ` +
+        "receptpagina's (geen overzichtspagina's of zoekpagina's) die letterlijk in de zoekresultaten staan, liefst van verschillende sites.\n" +
+        "Kies recepten die bij de huisregel passen:\n" + HOUSE_RULE + "\n" + profileText(profile) + "\n" +
+        (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.` : ""),
+    }],
+  }, 3);
+  if (search.stop_reason === "refusal") throw new Error("Claude kon nu geen recepten zoeken.");
+  const seen = urlsIn(search.allContent);
+  const known = new Set(avoid.map((x) => x.toLowerCase()));
+  const picks = [];
+  for (const cand of lastJson(search)?.candidates || []) {
+    const k = urlKey(cand.url);
+    if (!seen.has(k) || known.has(String(cand.title || "").toLowerCase()) || picks.some((x) => urlKey(x.url) === k)) continue;
+    picks.push(cand);
+    if (picks.length >= count) break;
   }
-  const out = lastJson(response);
-  if (!out) throw new Error("Geen bruikbaar antwoord ontvangen.");
-  return (out.recipes || []).filter((r) => seen.has(String(r.url || "").replace(/\/$/, "")));
+  if (!picks.length) return [];
+  const read = await Promise.allSettled(picks.map((cand) => within(readRecipePage(c, cand.url, domains), 75000)));
+  return read.map((x, i) => (x.status === "fulfilled" && x.value ? { ...x.value, url: picks[i].url, source: picks[i].source } : null)).filter(Boolean);
 }
 
 /* ---------- Foto verkleinen voor het versturen ---------- */
