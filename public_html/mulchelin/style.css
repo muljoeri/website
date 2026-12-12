@@ -701,3 +701,7 @@ input.narrow { width: 110px; flex: 0 0 auto; }
 .fold-note { margin: 0; padding: 0 12px 10px; background: var(--card); border-radius: 0 0 12px 12px; }
 .fold-all { display: block; margin: 0 0 8px auto; font-size: 14px; }
 [data-theme="zw"] .ing-fold, [data-theme="zw"] .fold-list, [data-theme="zw"] .fold-note { border: 1px solid #000; }
+
+/* Vinkjes in de huiskleuren */
+input[type="checkbox"] { accent-color: var(--s-ink); width: 22px; height: 22px; flex: none; }
+[data-theme="zw"] input[type="checkbox"] { accent-color: #000; }

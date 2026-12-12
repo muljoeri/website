@@ -37,6 +37,21 @@ export const RECIPE_SITES = [
 ];
 export const DEFAULT_SITES = ["allerhande", "lekkerensimpel", "greenkitchen"];
 
+// Vergelijkbare receptensites: hier zoekt Claude ook, als er op de gekozen sites te weinig te vinden is.
+export const SIMILAR_SITES = [
+  { name: "Jumbo", domain: "jumbo.com" },
+  { name: "24Kitchen", domain: "24kitchen.nl" },
+  { name: "Smulweb", domain: "smulweb.nl" },
+  { name: "Eef Kookt Zo", domain: "eefkooktzo.nl" },
+  { name: "Culy", domain: "culy.nl" },
+  { name: "Miljuschka", domain: "miljuschka.nl" },
+  { name: "Francesca Kookt", domain: "francescakookt.nl" },
+  { name: "Keukenliefde", domain: "keukenliefde.nl" },
+  { name: "Dagelijkse kost", domain: "dagelijksekost.vrt.be" },
+  { name: "HelloFresh", domain: "hellofresh.nl" },
+  { name: "Voedingscentrum", domain: "voedingscentrum.nl" },
+];
+
 // R(id, naam, soort, minuten, kenmerken, personen, [[hoeveelheid, ingrediënt]], [stappen])
 const R = (id, name, meal, minutes, tags, servings, ing, steps) => ({
   id: "std:" + id, name, meal, minutes, tags, servings,

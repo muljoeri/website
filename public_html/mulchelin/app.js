@@ -6,7 +6,7 @@
 //    met de knop Wijzigen of door het tegen Claude te zeggen.
 
 import {
-  STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
+  STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES, SIMILAR_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
 import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "7";
+const APP_VERSION = "8";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -489,7 +489,7 @@ function fanBlock(meal) {
         <h3>${icon(MEAL_ICON[meal])} ${MEAL_LABEL[meal]}</h3>
         ${n ? `<span class="badge good">${n} gekozen</span>` : ""}
       </div>
-      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(chosenSites().map((x) => x.name).join(", "))}...</p>` : ""}
+      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten${chosenSites().length ? ` op ${esc(chosenSites().map((x) => x.name).join(", "))}` : ""}${searchWide() ? `${chosenSites().length ? " en" : " op"} vergelijkbare sites` : ""}...</p>` : ""}
       ${ui.mealError[meal] ? `<p class="small bad search-note">${esc(ui.mealError[meal])}</p>` : ""}
       <div class="fan" data-fan="${meal}">
         ${ids.map((id) => dishCard(recipeById(id))).join("")}
@@ -498,7 +498,7 @@ function fanBlock(meal) {
           <p class="small">Zit er niets lekkers bij?</p>
           <button type="button" class="btn small block" data-action="deck-more" data-id="${meal}">Andere gerechten</button>
           ${!state.apiKey ? `<p class="small muted">Met een API-sleutel (Instellingen) zoekt Claude er echte recepten bij.</p>`
-            : chosenSites().length ? `<button type="button" class="btn small block primary" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("search", "inline")} Recepten zoeken op internet</button>`
+            : canSearch() ? `<button type="button" class="btn small block primary" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("search", "inline")} Recepten zoeken op internet</button>`
             : `<button type="button" class="btn small block" data-action="open-settings">Kies receptensites om te zoeken</button>`}
         </article>
       </div>
@@ -569,14 +569,15 @@ function centerDish(card) {
 }
 
 // Echte recepten van de gekozen sites, vooraan in de waaier.
-const ONLINE_COUNT = 4;
+const ONLINE_COUNT = 6;
 async function moreFromClaude(meal) {
   if (ui.busyMeal[meal]) return;
   ui.busyMeal[meal] = "online"; ui.mealError[meal] = ""; render();
   try {
     const avoid = allRecipes().filter((r) => r.meal === meal).map((r) => r.name).slice(0, 60);
-    const found = await findOnlineRecipes(state.apiKey, { meal, count: ONLINE_COUNT, sites: chosenSites(), avoid, ...profile() });
-    const added = found.map((c) => fromClaude(c, { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60) }));
+    const found = await findOnlineRecipes(state.apiKey, { meal, count: ONLINE_COUNT, sites: chosenSites(), extraSites: extraSites(), avoid, ...profile() });
+    const added = found.map((c) => fromClaude(c, { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60),
+      ...(c.fits_house_rule === false && c.advice ? { advice: String(c.advice).slice(0, 300) } : {}) }));
     if (!added.length) throw new Error("Er zijn nu geen passende recepten gevonden. Probeer het nog eens.");
     for (const r of added) storeRecipe(r);
     ensureDeck();
@@ -1292,6 +1293,10 @@ function renderPopup() {
 
 const siteList = () => state.sites?.list || [];
 const chosenSites = () => RECIPE_SITES.filter((x) => siteList().includes(x.id));
+const searchWide = () => state.sites?.wide !== false;
+// Waar het zoeken nog meer mag kijken: vergelijkbare sites plus de niet-gekozen sites uit de lijst.
+const extraSites = () => (searchWide() ? [...RECIPE_SITES.filter((x) => !siteList().includes(x.id)), ...SIMILAR_SITES] : []);
+const canSearch = () => chosenSites().length > 0 || searchWide();
 
 function tasteChips() {
   const base = new Set(taste().base);
@@ -1435,10 +1440,12 @@ function renderSettings() {
       <h3>Receptensites</h3>
       <p class="small muted">Hier zoekt Claude recepten als je aan het eind van de waaier op "Recepten zoeken op internet" tikt.</p>
       <div class="chips">${RECIPE_SITES.map((x) => `<button type="button" class="chip ${siteList().includes(x.id) ? "on" : ""}" data-action="site-toggle" data-id="${x.id}" aria-pressed="${siteList().includes(x.id)}">${esc(x.name)}</button>`).join("")}</div>
+      <label class="toggle-row" style="margin-top:12px"><span>Ook zoeken op vergelijkbare sites<br><span class="small muted">Eerst op jullie favorieten; is daar te weinig, dan ook op sites als ${esc(SIMILAR_SITES.slice(0, 4).map((x) => x.name).join(", "))}.</span></span>
+        <input type="checkbox" data-input="sites-wide" ${searchWide() ? "checked" : ""}></label>
     </div>
     <div class="card">
       <h3>API-sleutel van Claude</h3>
-      <p class="small muted">Nodig voor nieuwe ideeën, recepten via een link of foto, gerechten van een paar ingrediënten en aanpassen met Claude. De sleutel blijft alleen op dit apparaat.</p>
+      <p class="small muted">Nodig voor recepten zoeken op internet, recepten via een link of foto, gerechten van een paar ingrediënten en aanpassen met Claude. De sleutel blijft alleen op dit apparaat.</p>
       <input type="password" data-input="apikey" placeholder="sk-ant-..." value="${esc(state.apiKey)}" autocomplete="off" aria-label="API-sleutel">
       <div class="spacer"></div>
       <div class="btn-row">
@@ -2049,6 +2056,7 @@ document.addEventListener("change", async (ev) => {
     return;
   }
   if (kind === "add-tomenu" || kind === "draft-tomenu") { ui.addToMenu = t.checked; return; }
+  if (kind === "sites-wide") { state.sites = { ...(state.sites || {}), wide: t.checked }; save(); render(); return; }
   if (kind === "add-photo" && t.files?.length) {
     for (const f of [...t.files].slice(0, MAX_PHOTOS - ui.photos.length)) {
       try { ui.photos.push(await fileToJpegBase64(f)); } catch { toast("Een foto kon niet worden gelezen"); }

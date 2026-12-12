@@ -270,26 +270,30 @@ async function readRecipePage(c, url, domains) {
     }],
   }, 3);
   const r = lastJson(response);
-  if (!r?.ingredients?.length || !r.fits_house_rule) return null;
-  return r;
+  return r?.ingredients?.length ? r : null; // past het niet helemaal, dan komt het erin met een advies
 }
 
-export async function findOnlineRecipes(apiKey, { meal, count = 4, sites = [], avoid = [], ...profile }) {
-  const domains = sites.map((x) => x.domain);
+export async function findOnlineRecipes(apiKey, { meal, count = 6, sites = [], extraSites = [], avoid = [], ...profile }) {
+  const own = sites.map((x) => x.domain);
+  const extra = extraSites.filter((x) => !own.includes(x.domain));
+  const domains = [...own, ...extra.map((x) => x.domain)];
   if (!domains.length) throw new Error("Kies eerst je receptensites bij Instellingen.");
+  const list = (xs) => xs.map((x) => `${x.name} (${x.domain})`).join(", ");
   const c = await client(apiKey);
   const search = await runWithTools(c, {
     model: SEARCH_MODEL,
-    max_tokens: 4000,
-    tools: [{ type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 2 }],
+    max_tokens: 5000,
+    tools: [{ type: "web_search_20260318", name: "web_search", allowed_domains: domains, max_uses: 4 }],
     output_config: { effort: "low", format: { type: "json_schema", schema: CANDIDATES } },
     messages: [{
       role: "user",
       content:
-        `Zoek met web_search ${count + 2} echte ${MEAL_TEXT[meal] || "gerechten"} op deze receptensites: ` +
-        `${sites.map((x) => `${x.name} (${x.domain})`).join(", ")}. Doe hooguit twee zoekopdrachten. Geef alleen adressen van losse ` +
-        "receptpagina's (geen overzichtspagina's of zoekpagina's) die letterlijk in de zoekresultaten staan, liefst van verschillende sites.\n" +
-        "Kies recepten die bij de huisregel passen:\n" + HOUSE_RULE + "\n" + profileText(profile) + "\n" +
+        `Zoek met web_search ${count + 4} echte ${MEAL_TEXT[meal] || "gerechten"}.\n` +
+        (own.length ? `Begin op hun favoriete sites: ${list(sites)}.\n` : "") +
+        (extra.length ? `${own.length ? "Vind je daar te weinig, zoek dan verder op" : "Zoek op"} deze vergelijkbare sites: ${list(extra)}.\n` : "") +
+        "Gebruik gerust verschillende zoekwoorden (bijvoorbeeld een groente of eiwit met 'recept'). Doe hooguit vier zoekopdrachten. " +
+        "Geef alleen adressen van losse receptpagina's (geen overzichts- of zoekpagina's) die letterlijk in de zoekresultaten staan.\n" +
+        "Kies recepten die bij de huisregel passen, of met een kleine aanpassing:\n" + HOUSE_RULE + "\n" + profileText(profile) + "\n" +
         (avoid.length ? `Deze hebben ze al, kies andere: ${avoid.join("; ")}.` : ""),
     }],
   }, 3);
@@ -305,7 +309,9 @@ export async function findOnlineRecipes(apiKey, { meal, count = 4, sites = [], a
   }
   if (!picks.length) return [];
   const read = await Promise.allSettled(picks.map((cand) => within(readRecipePage(c, cand.url, domains), 75000)));
-  return read.map((x, i) => (x.status === "fulfilled" && x.value ? { ...x.value, url: picks[i].url, source: picks[i].source } : null)).filter(Boolean);
+  const found = read.map((x, i) => (x.status === "fulfilled" && x.value ? { ...x.value, url: picks[i].url, source: picks[i].source } : null)).filter(Boolean);
+  // Wat helemaal past eerst; de rest met een advies erachter.
+  return [...found.filter((r) => r.fits_house_rule), ...found.filter((r) => !r.fits_house_rule)];
 }
 
 /* ---------- Foto verkleinen voor het versturen ---------- */
