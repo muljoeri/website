@@ -36,17 +36,19 @@ het naamveld laat Claude een naam bedenken bij de ingrediënten, zoals thuis: aa
 vegaschnitzel worden "AVG met spruitjes". Wat je half
 invult, blijft staan tot je verder gaat.
 
-**Koken.** Wat vaststaat. Tik op een gerecht voor het recept en op het rondje als het gekookt is. Dan
+**Koken.** Wat vaststaat, blijft hier staan tot het gekookt is of tot je het weghaalt (het kruisje, met
+een paar seconden *Herstel*). Terugzetten naar Voorlopig kan niet. Tik op een gerecht voor het recept en
+op *Gekookt!* (het pannetje uit het logo; de ster springt eruit) als het op tafel heeft gestaan. Dan
 vraagt de app hoe het was: 1 tot 5 sterren en, als je wilt, een korte opmerking. *Later* kan ook: dan
-staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren. *Toch voorlopig* zet een
-gerecht terug.
+staat het gerecht bovenaan bij *Hoe was het?* en geef je met één tik sterren.
 
 **Recepten.** De bibliotheek: alle recepten onder elkaar, per soort (diner, lunch, tussendoortje), met
 favorieten en de best beoordeelde bovenaan. Zoeken kan op naam of ingrediënt. Filteren gaat met het hartje
 (*Favorieten*) en drie uitklapmenu's: soort, keuken (Italiaans, Aziatisch, ...) en herkomst (eigen recept,
 bedacht door Claude, foto uit een kookboek, of de website waar het vandaan komt). Een menu toont alleen wat
-er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. Een eigen recept is dan
-echt weg; een basisrecept van Mulchelin kun je onderaan weer terugzetten. Bij elk recept:
+er echt in de bibliotheek staat. Elk recept heeft een hartje en een prullenbak. De prullenbak vraagt niets:
+het recept is meteen weg, en een paar seconden lang staat onderin *Herstel*. Een basisrecept van Mulchelin
+kun je ook later nog onderaan terugzetten. Bij elk recept:
 
 - ingrediënten voor het aantal personen dat je kiest;
 - **Aanpassen met Claude**: tik op de microfoon en zeg wat je anders wilt ("geen champignons, doe er
