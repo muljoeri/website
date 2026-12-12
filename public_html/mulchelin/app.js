@@ -9,18 +9,18 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES, SIMILAR_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
-import { knownPhoto } from "./photos.js";
+import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, cropThumb, parsePreferences, nameDish } from "./claude.js";
+import { knownPhoto, newPhoto, syncPhotos } from "./photos.js";
 import { icon } from "./icons.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
-  createHousehold, joinHousehold, leaveHousehold, pushFields, inviteLink,
+  createHousehold, joinHousehold, leaveHousehold, pushFields, inviteLink, photoSync,
 } from "./sync.js";
 
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "9";
+const APP_VERSION = "10";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -170,6 +170,19 @@ function resetSyncTracking() {
   sync.loaded = false;
 }
 
+// Eigen foto's van gerechten delen en opruimen (zie photos.js).
+const photoIdsInUse = () => new Set([...(state.recipes || []), ...Object.values(state.edits || {}), ui.draft]
+  .map((r) => r?.image?.photo).filter(Boolean));
+let photoTimer = null;
+function photosSoon() {
+  clearTimeout(photoTimer);
+  photoTimer = setTimeout(() => {
+    // Opruimen alleen als zeker is welke recepten er zijn: zonder delen, of als het huishouden binnen is.
+    const mayDelete = syncState.householdId ? sync.loaded : !syncConfigured || syncState.ready;
+    syncPhotos(photoIdsInUse(), { mayDelete }).catch(() => {});
+  }, 1500);
+}
+
 function onRemote(data) {
   // Een huishouden van Mulschappen of Smulmul: de recepten en smaak eenmalig overnemen.
   if (!sync.loaded && !Object.keys(data).some((k) => k.startsWith("mc_"))) {
@@ -199,6 +212,7 @@ function onRemote(data) {
     sync.loaded = true;
     state.onboarded = true;
     scheduleSync(); // wat hier al stond en daar nog niet
+    photosSoon();
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (changed) { recipeMemo = null; renderSoon(); }
@@ -206,6 +220,7 @@ function onRemote(data) {
 
 async function onAuthChange(user) {
   resetSyncTracking();
+  photosSoon();
   const invite = localStorage.getItem(INVITE_KEY);
   if (!user || !invite) return;
   if (syncState.householdId === invite) { localStorage.removeItem(INVITE_KEY); return; }
@@ -228,6 +243,7 @@ async function startSharing() {
   await createHousehold(sharedSnapshot());
   for (const f of SHARED) sync.last[f] = JSON.stringify(state[f] ?? null);
   sync.loaded = true;
+  photosSoon();
 }
 
 /* ---------- Schermstatus (niet bewaard) ---------- */
@@ -444,7 +460,7 @@ function ensureDeck() {
 
 function photoBox(r, cls = "") {
   const k = knownPhoto(r);
-  return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}">
+  return `<div class="photo m-${esc(r.meal || "avond")} ${k ? "has-photo" : ""} ${cls}" ${r.image?.photo ? `data-pid="${esc(r.image.photo)}"` : ""}>
       <span class="photo-fallback">${icon(MEAL_ICON[r.meal] || "utensils")}</span>
       <img data-photo="${esc(r.id)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${k ? `src="${esc(k.src)}"` : ""}>
       ${k?.credit && cls !== "thumb" ? `<a class="photo-credit" ${k.page ? `href="${esc(k.page)}"` : ""} target="_blank" rel="noopener">Foto: ${esc(k.credit)}</a>` : ""}
@@ -1017,6 +1033,9 @@ function renderEdit() {
     <div class="card tint-butter">
       <h2>${d.isNew ? "Nieuw recept" : "Recept wijzigen"}</h2>
       ${d.isNew ? "" : `<p class="small muted">Wat je hier verandert, blijft zo: ook in de waaier, bij Voorlopig en bij Koken.</p>`}
+      ${d.image?.src || d.image?.photo ? `<div class="draft-photo">${photoBox({ ...d, id: "draft" }, "thumb")}
+        <span class="small muted">${d.image.photo ? "Foto van het gerecht" : "Foto van de website"}</span>
+        <button type="button" class="btn small ghost" data-action="draft-photo-remove" aria-label="Foto weghalen">${icon("x", "inline")} Weghalen</button></div>` : ""}
       <label class="field-label" for="d-name">Naam</label>
       <input id="d-name" type="text" data-input="draft-name" placeholder="Bijv. Ovenschotel met kip en broccoli" value="${esc(d.name)}">
       <div class="spacer"></div>
@@ -1067,10 +1086,22 @@ function saveDraft() {
   storeRecipe(r);
   if (d.isNew && ui.addToMenu) addToPlan(r.id);
   ui.draft = null;
+  if (r.image?.photo) photosSoon();
   return r.id;
 }
 
 /* ---------- Toevoegen: link, eigen gerecht, foto ---------- */
+
+// De foto van het gerecht (uit een kookboek) krijgt een eigen plekje: op dit toestel en, bij delen, als eigen
+// document in het huishouden. Het recept bewaart alleen het nummer.
+async function addDishPhoto(r, box) {
+  const n = Number(box?.photo) || 0;
+  const source = ui.photos[n - 1];
+  if (!source) return;
+  try {
+    r.image = { photo: newPhoto(await cropThumb(source.dataUrl, box)) };
+  } catch { /* geen bruikbare uitsnede: dan het gewone plaatje */ }
+}
 
 const MAX_PHOTOS = 4;
 function renderAdd() {
@@ -1158,6 +1189,7 @@ async function runAdd() {
         ...(url ? { url, source: sourceName(url) } : {}),
         ...(c.fits_house_rule === false && c.advice ? { advice: String(c.advice).slice(0, 300) } : {}),
       });
+      if (k === "foto") await addDishPhoto(r, c.dish_photo);
     }
     ui.draft = draftFrom({ ...r, isNew: true });
     ui.view = "edit";
@@ -1413,7 +1445,8 @@ function sharingCard() {
       <div class="spacer"></div><button type="button" class="btn small ghost" data-action="leave-household">Stoppen met delen</button>`;
   }
   return `<div class="card"><h3>${icon("users", "inline")} Samen gebruiken</h3>${body}
-    ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}</div>`;
+    ${syncState.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(syncState.error)}</p>` : ""}
+    ${syncState.householdId && photoSync.error ? `<p class="small"><span class="badge rose">Let op</span> ${esc(photoSync.error)}</p>` : ""}</div>`;
 }
 
 function renderSettings() {
@@ -1889,6 +1922,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "draft-ing-remove": ui.draft.ingredients.splice(Number(id), 1); break;
+    case "draft-photo-remove": ui.draft.image = null; break;
     case "draft-save": {
       const saved = saveDraft();
       if (!saved) return;
@@ -2099,6 +2133,7 @@ document.addEventListener("change", async (ev) => {
 
 render();
 initSync({ onChange: renderSoon, onRemote, onAuth: onAuthChange });
+photosSoon();
 migrating?.catch(() => {});
 
 if ("serviceWorker" in navigator) {

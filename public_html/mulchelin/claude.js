@@ -114,8 +114,33 @@ const EXTRACT = {
   additionalProperties: false,
 };
 
+// Bij foto's (bijvoorbeeld uit een kookboek) ook: waar staat de foto van het gerecht?
+const PCT = { type: "number", description: "percentage van de breedte of hoogte van de foto, 0 tot 100" };
+const EXTRACT_PHOTO = {
+  ...EXTRACT,
+  properties: {
+    ...EXTRACT.properties,
+    dish_photo: {
+      type: "object",
+      description: "waar op de foto's een afbeelding van het bereide gerecht staat (niet de tekst, niet de ingrediënten los)",
+      properties: {
+        photo: { type: "integer", description: "nummer van de foto (1 is de eerste); 0 als er geen afbeelding van het gerecht op staat" },
+        left: PCT, top: PCT, right: PCT, bottom: PCT,
+      },
+      required: ["photo", "left", "top", "right", "bottom"],
+      additionalProperties: false,
+    },
+  },
+  required: [...EXTRACT.required, "dish_photo"],
+};
+
+const CONCISE =
+  "Houd het beknopt, zoals de app het laat zien: korte namen bij de ingrediënten, en de bereiding in hoogstens 6 korte stappen " +
+  "van één of twee zinnen. Laat inleidingen, verhaaltjes, varianten en tips weg.";
+
 export async function extractRecipe(apiKey, { url = "", text = "", images = [] }) {
   const c = await client(apiKey);
+  const photos = images.length > 0;
   const content = [
     ...images.map((img) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.base64 } })),
     {
@@ -124,9 +149,14 @@ export async function extractRecipe(apiKey, { url = "", text = "", images = [] }
         (url
           ? `Haal met de web_fetch-tool deze receptpagina op: ${url}\nGebruik alleen het recept op die pagina, niet reacties of andere ` +
             "recepten. Lukt het ophalen niet, of staat er geen recept op, geef dan een lege lijst ingrediënten terug.\n\n"
-          : "Haal het recept uit de foto('s) en/of de tekst hieronder.\n\n") +
+          : photos
+            ? `Haal het recept uit ${images.length > 1 ? `deze ${images.length} foto's` : "deze foto"} (bijvoorbeeld van een kookboek) en/of de tekst hieronder. ` +
+              "Staan er meer recepten op, neem dan het recept dat het meeste ruimte krijgt. Geef ook aan waar een afbeelding van het " +
+              "bereide gerecht staat: het nummer van de foto en de randen als percentage (links, boven, rechts, onder), zo krap " +
+              "mogelijk om de afbeelding heen, zonder tekst. Geen afbeelding van het gerecht? Geef dan foto 0.\n\n"
+            : "Haal het recept uit de tekst hieronder.\n\n") +
         "Neem het recept over zoals het is (vertaal als dat nodig is) en vat de bereiding samen in eigen woorden. " +
-        FORMAT_TEXT + "\nBeoordeel daarna of het past bij deze huisregel en geef zo nodig één kort advies:\n" + HOUSE_RULE +
+        CONCISE + " " + FORMAT_TEXT + "\nBeoordeel daarna of het past bij deze huisregel en geef zo nodig één kort advies:\n" + HOUSE_RULE +
         (text ? `\n\nRecepttekst:\n${text}` : ""),
     },
   ];
@@ -134,7 +164,7 @@ export async function extractRecipe(apiKey, { url = "", text = "", images = [] }
     model: MODEL,
     max_tokens: 16000,
     ...(url ? { tools: [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: 3 }] } : {}),
-    output_config: { effort: "medium", format: { type: "json_schema", schema: EXTRACT } },
+    output_config: { effort: "medium", format: { type: "json_schema", schema: photos ? EXTRACT_PHOTO : EXTRACT } },
     messages: [{ role: "user", content }],
   });
   if (response.stop_reason === "refusal") throw new Error("Dit recept kon niet worden gelezen.");
@@ -358,6 +388,39 @@ export function fileToJpegBase64(file, maxSide = 1568) {
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Kon de foto niet lezen")); };
     img.src = url;
+  });
+}
+
+// Snijd de foto van het gerecht uit (box in procenten). Elk plaatje komt in een eigen document (grens 1 MB),
+// dus scherp genoeg voor de grote foto bovenaan een recept.
+export function cropThumb(dataUrl, box, maxSide = 800) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const pct = (v) => Math.min(100, Math.max(0, Number(v) || 0)) / 100;
+      let [l, t, r, b] = [pct(box.left), pct(box.top), pct(box.right), pct(box.bottom)];
+      if (r < l) [l, r] = [r, l];
+      if (b < t) [t, b] = [b, t];
+      // Een klein stukje van de randen af: zo valt een witte rand of een stukje tekst eerder weg.
+      const iw = (r - l) * 0.03, ih = (b - t) * 0.03;
+      const sx = (l + iw) * img.width, sy = (t + ih) * img.height;
+      const sw = (r - l - 2 * iw) * img.width, sh = (b - t - 2 * ih) * img.height;
+      if (sw < 40 || sh < 40) { reject(new Error("Te klein")); return; }
+      const encode = (side, q) => {
+        const scale = Math.min(1, side / Math.max(sw, sh));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(sw * scale);
+        canvas.height = Math.round(sh * scale);
+        canvas.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        const webp = canvas.toDataURL("image/webp", q);
+        return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", q);
+      };
+      let out = encode(maxSide, 0.75);
+      if (out.length > 500000) out = encode(600, 0.65);
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error("Kon de foto niet lezen"));
+    img.src = dataUrl;
   });
 }
 
