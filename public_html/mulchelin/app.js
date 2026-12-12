@@ -251,6 +251,7 @@ const ui = {
   photos: [],
   recFilter: "alle",  // alle | fav
   recMeal: "alle",
+  openIng: new Set(),  // plan-items waarvan de ingrediënten zijn uitgeklapt
   recCuisine: "alle", // keuken (italiaans, aziatisch, ...)
   recOrigin: "alle",  // herkomst: std | eigen | claude | foto | link | site:<naam>
   recSearch: "",
@@ -614,6 +615,7 @@ function planRow(p, mode) {
         </div>
         <button type="button" class="btn small ghost icon-only" data-action="plan-remove" data-id="${esc(p.key)}" aria-label="${esc(r.name)} weghalen">${icon("x")}</button>
       </div>
+      ${ingredientsFold(p, r)}
       <div class="plan-ctl">
         ${personsCtl("plan", p.key, p.persons || state.household)}
         ${mode === "voorlopig"
@@ -621,6 +623,18 @@ function planRow(p, mode) {
           : `<button type="button" class="cooked-btn" data-action="plan-cooked" data-id="${esc(p.key)}" aria-label="${esc(r.name)} is gekookt">${PAN}<span>Gekookt!</span></button>`}
       </div>
     </div>`;
+}
+
+// Uitklapbare ingrediëntenlijst, omgerekend naar het aantal personen van dit gerecht (om te bestellen).
+function ingredientsFold(p, r) {
+  const open = ui.openIng.has(p.key);
+  const persons = p.persons || state.household;
+  const factor = persons / (r.servings || persons);
+  return `
+    <button type="button" class="ing-fold ${open ? "open" : ""}" data-action="ing-fold" data-id="${esc(p.key)}" aria-expanded="${open}">
+      ${icon("shopping-basket", "inline")} Ingrediënten (${r.ingredients.length}) <span class="fold-arrow" aria-hidden="true"></span></button>
+    ${open ? `<ul class="ing-list fold-list">${r.ingredients.map((i) => `<li>${esc(ingredientText(i, factor))}</li>`).join("")}</ul>
+      <p class="small muted fold-note">Voor ${persons} ${persons === 1 ? "persoon" : "personen"}${Math.abs(factor - 1) > 0.01 ? ` (recept is voor ${r.servings})` : ""}.</p>` : ""}`;
 }
 
 function starButtons(action, id, current = 0, big = false) {
@@ -657,11 +671,17 @@ function renderMenu() {
     <div class="card">
       <h3>${icon("users", "inline")} Samen kiezen ${draft.length ? `<span class="badge">${draft.length}</span>` : ""}</h3>
       <p class="small muted">${draft.length ? "Ideeën voor de komende tijd. Kies samen wat jullie echt gaan koken; dat gaat naar Koken." : `Nog niets voorlopig. Kies gerechten uit de <button type="button" class="link-inline" data-action="tab" data-id="kiezen">waaier</button>, of schrijf hieronder losse ingrediënten op.`}</p>
-      ${draft.length ? `<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
+      ${draft.length ? `${foldAllBtn("voorlopig", draft)}<div class="plan-list">${draft.map((p) => planRow(p, "voorlopig")).join("")}</div>` : ""}
       ${quickBlock()}
     </div>
     ${addCard("Iets anders toevoegen", true)}
     ${draft.length ? bottomBar(`<button type="button" class="btn primary" data-action="plan-confirm-all">${icon("cooking-pot", "inline")} Alles naar Koken (${draft.length})</button>`) : ""}`;
+}
+
+function foldAllBtn(status, list) {
+  if (list.length < 2) return "";
+  const allOpen = list.every((p) => ui.openIng.has(p.key));
+  return `<button type="button" class="link-inline fold-all" data-action="ing-fold-all" data-id="${status}">${allOpen ? "Alle ingrediënten inklappen" : "Alle ingrediënten uitklappen"}</button>`;
 }
 
 function renderKoken() {
@@ -672,7 +692,7 @@ function renderKoken() {
       <h3>${icon("cooking-pot", "inline")} Gaan we koken ${cook.length ? `<span class="badge good">${cook.length}</span>` : ""}</h3>
       ${cook.length
         ? `<p class="small muted">Wat hier staat, gaan we maken. Tik op een gerecht voor het recept, en op <em>Gekookt!</em> als het op tafel heeft gestaan.</p>
-           <div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
+           ${foldAllBtn("koken", cook)}<div class="plan-list">${cook.map((p) => planRow(p, "koken")).join("")}</div>`
         : `<p class="small muted">Nog niets om te koken. Kies samen bij <button type="button" class="link-inline" data-action="tab" data-id="menu">Voorlopig</button> wat jullie gaan maken.</p>`}
     </div>`;
 }
@@ -1715,6 +1735,14 @@ document.addEventListener("click", async (ev) => {
     case "plan-confirm": updatePlan(id, { status: "koken" }); toast("Staat bij Koken"); break;
     case "plan-confirm-all": state.plan = (state.plan || []).map((p) => (p.status === "voorlopig" ? { ...p, status: "koken" } : p)); toast("Alles staat bij Koken"); break;
     case "plan-remove": removePlanWithUndo(id); break;
+    case "ing-fold": ui.openIng.has(id) ? ui.openIng.delete(id) : ui.openIng.add(id); render(); return;
+    case "ing-fold-all": {
+      const keys = planItems(id).map((p) => p.key);
+      const allOpen = keys.every((k) => ui.openIng.has(k));
+      for (const k of keys) allOpen ? ui.openIng.delete(k) : ui.openIng.add(k);
+      render();
+      return;
+    }
     case "plan-cooked": {
       const p = (state.plan || []).find((x) => x.key === id);
       if (!p || el.classList.contains("pop")) return;

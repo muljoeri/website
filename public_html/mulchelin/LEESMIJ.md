@@ -30,7 +30,9 @@ echt past, komt vooraan in de waaier. Een pagina die te lang duurt, wordt overge
 
 **Voorlopig.** Samen kiezen: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld
 een goede aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent
-mee. Wat jullie echt gaan maken, zet je met *Gaan we koken* (of *Alles naar Koken*) door naar Koken.
+mee. Onder elk gerecht klap je met *Ingrediënten* de boodschappen uit, al omgerekend naar dat aantal
+personen (handig om te bestellen); met *Alle ingrediënten uitklappen* zie je ze van alle gerechten tegelijk.
+Bij Koken kan dat ook. Wat jullie echt gaan maken, zet je met *Gaan we koken* (of *Alles naar Koken*) door naar Koken.
 Onderaan staat altijd een open regeltje voor een nieuw gerecht van losse ingrediënten: typ een
 ingrediënt per regel (er komt vanzelf steeds een lege regel bij), kies diner, lunch of tussendoortje en
 tik op *Maak er een recept van* (Claude) of *Zo toevoegen* (met een naam, zonder bereiding). Het sterretje in
