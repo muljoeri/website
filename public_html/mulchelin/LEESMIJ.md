@@ -24,9 +24,13 @@ waaier komt, hangt af van wat jullie lekker vinden (de keuze bij het begin), wat
 vooral van de sterren die jullie gekookte gerechten gaven. Gerechten die niet bij de voedingswensen
 passen, of met een ingrediënt dat jullie liever niet eten, komen er niet in. Aan het eind van elke waaier:
 *Andere gerechten* en *Recepten zoeken op internet*. Dat zoeken gaat in twee stappen: Claude (het snelle
-model) doet één of twee zoekopdrachten op de gekozen receptensites en kiest daaruit vier receptpagina's die
-bij de huisregel en jullie wensen lijken te passen. Die vier worden tegelijk geopend en uitgelezen; wat
-echt past, komt vooraan in de waaier. Een pagina die te lang duurt, wordt overgeslagen.
+model) doet een paar zoekopdrachten en kiest zes receptpagina's die bij de huisregel en jullie wensen lijken
+te passen. Het begint op de gekozen receptensites; staat *Ook zoeken op vergelijkbare sites* aan (bij
+Instellingen, standaard aan), dan zoekt het ook op de andere sites uit de lijst en op sites als Jumbo,
+24Kitchen, Smulweb, Eef Kookt Zo, Culy, Miljuschka en Dagelijkse kost. De zes pagina's worden tegelijk
+geopend en uitgelezen. Wat helemaal past, komt vooraan in de waaier; een recept dat met een kleine
+aanpassing past, komt erachter met een advies (*Laat Claude het zo aanpassen*). Een pagina die te lang duurt,
+wordt overgeslagen.
 
 **Voorlopig.** Samen kiezen: ideeën uit de waaier, via een link, van een paar ingrediënten (bijvoorbeeld
 een goede aanbieding) of zelf geschreven. Per gerecht stel je het aantal personen in; het recept rekent
