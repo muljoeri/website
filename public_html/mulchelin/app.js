@@ -9,7 +9,7 @@ import {
   STANDARD_RECIPES, MEALS, MEAL_LABEL, MEAL_ICON, TASTES, TASTE_LABEL, TAG_IDS, RECIPE_SITES, DEFAULT_SITES,
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
-import { extractRecipe, suggestRecipes, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
+import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, parsePreferences, nameDish } from "./claude.js";
 import { knownPhoto } from "./photos.js";
 import { icon } from "./icons.js";
 import {
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -488,7 +488,7 @@ function fanBlock(meal) {
         <h3>${icon(MEAL_ICON[meal])} ${MEAL_LABEL[meal]}</h3>
         ${n ? `<span class="badge good">${n} gekozen</span>` : ""}
       </div>
-      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> ${busy === "online" ? "Claude zoekt echte recepten..." : "Claude bedenkt nieuwe gerechten..."}</p>` : ""}
+      ${busy ? `<p class="small muted search-note"><span class="spinner"></span> Claude zoekt recepten op ${esc(chosenSites().map((x) => x.name).join(", "))}...</p>` : ""}
       ${ui.mealError[meal] ? `<p class="small bad search-note">${esc(ui.mealError[meal])}</p>` : ""}
       <div class="fan" data-fan="${meal}">
         ${ids.map((id) => dishCard(recipeById(id))).join("")}
@@ -496,10 +496,9 @@ function fanBlock(meal) {
           <div class="popup-icon">${icon("refresh-cw")}</div>
           <p class="small">Zit er niets lekkers bij?</p>
           <button type="button" class="btn small block" data-action="deck-more" data-id="${meal}">Andere gerechten</button>
-          ${state.apiKey ? `
-            <button type="button" class="btn small block primary" data-action="deck-claude" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("sparkles", "inline")} Nieuwe ideeën</button>
-            ${chosenSites().length ? `<button type="button" class="btn small block" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("book-open", "inline")} Echte recepten zoeken</button>` : ""}`
-            : `<p class="small muted">Met een API-sleutel (Instellingen) bedenkt Claude er nieuwe gerechten bij.</p>`}
+          ${!state.apiKey ? `<p class="small muted">Met een API-sleutel (Instellingen) zoekt Claude er echte recepten bij.</p>`
+            : chosenSites().length ? `<button type="button" class="btn small block primary" data-action="deck-online" data-id="${meal}" ${busy ? "disabled" : ""}>${icon("search", "inline")} Recepten zoeken op internet</button>`
+            : `<button type="button" class="btn small block" data-action="open-settings">Kies receptensites om te zoeken</button>`}
         </article>
       </div>
     </section>`;
@@ -568,19 +567,16 @@ function centerDish(card) {
   fan.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - fan.clientWidth / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-// Nieuwe gerechten van Claude (bedacht of echt gevonden) vooraan in de waaier.
-async function moreFromClaude(meal, kind) {
+// Echte recepten van de gekozen sites, vooraan in de waaier.
+const ONLINE_COUNT = 4;
+async function moreFromClaude(meal) {
   if (ui.busyMeal[meal]) return;
-  ui.busyMeal[meal] = kind; ui.mealError[meal] = ""; render();
+  ui.busyMeal[meal] = "online"; ui.mealError[meal] = ""; render();
   try {
     const avoid = allRecipes().filter((r) => r.meal === meal).map((r) => r.name).slice(0, 60);
-    const found = kind === "online"
-      ? await findOnlineRecipes(state.apiKey, { meal, count: 3, sites: chosenSites(), avoid, ...profile() })
-      : await suggestRecipes(state.apiKey, { meal, count: 4, avoid, ...profile() });
-    const added = found.map((c) => fromClaude(c, kind === "online"
-      ? { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60) }
-      : { meal, origin: "claude" }));
-    if (!added.length) throw new Error(kind === "online" ? "Er zijn nu geen passende recepten gevonden. Probeer het nog eens." : "Claude gaf geen gerechten terug.");
+    const found = await findOnlineRecipes(state.apiKey, { meal, count: ONLINE_COUNT, sites: chosenSites(), avoid, ...profile() });
+    const added = found.map((c) => fromClaude(c, { meal, origin: "online", url: c.url, source: String(c.source || "").slice(0, 60) }));
+    if (!added.length) throw new Error("Er zijn nu geen passende recepten gevonden. Probeer het nog eens.");
     for (const r of added) storeRecipe(r);
     ensureDeck();
     state.deck[meal] = [...added.map((r) => r.id), ...state.deck[meal].filter((id) => !added.some((r) => r.id === id))];
@@ -1417,7 +1413,7 @@ function renderSettings() {
     </div>
     <div class="card">
       <h3>Receptensites</h3>
-      <p class="small muted">Hier zoekt Claude echte recepten als je in de waaier op "Echte recepten zoeken" tikt.</p>
+      <p class="small muted">Hier zoekt Claude recepten als je aan het eind van de waaier op "Recepten zoeken op internet" tikt.</p>
       <div class="chips">${RECIPE_SITES.map((x) => `<button type="button" class="chip ${siteList().includes(x.id) ? "on" : ""}" data-action="site-toggle" data-id="${x.id}" aria-pressed="${siteList().includes(x.id)}">${esc(x.name)}</button>`).join("")}</div>
     </div>
     <div class="card">
@@ -1703,8 +1699,7 @@ document.addEventListener("click", async (ev) => {
       ui.fanScroll[id] = 0;
       break;
     }
-    case "deck-claude": moreFromClaude(id, "claude"); return;
-    case "deck-online": moreFromClaude(id, "online"); return;
+    case "deck-online": moreFromClaude(id); return;
 
     // Menu
     case "plan-open": {
