@@ -1,0 +1,68 @@
+---
+layout: basis.njk
+paginaklasse: pagina-notitie
+---
+{%- set terug = page | terugverwijzingen(collections.notities) -%}
+{%- set verwanten = page | verwant(collections.notities) -%}
+{%- set vorige = collections.notities | getPreviousCollectionItem(page) -%}
+{%- set volgende = collections.notities | getNextCollectionItem(page) -%}
+<article class="notitie">
+	<header class="notitie-kop">
+		<p class="kopregel">{{ soort | soortNaam }}{% if concept %} · concept{% endif %}</p>
+		<h1>{{ title }}</h1>
+		<p class="meta">
+			<time datetime="{{ page.date | isoDatum }}">{{ page.date | datum }}</time>
+			<span aria-hidden="true">·</span> {{ page | leestijd }} min lezen
+		</p>
+		{%- if tags and tags.length %}
+		<ul class="labels" aria-label="Onderwerpen">
+			{%- for tag in tags %}<li><a href="/onderwerpen/{{ tag | slug }}/">{{ tag }}</a></li>{% endfor %}
+		</ul>
+		{%- endif %}
+		<p class="ornament" aria-hidden="true"><span>❧</span></p>
+	</header>
+
+	{%- if bron %}
+	<p class="bronvermelding">{% if bron_naam %}Eerder verschenen in <a href="{{ bron }}"><em>{{ bron_naam }}</em></a>{% else %}Eerder verschenen op <a href="{{ bron }}">{{ bron | domein }}</a>{% endif %}</p>
+	{%- endif %}
+
+	<div class="tekst">
+		{{ content | safe }}
+	</div>
+
+	{%- if scan %}
+	{%- set scanAdres = scan if (scan.startsWith("/") or scan.startsWith("http")) else "/bijlagen/" + scan %}
+	<figure class="scan">
+		<img src="{{ scanAdres }}" alt="Het handgeschreven origineel van deze notitie" loading="lazy">
+		<figcaption>Het origineel, uit het notebook.</figcaption>
+	</figure>
+	{%- endif %}
+
+	<p class="slot" aria-hidden="true">❦</p>
+
+	{%- if terug.length or verwanten.length %}
+	<aside class="verbanden" aria-label="Verbanden met andere notities">
+		{%- if terug.length %}
+		<section>
+			<h2>Hiernaar verwijzen</h2>
+			<ul class="lijst-kort">
+				{%- for n in terug %}<li><a href="{{ n.url }}">{{ n.data.title }}</a> <span class="regel-meta">{{ n.date | datum }}</span></li>{% endfor %}
+			</ul>
+		</section>
+		{%- endif %}
+		{%- if verwanten.length %}
+		<section>
+			<h2>Verwant</h2>
+			<ul class="lijst-kort">
+				{%- for n in verwanten %}<li><a href="{{ n.url }}">{{ n.data.title }}</a> <span class="regel-meta">{{ n.date | datum }}</span></li>{% endfor %}
+			</ul>
+		</section>
+		{%- endif %}
+	</aside>
+	{%- endif %}
+
+	<nav class="bladeren" aria-label="Vorige en volgende notitie">
+		{%- if vorige %}<a class="bladeren-vorige" href="{{ vorige.url }}"><span>Eerder</span>{{ vorige.data.title }}</a>{% else %}<span></span>{% endif %}
+		{%- if volgende %}<a class="bladeren-volgende" href="{{ volgende.url }}"><span>Later</span>{{ volgende.data.title }}</a>{% endif %}
+	</nav>
+</article>

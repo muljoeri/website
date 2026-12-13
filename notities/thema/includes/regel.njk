@@ -1,0 +1,8 @@
+{#- Eén notitie in een lijst. Verwacht de variabele `n` (een item uit collections.notities). -#}
+<li class="regel" data-soort="{{ n.data.soort }}">
+	<a class="regel-titel" href="{{ n.url }}">{{ n.data.title }}</a>
+	<span class="regel-meta">
+		<time datetime="{{ n.date | isoDatum }}">{{ n.date | datum }}</time>
+		· {{ n.data.soort | soortNaam }} · {{ n | leestijd }} min{% if n.data.concept %} · <em>concept</em>{% endif %}
+	</span>
+</li>

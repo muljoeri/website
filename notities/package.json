@@ -1,0 +1,24 @@
+{
+  "name": "notities",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Persoonlijke notities, artikelen en posts als statische website",
+  "type": "module",
+  "scripts": {
+    "start": "eleventy --serve --quiet",
+    "build": "eleventy",
+    "nieuw": "node gereedschap/nieuw.js",
+    "linkedin": "node gereedschap/linkedin-import.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.8",
+    "@11ty/eleventy-plugin-rss": "^3.1.0",
+    "@fontsource/didact-gothic": "^5.3.1",
+    "@fontsource/libre-caslon-text": "^5.3.1",
+    "gray-matter": "^4.0.3",
+    "markdown-it-footnote": "^4.0.0"
+  }
+}

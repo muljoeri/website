@@ -1,0 +1,40 @@
+---
+layout: basis.njk
+paginaklasse: pagina-begin
+---
+<section class="titelpagina">
+	<p class="titel-boven">{{ boventitel }}</p>
+	<p class="titel-tussen">van</p>
+	<h1 class="titel-groot">{{ site.titel }}</h1>
+	<p class="titel-lijn" aria-hidden="true"><span>✦</span></p>
+	<p class="titel-onder">{{ ondertitel }}</p>
+</section>
+
+<section class="inleiding">
+	<h2 class="kopje">Inleiding</h2>
+	<div class="tekst">
+		{{ content | safe }}
+	</div>
+</section>
+
+{%- set recent = collections.notities | reverse | eerste(6) %}
+{%- if recent.length %}
+<section class="blok">
+	<h2 class="kopje">Laatst geschreven</h2>
+	<ol class="lijst">
+		{%- for n in recent %}{% include "regel.njk" %}{% endfor %}
+	</ol>
+	<p class="verder"><a href="/tijdlijn/">Alles op de tijdlijn</a></p>
+</section>
+{%- endif %}
+
+{%- if collections.onderwerpen.length %}
+<section class="blok">
+	<h2 class="kopje">Onderwerpen</h2>
+	<ul class="onderwerpenwolk">
+		{%- for o in collections.onderwerpen %}
+		<li><a href="/onderwerpen/{{ o.slug }}/">{{ o.naam }}</a><sup>{{ o.notities.length }}</sup></li>
+		{%- endfor %}
+	</ul>
+</section>
+{%- endif %}

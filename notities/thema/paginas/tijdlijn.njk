@@ -1,0 +1,52 @@
+---
+layout: basis.njk
+title: Tijdlijn
+permalink: /tijdlijn/
+paginaklasse: pagina-tijdlijn
+eleventyExcludeFromCollections: true
+---
+{%- set jaren = collections.notities | perJaarEnMaand %}
+<header class="paginakop">
+	<p class="kopregel">Alles op volgorde</p>
+	<h1>Tijdlijn</h1>
+	<p class="paginakop-uitleg">{{ collections.notities.length }} teksten, van nieuw naar oud. Scroll erdoorheen of kies een soort.</p>
+	<div class="tijdlijn-keuze" hidden>
+		<div class="keuzeknoppen" role="group" aria-label="Soort tekst">
+			<button type="button" data-soort="" aria-pressed="true">Alles</button>
+			{%- for sleutel, soort in site.soorten %}
+			<button type="button" data-soort="{{ sleutel }}" aria-pressed="false">{{ soort.meervoud }}</button>
+			{%- endfor %}
+		</div>
+		<button type="button" class="omdraaien" aria-pressed="false">Oudste eerst</button>
+	</div>
+</header>
+
+<div class="tijdlijn">
+	{%- for j in jaren %}
+	<section class="tijdlijn-jaar" aria-labelledby="jaar-{{ j.jaar }}">
+		<h2 class="jaartal" id="jaar-{{ j.jaar }}"><span>{{ j.jaar }}</span></h2>
+		{%- for m in j.maanden %}
+		<section class="tijdlijn-maand">
+			<h3 class="maandnaam">{{ m.naam }}</h3>
+			{%- for n in m.notities %}
+			<article class="tijdlijn-item" data-soort="{{ n.data.soort }}">
+				<time class="tijdlijn-dag" datetime="{{ n.date | isoDatum }}">{{ n.date | korteDatum }}</time>
+				<div class="tijdlijn-tekst">
+					<p class="kopregel">{{ n.data.soort | soortNaam }} · {{ n | leestijd }} min lezen{% if n.data.concept %} · concept{% endif %}</p>
+					<h4><a href="{{ n.url }}">{{ n.data.title }}</a></h4>
+					<p class="tijdlijn-uittreksel">{{ n | uittreksel }}</p>
+					{%- if n.data.tags and n.data.tags.length %}
+					<ul class="labels labels-klein">
+						{%- for tag in n.data.tags %}<li><a href="/onderwerpen/{{ tag | slug }}/">{{ tag }}</a></li>{% endfor %}
+					</ul>
+					{%- endif %}
+				</div>
+			</article>
+			{%- endfor %}
+		</section>
+		{%- endfor %}
+	</section>
+	{%- endfor %}
+	<p class="tijdlijn-leeg" hidden>Van deze soort is er nog niets.</p>
+</div>
+<script src="/js/tijdlijn.js" defer></script>
