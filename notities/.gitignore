@@ -1,7 +1,0 @@
-node_modules/
-_site/
-.DS_Store
-# Obsidian: persoonlijke werkruimte-instellingen niet meenemen
-inhoud/.obsidian/workspace*.json
-inhoud/.obsidian/cache
-inhoud/.trash/
