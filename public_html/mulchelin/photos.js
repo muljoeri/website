@@ -85,6 +85,14 @@ export function newPhoto(src) {
   return id;
 }
 
+// Het plaatje van een eigen foto, voor de export (uit het geheugen, van dit toestel of uit het huishouden).
+export async function photoSrc(id) {
+  if (mem.has(id)) return mem.get(id);
+  const src = (await idbGet(id))?.src || await getPhotoDoc(id);
+  if (src) mem.set(id, src);
+  return src || null;
+}
+
 async function loadPhoto(id) {
   if (loading.has(id) || missing.has(id)) return;
   loading.add(id);

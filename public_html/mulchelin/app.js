@@ -10,7 +10,7 @@ import {
   emptyTaste, learnTaste, averageStars, recipeScore, rankRecipes, ingredientText,
 } from "./recipes.js";
 import { extractRecipe, recipeFromIngredients, reviseRecipe, findOnlineRecipes, fileToJpegBase64, cropThumb, parsePreferences, nameDish } from "./claude.js";
-import { knownPhoto, newPhoto, syncPhotos } from "./photos.js";
+import { knownPhoto, newPhoto, syncPhotos, photoSrc } from "./photos.js";
 import { icon } from "./icons.js";
 import {
   syncConfigured, syncState, initSync, signIn, signOutUser,
@@ -20,7 +20,7 @@ import {
 /* ---------- Opslag ---------- */
 
 // Gelijk houden met CACHE in sw.js: zo zie je in Instellingen of je de nieuwste versie hebt.
-const APP_VERSION = "10";
+const APP_VERSION = "11";
 const STORAGE_KEY = "mulchelin-v1";
 const OLD_KEY = "boodschappen-v1"; // Mulschappen en Smulmul (met boodschappen): eenmalig overnemen, nooit wijzigen
 
@@ -864,6 +864,7 @@ function renderRecepten() {
     .map((r) => ({ r, s: (state.favorites?.[r.id] ? 100 : 0) + recipeScore(r, t, state.ratings) }))
     .sort((a, b) => b.s - a.s || a.r.name.localeCompare(b.r.name, "nl"))
     .map(({ r }) => r);
+  ui.recList = list;
   const favCount = Object.keys(state.favorites || {}).filter((id) => recipeById(id)).length;
   const filtered = ui.recFilter === "fav" || ui.recMeal !== "alle" || ui.recCuisine !== "alle" || ui.recOrigin !== "alle" || q;
   const groups = MEALS
@@ -883,6 +884,8 @@ function renderRecepten() {
         ${filterSelect("rec-origin", "Herkomst", ui.recOrigin, [["alle", "Alle herkomst"], ...origins.map((k) => [k, originLabel(k)])])}
         ${filtered ? `<button type="button" class="link-inline" data-action="rec-clear">Wis filters</button>` : ""}
       </div>
+      ${list.length ? `<button type="button" class="btn small rec-export" data-action="rec-export" ${ui.exportBusy ? "disabled" : ""}>
+        ${ui.exportBusy ? `<span class="spinner"></span> Bestand maken...` : `${icon("share", "inline")} ${list.length === 1 ? "Dit recept" : filtered ? `Deze ${list.length} recepten` : `Alle ${list.length} recepten`} delen als bestand`}</button>` : ""}
     </div>
     ${groups.length ? groups.map(([k, label, rows]) => `
       <section class="lib-group">
@@ -1088,6 +1091,77 @@ function saveDraft() {
   ui.draft = null;
   if (r.image?.photo) photosSoon();
   return r.id;
+}
+
+/* ---------- Recepten delen als bestand (schema.org/Recipe) ---------- */
+// Eén JSON-bestand dat een andere receptenapp kan inlezen. Zie EXPORT.md voor het formaat.
+
+const MEAL_CATEGORY = { avond: "Diner", lunch: "Lunch", tussendoor: "Tussendoortje" };
+
+async function recipeForExport(r) {
+  const ratings = (state.ratings?.[r.id] || []).filter((x) => x.stars || x.note);
+  const stars = averageStars(ratings.filter((x) => x.stars));
+  let image = "";
+  if (r.image?.photo) image = (await photoSrc(r.image.photo).catch(() => null)) || "";
+  else if (/^https:\/\//.test(r.image?.src || "")) image = r.image.src;
+  const steps = (r.steps || []).map((x) => String(x).trim()).filter(Boolean);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    identifier: "mulchelin:" + r.id,
+    name: r.name,
+    recipeCategory: MEAL_CATEGORY[r.meal || "avond"],
+    ...(cuisineOf(r) ? { recipeCuisine: TASTE_LABEL[cuisineOf(r)] } : {}),
+    keywords: (r.tags || []).map((t) => TASTE_LABEL[t] || t).join(", "),
+    recipeYield: `${r.servings || state.household} personen`,
+    ...(r.minutes ? { totalTime: `PT${r.minutes}M` } : {}),
+    recipeIngredient: (r.ingredients || []).map((i) => ingredientText(i)).filter(Boolean),
+    recipeInstructions: steps.map((text) => ({ "@type": "HowToStep", text })),
+    ...(image ? { image } : {}),
+    ...(r.url ? { url: r.url } : {}),
+    ...(r.source ? { publisher: { "@type": "Organization", name: r.source } } : {}),
+    ...(stars != null ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Math.round(stars * 10) / 10, ratingCount: ratings.filter((x) => x.stars).length, bestRating: 5, worstRating: 1 } } : {}),
+    mulchelin: {
+      meal: r.meal || "avond",
+      servings: r.servings || state.household,
+      minutes: r.minutes || 0,
+      tags: r.tags || [],
+      ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount || "", name: i.name || "" })),
+      favorite: !!state.favorites?.[r.id],
+      ratings: ratings.map((x) => ({ stars: x.stars || null, note: x.note || "", at: x.at ? new Date(x.at).toISOString() : null })),
+      origin: originLabel(originOf(r)),
+      ...(r.advice ? { advice: r.advice } : {}),
+      added: r.added ? new Date(r.added).toISOString() : null,
+    },
+  };
+}
+
+async function exportRecipes(list) {
+  if (!list.length || ui.exportBusy) return;
+  ui.exportBusy = true; render();
+  try {
+    const recipes = [];
+    for (const r of list) recipes.push(await recipeForExport(r));
+    const data = { format: "mulchelin-export", version: 1, exported: new Date().toISOString(), count: recipes.length, recipes };
+    const name = `mulchelin-recepten-${new Date().toISOString().slice(0, 10)}.json`;
+    const file = new File([JSON.stringify(data, null, 2)], name, { type: "application/json" });
+    let shared = false;
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Recepten uit Mulchelin" }); shared = true; }
+      catch (e) { if (e?.name === "AbortError") shared = true; } // zelf geannuleerd: niet ook nog downloaden
+    }
+    if (!shared) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast(`${recipes.length} recepten opgeslagen als ${name}`);
+    }
+  } catch {
+    toast("Het bestand kon niet worden gemaakt");
+  }
+  ui.exportBusy = false; render();
 }
 
 /* ---------- Toevoegen: link, eigen gerecht, foto ---------- */
@@ -1973,6 +2047,7 @@ document.addEventListener("click", async (ev) => {
     }
     case "clear-key": state.apiKey = ""; toast("Sleutel verwijderd"); break;
     case "theme": state.theme = id === "zw" ? "zw" : "pastel"; break;
+    case "rec-export": exportRecipes(ui.recList || []); return;
     case "export": {
       const { apiKey, ...rest } = state;
       const a = document.createElement("a");

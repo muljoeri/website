@@ -5,7 +5,7 @@ Elke app staat in een eigen map met een eigen LEESMIJ.
 
 | App | Map | Online |
 |---|---|---|
-| **Mulchelin**: samen kiezen wat we eten, recepten en koken | `public_html/mulchelin/` | [openen](https://muljoeri.github.io/website/public_html/mulchelin/) |
+| **Mulchelin**: samen kiezen wat we eten, recepten en koken (afgerond, versie 11; export in `EXPORT.md`) | `public_html/mulchelin/` | [openen](https://muljoeri.github.io/website/public_html/mulchelin/) |
 | **Mulschappen**: de boodschappen-app | `public_html/boodschappen/` | [openen](https://muljoeri.github.io/website/public_html/boodschappen/) |
 | **Smulmul**: Mulschappen voor Albert Heijn | `public_html/smulmul/` | [openen](https://muljoeri.github.io/website/public_html/smulmul/) |
 | **Mulschappen koppeling**: Chrome-extensie voor het AH-mandje | `tools/mulkuik-extensie/` | zie de README daar |

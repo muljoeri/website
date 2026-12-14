@@ -6,6 +6,9 @@ meer, Gaat wel, Lekker, Heel lekker, Chef's kiss.
 
 Adres: https://muljoeri.github.io/website/public_html/mulchelin/
 
+**Status: afgerond.** Versie 11 is de laatste; aan Mulchelin wordt niet meer verder gebouwd. De app blijft
+gewoon werken. Recepten (met foto's) gaan naar een andere app via de export: zie `EXPORT.md`.
+
 Mulchelin is een losse app met een eigen adres, icoontje en opslag. De oude apps (`../boodschappen/`
 en `../smulmul/`) blijven ongewijzigd en kunnen weg zodra ze niet meer nodig zijn.
 
@@ -69,6 +72,12 @@ het gedeelde huishouden: je partner ziet ze dan ook. Daarvoor is één keer een 
 nodig (zie *Firebase-regels* hieronder); zonder die regel blijven de foto's op je eigen telefoon en
 meldt *Instellingen* dat ze nog niet gedeeld worden. Zodra de regel er staat, worden ze alsnog gedeeld.
 Een reservekopie (Instellingen) bevat de recepten, maar niet deze foto's.
+
+**Recepten delen als bestand.** Onder de filters staat *Alle ... recepten delen als bestand* (met een
+filter aan: *Deze ...*). Mulchelin maakt één bestand met die recepten, inclusief eigen foto's, sterren,
+opmerkingen en favorieten, in het standaardformaat voor recepten (schema.org/Recipe). Op de telefoon
+opent het deelmenu (WhatsApp, mail, Drive); op een computer wordt het bestand gedownload. Het formaat en
+een kant-en-klare prompt om een import in een andere app te bouwen staan in `EXPORT.md`.
 
 Bij elk recept:
 
