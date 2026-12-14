@@ -708,3 +708,4 @@ input[type="checkbox"] { accent-color: var(--s-ink); width: 22px; height: 22px; 
 .draft-photo { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
 .draft-photo .small { flex: 1; min-width: 0; }
 .draft-photo .btn { white-space: nowrap; }
+.rec-export { display: flex; width: 100%; justify-content: center; gap: 6px; margin-top: 12px; }
