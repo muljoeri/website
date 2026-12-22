@@ -272,8 +272,10 @@ const Studio = (() => {
   async function bewaarBestand() {
     const tekst = Stemmen.bestand();
     try {
-      const downloads = window.claude?.use ? await window.claude.use('downloads') : null;
-      if (downloads) {
+      if (window.claude?.use) {
+        // Op de Claude-pagina kan alleen de pagina zelf een bestand aanbieden.
+        const downloads = await window.claude.use('downloads');
+        if (!downloads) { status('Een bestand bewaren kan hier niet. Probeer het in een browser op de computer.', true); return; }
         await downloads.save({ filename: 'stemmen.json', data: tekst });
       } else {
         const a = document.createElement('a');
@@ -337,6 +339,8 @@ const Studio = (() => {
       ververs();
     });
     $id('studio-sluit').addEventListener('click', () => sluit());
+    // Na herladen mag geluid pas na een tik weer aan.
+    $id('studio').addEventListener('click', () => Geluid.start(), true);
     Stemmen.bijWijziging(() => { if (open) ververs(); });
   }
 

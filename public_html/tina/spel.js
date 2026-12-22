@@ -1213,7 +1213,10 @@ function openStudio() {
   Geluid.start();
   Geluid.muziekAan(false);
   document.body.classList.add('in-studio');
+  // Onthouden: de microfoonvraag kan de pagina opnieuw laden.
+  try { sessionStorage.setItem('tina-studio', '1'); } catch { /* dan niet */ }
   Studio.toon(() => {
+    try { sessionStorage.removeItem('tina-studio'); } catch { /* dan niet */ }
     Geluid.muziekAan(true);
     document.body.classList.remove('in-studio');
   });
@@ -1280,7 +1283,9 @@ Stemmen.laad();
 
 // Bij een nieuwe versie van de pagina onthoudt het spel dat je al binnen was.
 function herstel(data) {
-  if (location.hash === '#stemmen') openStudio();
+  let inStudio = location.hash === '#stemmen';
+  try { inStudio ||= sessionStorage.getItem('tina-studio') === '1'; } catch { /* dan niet */ }
+  if (inStudio) openStudio();
   else if (data?.boek) naarBoek();
   requestAnimationFrame(lus);
 }
