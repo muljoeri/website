@@ -28,6 +28,8 @@ const Geluid = (() => {
   let computerStem = null;
   let stemBron = null, stemTot = 0;
   let muziekStil = false;
+  let liedje = true;    // het liedje kan apart uit; stemmen en geluidjes blijven dan
+  try { liedje = localStorage.getItem('tina-liedje') !== 'uit'; } catch { /* mag */ }
 
   const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -139,9 +141,10 @@ const Geluid = (() => {
 
   function plan() {
     if (!ac || ac.state !== 'running') return;
-    muziekBus.gain.setTargetAtTime(muziekStil ? 0 : praat() ? 0.12 : 0.42, ac.currentTime, 0.2);
+    const geenLiedje = muziekStil || !liedje;
+    muziekBus.gain.setTargetAtTime(geenLiedje ? 0 : praat() ? 0.12 : 0.42, ac.currentTime, 0.2);
     if (volgendeTel < ac.currentTime) volgendeTel = ac.currentTime + 0.05;
-    if (muziekStil) return;
+    if (geenLiedje) return;
     while (volgendeTel < ac.currentTime + 0.3) {
       const lied = LIEDJES[stand] || LIEDJES.heuvel;
       const i = tel % lied.melodie.length;
@@ -273,8 +276,17 @@ const Geluid = (() => {
     // Uit tijdens het inspreken, anders neemt de microfoon het liedje mee.
     muziekAan(waarde) {
       muziekStil = !waarde;
-      if (muziekBus) muziekBus.gain.value = muziekStil ? 0 : 0.42;
+      if (muziekBus) muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.42;
     },
+    zetLiedje(waarde) {
+      liedje = waarde;
+      try { localStorage.setItem('tina-liedje', waarde ? 'aan' : 'uit'); } catch { /* dan niet */ }
+      if (muziekBus) {
+        muziekBus.gain.cancelScheduledValues(ac.currentTime);
+        muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.42;
+      }
+    },
+    get liedje() { return liedje; },
     muziek(welke, melodie = true) {
       if (welke !== stand) tel = 0;
       stand = welke;

@@ -1226,6 +1226,16 @@ $('speel').addEventListener('click', (e) => { e.currentTarget.blur(); begin(); }
 $('stemmen').addEventListener('click', (e) => { e.currentTarget.blur(); openStudio(); });
 $('verder').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });
 $('naarboek').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });
+function toonLiedjeKnop() {
+  $('liedje').classList.toggle('uit', !Geluid.liedje);
+  $('liedje').setAttribute('aria-pressed', String(!Geluid.liedje));
+}
+$('liedje').addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  Geluid.zetLiedje(!Geluid.liedje);
+  toonLiedjeKnop();
+});
+toonLiedjeKnop();
 $('geluid').addEventListener('click', (e) => {
   const knop = e.currentTarget;
   Geluid.zetAan(!Geluid.aan);

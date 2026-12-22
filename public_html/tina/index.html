@@ -99,8 +99,8 @@
     display: grid; place-items: center;
   }
   #knoppen svg { width: 26px; height: 26px; fill: none; stroke: var(--inkt); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-  #geluid .kruis, #geluid.uit .golf { display: none; }
-  #geluid.uit .kruis { display: inline; }
+  #geluid .kruis, #geluid.uit .golf, #liedje .streep { display: none; }
+  #geluid.uit .kruis, #liedje.uit .streep { display: inline; }
 
   #verder {
     position: fixed;
@@ -358,7 +358,14 @@
   <button id="naarboek" type="button" aria-label="Naar het boek met avonturen" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13"/></svg>
   </button>
-  <button id="geluid" type="button" aria-label="Geluid uit" aria-pressed="false">
+  <button id="liedje" type="button" aria-label="Liedje uit" title="Liedje aan of uit" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 17V6l10-2v11"/>
+      <circle cx="6.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>
+      <path class="streep" d="M3 3l18 18"/>
+    </svg>
+  </button>
+  <button id="geluid" type="button" aria-label="Geluid uit" aria-pressed="false" title="Al het geluid aan of uit">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 9h4l5-4v14l-5-4H4z"/>
       <path class="golf" d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>

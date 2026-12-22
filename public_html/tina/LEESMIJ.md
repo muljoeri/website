@@ -44,7 +44,8 @@ browser die heeft), en de tekst staat altijd in het wolkje.
 ## Voor de ouder
 
 - Niets kan misgaan: er zijn geen vijanden, levens of tijdsdruk.
-- Rechtsboven: terug naar het boek (ook met Esc), geluid uit en volledig scherm.
+- Rechtsboven: terug naar het boek (ook met Esc), liedje uit (de muzieknoot, stemmen en geluidjes
+  blijven; het spel onthoudt dit), al het geluid uit en volledig scherm.
 
 ## Techniek
 
