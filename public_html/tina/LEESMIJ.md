@@ -19,10 +19,13 @@ Elk avontuur duurt een paar minuten. Een gelukt avontuur krijgt een ster in het 
 
 ## Wat ze ervan leren
 
-- **Tellen:** bij alles wat je verzamelt verschijnt een groot cijfer met evenveel plaatjes.
-- **Letters:** bij een vondst komt er een kaartje, bijvoorbeeld "Aa" met een aardbei.
-- **Kleuren en vormen:** in de regenboog, in de modeshow en bij Balthazars kleren. In de modeshow
-  is een verkeerde keuze niet erg: je hoort wat het wél is en probeert het nog eens.
+Een letter, kleur, vorm of getal neemt het **hele scherm** over. Het spel wacht, je kind zegt het
+hardop na ("Nu jij!") en krijgt een pluim. ✕ of spatie gaat verder; wie niets doet, gaat na een
+tijdje vanzelf verder.
+
+- **Letters:** bij een vondst, bijvoorbeeld een grote "M m" met een muziekdoos.
+- **Kleuren en vormen:** in de regenboog, in de modeshow en zo nu en dan bij andere kleren.
+- **Tellen:** onderweg een cijferkaartje; bij een volle set (of vijf wortels) tellen jullie samen na.
 
 ## Bediening
 
@@ -31,29 +34,42 @@ Elk avontuur duurt een paar minuten. Een gelukt avontuur krijgt een ster in het 
 | ← → | stick of pijltjes | lopen |
 | ↑ | ✕ of omhoog | springen (vasthouden = zweven), in de lucht en onder water omhoog |
 | ↓ | omlaag | het konijnenhol of de vijver in, in de lucht en onder water omlaag |
-| spatie | □, ○ of △ | pirouette: hiermee gebeurt de magie |
-| Esc | OPTIONS | terug naar het boek |
+| spatie | □ | toveren (pirouette) |
+| C | ○ | andere kleur kleren |
+| V | △ | andere hoed |
+| X | L1 of R1 | wisselen tussen Tina en Balthazar |
+| Esc | OPTIONS | menu |
 
 In het boek kies je met de pijltjes en start je met de spatiebalk of ✕. Op een tablet of telefoon
-staan er knoppen op het scherm.
+staan er knoppen op het scherm, met ⇄ om te wisselen. Aan het begin van een avontuur en na een
+wissel staat onderin even welke knop wat doet.
 
-### Speler twee: Balthazar
+### Het menu
 
-Gemaakt voor een kind van twee: elke knop doet iets leuks, hij kan niets fout doen, houdt niemand
-tegen en duikt vanzelf weer naast Tina op als hij uit beeld loopt. Doet de speler even niets, dan
-loopt hij mee. Hij doet mee zodra er op de tweede controller een knop wordt ingedrukt.
+Met OPTIONS (of Esc, of ☰ rechtsboven) staat het spel stil. Je kiest met de pijltjes of de stick en
+✕: verder spelen, wie je speelt, liedje, geluid, pixels (fijn, grof of uit), tekstgrootte (normaal,
+groot of reuze) en stoppen. **Stoppen vraagt eerst of je het zeker weet**, met "Nee, verder spelen"
+voorgeselecteerd. ○ sluit het menu. "Volledig scherm" staat er niet bij als je een controller
+gebruikt, omdat een browser dat niet toestaat vanaf een controller.
+
+### Speler twee
+
+Tina en Balthazar lopen altijd samen. Speler één bestuurt er een, speler twee de ander. Speler twee
+is gemaakt voor een kind van twee: elke knop doet iets leuks, er kan niets fout gaan, het houdt
+niemand tegen en wie uit beeld loopt duikt vanzelf weer op. Doet de speler even niets, dan loopt de
+figuur mee. Speler twee doet mee zodra er op de tweede controller een knop wordt ingedrukt.
 
 | Tweede controller | Toetsenbord | Doet |
 |---|---|---|
 | stick of pijltjes | W A S D | lopen, springen |
 | ✕ | W | springen |
 | □ | F | pirouette |
-| ○ | Q | andere kleur kleren (en de naam van de kleur) |
-| △ | E | andere hoed en bril |
+| ○ | Q | andere kleur kleren |
+| △ | E | andere hoed |
 | andere knoppen | | een nootje en een pirouette |
 
-Wie als eerste op een knop drukt, is Tina. Staat het verkeerd om, druk dan op **SHARE**: de
-controllers wisselen van rol. Alleen de speler van Tina kan terug naar het boek.
+Wie als eerste op een controllerknop drukt, is speler één. Staat het verkeerd om, druk dan op
+**SHARE**: de controllers wisselen van rol. Alleen speler één heeft het menu.
 
 ## Op de tv met Steam Link
 
@@ -103,8 +119,10 @@ Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
 ## Voor de ouder
 
 - Niets kan misgaan: er zijn geen vijanden, levens of tijdsdruk.
-- Rechtsboven: terug naar het boek (ook met Esc), liedje uit (de muzieknoot, stemmen en geluidjes
-  blijven; het spel onthoudt dit), al het geluid uit en volledig scherm.
+- Rechtsboven: terug naar het boek (vraagt eerst of je het zeker weet), het menu, liedje uit (de
+  muzieknoot; stemmen en geluidjes blijven, en het spel onthoudt dit), al het geluid uit en volledig
+  scherm.
+- Vind je de pixels niet mooi, zet ze dan in het menu op "grof" of "uit".
 
 ## Techniek
 
@@ -112,14 +130,18 @@ Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden d
 gemaakt; de liedjes zijn eigen wijsjes. Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
+- `menu.js`: het menu en de vraag om te stoppen
 - `pad.js`: controllers
-- `vos.js`: speler twee, Balthazar
+- `vos.js`: wisselen tussen Tina en Balthazar, speler twee, wat ze doen als ze stilstaan
 - `avonturen.js` en `modeshow.js`: de avonturen
-- `leren.js`: de cijfer-, letter-, kleur- en vormkaartjes
+- `leren.js`: de leermomenten en het cijferkaartje
 - `wereld.js`: de heuvel, onder de grond, de lucht en onder water
+- `landschap.js`: seizoenen, weer en de dingen die je onderweg ziet
+- `camera.js`: in- en uitzoomen
 - `figuren.js`: Tina, Balthazar, hun vriendjes en de voorwerpen
-- `stijl.js`: de stijl (zachte kleurvlakken, trillende randjes, korrel)
+- `stijl.js`: de kleurvlakken en schaduwen
+- `pixel.js`: de pixellaag (lage resolutie, vast palet, randjes om de figuren)
 - `teksten.js`: alles wat er gezegd wordt
-- `muziek.js`: het liedje
+- `muziek.js`: de liedjes; onder de grond en in de lucht klinkt een eigen nummer
 - `geluid.js`: afspelen van muziek, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames

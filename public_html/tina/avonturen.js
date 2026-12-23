@@ -290,7 +290,11 @@ AVONTUREN.taart = {
         a.n++;
         raap(x, aardbeiHoogte(x), a.n, (g) => tekenAardbei(g, 0, 0, 1.8));
         if (a.n === 1) leerLetter('aardbei');
-        if (a.n === 3) { zeg('taart.aardbei_ja'); zeg(this.opdracht()); }
+        if (a.n === 3) {
+          leerTel(3, (g) => tekenAardbei(g, 0, 0, 1.8));
+          zeg('taart.aardbei_ja');
+          zeg(this.opdracht());
+        }
       });
       if (this.alles() && !a.inPan && !s.vliegend.length && t.opGrond && bij(PLEK.pan, 130)) {
         a.inPan = true;
@@ -414,7 +418,7 @@ AVONTUREN.regenboog = {
     haal((c, px, py) => tekenDruppel(c, px, py, 1.7, REGENBOOG[i]), x, y, () => {
       a.kleuren[i] = true;
       zegNu(`kleur.${KLEURNAMEN[i]}`);
-      toonKleur(REGENBOOG[i], KLEURNAMEN[i]);
+      leerKleur(REGENBOOG[i], KLEURNAMEN[i]);
       if (this.alles()) { s.glijbaan = true; a.compleet = s.t; }
       zeg(this.opdracht());
     });
@@ -615,7 +619,10 @@ AVONTUREN.water = {
         telMee(a.n);
         toonTel(a.n, (g) => tekenVisje(g, 2, 0, 0, 1, 1.4));
         if (a.n === 1) { zeg('water.ja'); leerLetter('vis'); }
-        if (a.n === 5) zeg('water.alle');
+        if (a.n === 5) {
+          leerTel(5, (g) => tekenVisje(g, 2, 0, 0, 1, 1.4));
+          zeg('water.alle');
+        }
       });
     } else if (s.wereld === 'heuvel' && a.n >= 5) {
       if (a.thuis == null) {
@@ -883,13 +890,11 @@ function slaperPlek(wie) {
 function tekenBedtijd(f) {
   ctx.save();
   ctx.globalAlpha = glad(0, 1.4, f);
-  zetKader(0);
   verloop(ctx, B, '#1d1b42', '#4a3f6e');
   for (const st of STERRENHEMEL) {
     const a = 0.5 + Math.sin(s.t * 2 + st.f) * 0.4;
     fonkel(ctx, st.x * B, st.y * HOOG, st.r * 2.6 * a, '#fbf0cc');
   }
-  zetKader((s.t * 3 | 0) % 3);
   tekenMaan(ctx, B * 0.8, 170, 74, s.t, f > 4, false);
   const cx = B / 2;
   const cy = 520;
@@ -1028,7 +1033,10 @@ AVONTUREN.slaap = {
       s.volgers.push({ soort: 'vlieg', x: p.x, y: p.y });
       raap(p.x, p.y, a.n, (g) => tekenVuurvlieg(g, 0, 0, 0.3, 1.7));
       if (a.n === 1) leerLetter('vuurvlieg');
-      if (a.n === 5) zeg(this.opdracht());
+      if (a.n === 5) {
+        leerTel(5, (g) => tekenVuurvlieg(g, 0, 0, 0.3, 1.7));
+        zeg(this.opdracht());
+      }
     });
     tip('bed', a.n >= 5 && !this.wakker() && bij(PLEK.huis, 170), 'slaap.bed');
   },

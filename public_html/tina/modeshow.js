@@ -67,7 +67,6 @@ AVONTUREN.mode = {
 
   icoon(c) {
     for (const [x, y] of [[34, 34], [184, 28], [192, 96], [30, 96]]) fonkel(c, x, y, 10, KLEUR.boter);
-    zetKader(0);
     tekenBalthazar(c, 108, 134, { t: 0.5, richting: 1, schaal: 0.86, stijl: { jas: '#2f9f98', hoed: 'rand', hoedKleur: '#df5f66', bril: 'ster', sjaal: '#f0c244', schoen: '#8f55a0' } });
   },
 
@@ -91,12 +90,12 @@ AVONTUREN.mode = {
   dag: () => (s.a.show != null ? 1.5 : 0),
   startDag: 0,
 
-  // Laat groot zien welke kleur of vorm er gezocht wordt.
+  // Laat over het hele scherm zien welke kleur of vorm er gezocht wordt.
   toonDoel() {
     const r = s.a.rondes[s.a.ronde];
     if (!r) return;
-    if (r.soort === 'bril') toonVorm(r.doel, r.doel);
-    else toonKleur(MODE_KLEUR[r.doel], r.doel);
+    if (r.soort === 'bril') leerVorm(r.doel);
+    else leerKleur(MODE_KLEUR[r.doel], r.doel);
   },
 
   opdracht() {
@@ -145,9 +144,10 @@ AVONTUREN.mode = {
         if (r.soort === 'sjaal') o.sjaal = MODE_KLEUR[keuze];
         a.ronde++;
         a.bezig = false;
-        spat(Vos.x, Vos.y - 80, 30, 'fonkel', 260);
+        spat(balt().x, balt().y - 80, 30, 'fonkel', 260);
         zegNu('mode.goed');
-        leerLetter(r.soort);
+        // Na de laatste keuze nog een letter; anders volgt meteen de volgende kleur of vorm.
+        if (!a.rondes[a.ronde]) leerLetter(r.soort);
         zeg(this.opdracht());
         this.toonDoel();
       });
@@ -157,7 +157,6 @@ AVONTUREN.mode = {
       Geluid.fx.giechel();
       zegNu(r.soort === 'bril' ? `vorm.${keuze}` : `kleur.${keuze}`);
       zeg(this.opdracht());
-      this.toonDoel();
     }
     return true;
   },
@@ -171,15 +170,18 @@ AVONTUREN.mode = {
       a.show += dt;
       if (a.show < 14) {
         // De catwalk: heen en weer, met af en toe een draai en flitsende camera's.
-        const vorige = Vos.x;
-        Vos.x = PLEK.podium + Math.sin(a.show * 0.8) * 105;
-        Vos.y = vloerOp(PLEK.podium) - 5;
-        Vos.richting = Math.sign(Vos.x - vorige) || Vos.richting;
-        Vos.loop += dt * 9;
-        Vos.opGrond = true;
-        if (Vos.draai == null && Math.abs(a.show % 3.9 - 2) < dt) Vos.draai = 0;
-        if (Vos.draai != null) { Vos.draai += dt / 0.95; if (Vos.draai >= 1) Vos.draai = null; }
-        if (Math.random() < dt * 3) spat(Vos.x + tussen(-200, 200), Vos.y - tussen(40, 220), 6, 'fonkel', 90, { g: 0, kleur: '#ffffff', leven: 0.35, r: 12 });
+        const v = balt();
+        const vorige = v.x;
+        v.x = PLEK.podium + Math.sin(a.show * 0.8) * 105;
+        v.y = vloerOp(PLEK.podium) - 5;
+        v.richting = Math.sign(v.x - vorige) || v.richting;
+        v.loop += dt * 9;
+        v.opGrond = true;
+        v.vx = v.vy = 0;
+        if (v.draai == null && Math.abs(a.show % 3.9 - 2) < dt) v.draai = 0;
+        // De draai van de meeloper loopt hier; die van speler één doet de spelmotor.
+        if (v === Vos && v.draai != null) { v.draai += dt / 0.95; if (v.draai >= 1) v.draai = null; }
+        if (Math.random() < dt * 3) spat(v.x + tussen(-200, 200), v.y - tussen(40, 220), 6, 'fonkel', 90, { g: 0, kleur: '#ffffff', leven: 0.35, r: 12 });
       }
       return;
     }
@@ -197,8 +199,9 @@ AVONTUREN.mode = {
       s.feest = 0;
       s.vrolijk = true;
       for (const wie of ['egel', 'kikker', 'mol', 'uil']) s.vriend[wie] = 'weg';
-      s.schuif = PLEK.podium - 200;
-      Vos.draai = null;
+      // Speelt Tina, dan stapt ze opzij; speelt Balthazar, dan loopt hij zelf de show.
+      s.schuif = held === 'tina' ? PLEK.podium - 200 : null;
+      balt().draai = null;
       speelMuziek();
       Geluid.fx.gevonden();
       zegNu('mode.einde');

@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Een avonturenspel voor kleuters met Tina Ballarina, een konijntje in een balletpakje, en Balthazar de vos. Zeven avonturen met tellen, letters, kleuren en vormen, zonder game-over. Voor twee spelers, met toetsenbord of PS4-controllers en eigen ingesproken Nederlandse stemmen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   /* Zachte kleurvlakken die in elkaar overlopen: geen zwarte randen, wel diepte. */
   :root {
@@ -20,19 +20,25 @@
     --mosterd: #e5a93f;
     --boter: #f4d476;
     --pruim: #2b2150;
-    --letter: 'Shantell Sans', 'Comic Sans MS', ui-rounded, cursive;
-    --rafel: 18px 28px 16px 26px / 26px 16px 28px 18px;
+    --letter: 'Nunito', ui-rounded, 'Segoe UI', sans-serif;
+    --pixel: 'Pixelify Sans', 'Nunito', ui-rounded, sans-serif;
+    --maat: 1;
+    --rafel: 10px;
     --schaduw: 0 7px 18px rgba(70, 30, 100, .28);
     --zacht: linear-gradient(160deg, #fffaf0, #fbe9e4 60%, #efe2f6);
     color-scheme: light;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Alle tekst schaalt mee met het scherm, zodat hij op de tv leesbaar blijft. */
+  html { font-size: calc(clamp(14px, 2.35vmin, 40px) * var(--maat)); }
   html, body { height: 100%; }
   body {
     overflow: hidden;
     background: #241a3a;
     color: var(--inkt);
     font-family: var(--letter);
+    font-size: 1rem;
+    font-weight: 700;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -44,18 +50,17 @@
   button:focus-visible, .knop:focus-within { outline: 4px solid var(--mosterd); outline-offset: 3px; }
   button:disabled { opacity: .45; cursor: default; }
   #doek { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #korrel { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: multiply; z-index: 8; }
 
   .knop {
     display: inline-block;
     background: var(--zacht);
     border-radius: var(--rafel);
     box-shadow: var(--schaduw);
-    padding: 8px 20px;
-    font-weight: 700;
+    padding: .4em 1em;
+    font-weight: 800;
   }
   .knop:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 8px rgba(70, 30, 100, .28); }
-  .knop.groot { background: linear-gradient(160deg, #ffc2d1, #f08fb0 55%, #c98be0); padding: .1em 1.5em; font-size: clamp(28px, 6vmin, 44px); font-weight: 800; }
+  .knop.groot { background: linear-gradient(160deg, #ffc2d1, #f08fb0 55%, #c98be0); padding: .1em 1.5em; font-size: 2.2rem; font-weight: 900; }
 
   /* Tekstwolkje */
   #wolkje {
@@ -64,13 +69,13 @@
     left: 50%;
     width: max-content;
     max-width: var(--wolk-breed, min(560px, calc(100vw - 32px)));
-    padding: 12px 26px 15px;
+    padding: .4em .9em .5em;
     background: var(--zacht);
     border-radius: var(--rafel);
     box-shadow: var(--schaduw);
-    font-size: clamp(17px, 2.1vw, 24px);
-    font-weight: 500;
-    line-height: 1.35;
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.28;
     text-align: center;
     text-wrap: balance;
     opacity: 0;
@@ -80,7 +85,7 @@
     z-index: 2;
   }
   #wolkje.zichtbaar { opacity: 1; transform: translate(-50%, 0) rotate(-.6deg) scale(1); }
-  #spreker { display: block; font-size: .72em; font-weight: 800; color: var(--wie, var(--roze-diep)); }
+  #spreker { display: block; font-size: .72em; font-weight: 900; color: var(--wie, var(--roze-diep)); }
   /* Knopjes rechtsboven, voor de ouder */
   .in-studio #knoppen { display: none; }
   #knoppen {
@@ -92,13 +97,13 @@
     z-index: 7;
   }
   #knoppen button {
-    width: 48px; height: 48px;
-    border-radius: 48% 52% 50% 50%;
+    width: max(44px, 2.4rem); height: max(44px, 2.4rem);
+    border-radius: 12px;
     background: var(--zacht);
     box-shadow: 0 4px 10px rgba(70, 30, 100, .3);
     display: grid; place-items: center;
   }
-  #knoppen svg { width: 26px; height: 26px; fill: none; stroke: var(--inkt); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+  #knoppen svg { width: 55%; height: 55%; fill: none; stroke: var(--inkt); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
   #geluid .kruis, #geluid.uit .golf, #liedje .streep { display: none; }
   #geluid.uit .kruis, #liedje.uit .streep { display: inline; }
 
@@ -107,7 +112,7 @@
     left: 50%;
     bottom: calc(22px + env(safe-area-inset-bottom));
     translate: -50% 0;
-    font-size: 26px;
+    font-size: 1.6rem;
     background: linear-gradient(160deg, #ffc2d1, #f08fb0 55%, #c98be0);
     white-space: nowrap;
     z-index: 3;
@@ -133,15 +138,15 @@
     gap: 2vmin 5vmin;
     padding: 16px;
   }
-  #held { width: min(46vmin, 380px); height: min(46vmin, 380px); }
-  .tekstblok { display: flex; flex-direction: column; align-items: center; gap: 2.2vmin; max-width: 520px; color: var(--wit); }
-  h1, h2 { font-weight: 800; line-height: 1; text-wrap: balance; rotate: -2deg; }
-  h1 { font-size: clamp(40px, 10.5vmin, 88px); color: var(--boter); text-shadow: .04em .05em 0 #e2739c, .08em .1em 0 #7d55b5; }
-  h2 { font-size: clamp(28px, 6vmin, 50px); color: var(--boter); text-shadow: .04em .05em 0 #e2739c, .08em .1em 0 #7d55b5; }
-  .onder-titel { font-size: clamp(16px, 3vmin, 23px); font-weight: 500; text-wrap: balance; }
+  #held { width: min(46vmin, 46vw); height: min(46vmin, 46vw); }
+  .tekstblok { display: flex; flex-direction: column; align-items: center; gap: 1.8vmin; max-width: min(30rem, 100%); color: var(--wit); }
+  h1, h2 { font-family: var(--pixel); font-weight: 700; line-height: 1; text-wrap: balance; }
+  h1 { font-size: min(4.2rem, 13vw); color: var(--boter); text-shadow: .05em .05em 0 #c4567a, .1em .1em 0 #453d73; }
+  h2 { font-size: min(2.6rem, 9vw); color: var(--boter); text-shadow: .05em .05em 0 #c4567a, .1em .1em 0 #453d73; }
+  .onder-titel { font-size: 1.15rem; text-wrap: balance; }
   .knop.groot, #start .knop { color: var(--inkt); }
-  #stemmen { font-size: clamp(15px, 2.4vmin, 18px); }
-  .uitleg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: clamp(14px, 2.3vmin, 17px); font-weight: 500; }
+  #stemmen { font-size: .85rem; }
+  .uitleg { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1em; font-size: .9rem; }
   .uitleg span { display: flex; align-items: center; gap: 6px; }
   kbd {
     font-family: var(--letter);
@@ -150,8 +155,8 @@
     background: var(--zacht);
     border-radius: 8px 10px 7px 9px;
     box-shadow: 0 3px 0 #9d7bc0;
-    min-width: 1.9em;
-    padding: 0 8px;
+    min-width: 1.7em;
+    padding: 0 .4em;
   }
 
   #boek { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2.4vh; padding: 14px; }
@@ -159,7 +164,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(8px, 2vmin, 22px);
-    width: min(1180px, 100%, max(420px, (100vh - 190px) * 2.8));
+    width: min(100%, max(420px, (100vh - 11rem) * 2.6));
     flex: none;
   }
   .kaart {
@@ -176,8 +181,8 @@
   }
   .kaart:nth-child(odd) { rotate: -1.2deg; }
   .kaart:nth-child(even) { rotate: 1.1deg; }
-  .kaart canvas { width: 100%; height: auto; aspect-ratio: 440 / 280; }
-  .kaart span { font-weight: 700; font-size: clamp(12px, 2.6vmin, 20px); line-height: 1.2; text-wrap: balance; }
+  .kaart canvas { width: 100%; height: auto; aspect-ratio: 150 / 95; }
+  .kaart span { font-weight: 800; font-size: 1rem; line-height: 1.2; text-wrap: balance; }
   .kaart.gekozen { background: linear-gradient(165deg, #fff3bd, #ffd2a6); transform: scale(1.06); outline: 5px solid #f08fb0; outline-offset: 2px; }
   .medaille {
     position: absolute;
@@ -274,6 +279,47 @@
   .studio-voet p { flex-basis: 100%; font-size: 13px; line-height: 1.4; text-align: center; }
   #studio-open { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
+  /* Het menu en de vraag om te stoppen */
+  #menu {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    display: flex;
+    background: rgba(23, 17, 31, .8);
+    overflow: auto;
+    touch-action: pan-y;
+    padding: 8px;
+  }
+  .menu-vak {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .6rem;
+    padding: .9rem 1.2rem 1.1rem;
+    max-width: 100%;
+    background: #332b57;
+    color: var(--wit);
+    border-radius: 14px;
+    box-shadow: 0 0 0 5px #7a5a96, 0 18px 40px rgba(0, 0, 0, .45);
+    text-align: center;
+  }
+  .menu-vak h2 { font-size: 2.2rem; }
+  #menu-vraag { max-width: 22rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; }
+  .menu-rij { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .8rem 1.4rem; }
+  #menu-knoppen { display: flex; flex-direction: column; gap: .4rem; width: 19rem; max-width: 100%; }
+  .menu-knop {
+    background: var(--wit);
+    color: var(--inkt);
+    border-radius: 10px;
+    padding: .3em .7em;
+    font-size: 1.15rem;
+    font-weight: 800;
+    text-align: left;
+  }
+  .menu-knop.gekozen { background: var(--boter); box-shadow: 0 0 0 4px #ee86b0; transform: scale(1.03); }
+  #menu-hulp { width: 16rem; max-width: 100%; height: auto; }
+
   /* Knoppen op een aanraakscherm */
   #aanraak { display: none; }
   @media (pointer: coarse) {
@@ -294,6 +340,7 @@
     [data-toets="rechts"] { left: calc(100px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); }
     [data-toets="omlaag"] { right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
     [data-toets="omhoog"] { right: calc(14px + env(safe-area-inset-right)); bottom: calc(100px + env(safe-area-inset-bottom)); }
+    [data-toets="wissel"] { right: calc(14px + env(safe-area-inset-right)); bottom: calc(182px + env(safe-area-inset-bottom)); }
     #aanraak [data-toets="spatie"] {
       right: calc(100px + env(safe-area-inset-right));
       bottom: calc(18px + env(safe-area-inset-bottom));
@@ -315,6 +362,7 @@
       transform: translateY(-10px);
     }
     #wolkje.zichtbaar { transform: none; top: calc(58px + env(safe-area-inset-top)); }
+    #aanraak [data-toets="wissel"] { bottom: calc(150px + env(safe-area-inset-bottom)); }
     #knoppen { gap: 6px; }
     #knoppen button { width: 40px; height: 40px; }
     #aanraak button { width: 60px; height: 60px; font-size: 26px; }
@@ -353,8 +401,11 @@
 <div id="wolkje" role="status"><span id="spreker"></span><span id="tekst"></span></div>
 
 <div id="knoppen" hidden>
-  <button id="naarboek" type="button" aria-label="Naar het boek met avonturen" hidden>
+  <button id="naarboek" type="button" aria-label="Naar het boek met avonturen" title="Naar het boek" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13"/></svg>
+  </button>
+  <button id="menuknop" type="button" aria-label="Menu" title="Menu (Esc)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
   <button id="liedje" type="button" aria-label="Liedje uit" title="Liedje aan of uit" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -383,6 +434,18 @@
   <button type="button" data-toets="omhoog" aria-label="Omhoog">▲</button>
   <button type="button" data-toets="omlaag" aria-label="Omlaag">▼</button>
   <button type="button" data-toets="spatie" aria-label="Pirouette">★</button>
+  <button type="button" data-toets="wissel" aria-label="Wissel tussen Tina en Balthazar">⇄</button>
+</div>
+
+<div id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="menu-titel">
+  <div class="menu-vak">
+    <h2 id="menu-titel">Pauze</h2>
+    <p id="menu-vraag" hidden></p>
+    <div class="menu-rij">
+      <div id="menu-knoppen"></div>
+      <canvas id="menu-hulp" width="400" height="430" aria-hidden="true"></canvas>
+    </div>
+  </div>
 </div>
 
 <section id="start">
@@ -392,15 +455,21 @@
     <p class="onder-titel">Zeven avonturen op de grote heuvel in het diepe bos, met Balthazar de vos</p>
     <button id="speel" class="knop groot" type="button">Spelen</button>
     <p class="uitleg">
-      <span><kbd>←</kbd><kbd>→</kbd> lopen</span>
-      <span><kbd>↑</kbd> springen</span>
-      <span><kbd>↓</kbd> naar beneden</span>
-      <span><kbd>spatie</kbd> pirouette</span>
+      <span>🎮 <kbd>✕</kbd> springen</span>
+      <span><kbd>□</kbd> toveren</span>
+      <span><kbd>○</kbd> kleur</span>
+      <span><kbd>△</kbd> hoed</span>
+      <span><kbd>L1</kbd> wissel</span>
+      <span><kbd>OPTIONS</kbd> menu</span>
     </p>
     <p class="uitleg">
-      <span>🎮 Controller: <kbd>✕</kbd> springen <kbd>□</kbd> pirouette</span>
-      <span>Tweede controller (of <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>): speel Balthazar</span>
+      <span>⌨️ <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> <kbd>spatie</kbd></span>
+      <span><kbd>C</kbd> kleur</span>
+      <span><kbd>V</kbd> hoed</span>
+      <span><kbd>X</kbd> wissel</span>
+      <span><kbd>Esc</kbd> menu</span>
     </p>
+    <p class="uitleg"><span>Tweede speler: tweede controller, of <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>F</kbd><kbd>Q</kbd><kbd>E</kbd></span></p>
     <button id="stemmen" class="knop" type="button">🎤 Stemmen inspreken</button>
   </div>
 </section>
@@ -439,20 +508,22 @@
   </footer>
 </section>
 
-<div id="korrel" aria-hidden="true"></div>
-
 <script src="stijl.js"></script>
+<script src="pixel.js"></script>
 <script src="teksten.js"></script>
 <script src="muziek.js"></script>
 <script src="geluid.js"></script>
 <script src="opname.js"></script>
 <script src="figuren.js"></script>
 <script src="wereld.js"></script>
+<script src="landschap.js"></script>
+<script src="camera.js"></script>
 <script src="avonturen.js"></script>
 <script src="modeshow.js"></script>
 <script src="leren.js"></script>
 <script src="vos.js"></script>
 <script src="pad.js"></script>
+<script src="menu.js"></script>
 <script src="spel.js"></script>
 </body>
 </html>

@@ -1,12 +1,11 @@
 'use strict';
-// De tekenstijl: zachte kleurvlakken die in elkaar overlopen, zonder zwarte
-// lijnen eromheen. De randen trillen een beetje (alsof elk plaatje opnieuw
-// geknipt wordt) en er ligt een fijne korrel over alles heen.
+// De tekenstijl: vlakken met harde licht- en schaduwbanen, zonder zwarte
+// lijnen. pixel.js tekent alles op een lage resolutie met een vast palet.
 
 const TAU = Math.PI * 2;
 const INKT = '#4b3358';   // zachte pruimkleur voor oogjes en mondjes, geen zwart
-const ZOOM = 'rgba(150,112,190,.34)';   // lila schaduwrandje om heel lichte vlakken
-const HAND = "'Shantell Sans', 'Comic Sans MS', ui-rounded, cursive";
+const HAND = "'Pixelify Sans', 'Nunito', ui-rounded, sans-serif";   // cijfers en opschriften
+const LEES = "'Nunito', ui-rounded, 'Segoe UI', sans-serif";        // letters om te leren
 
 const KLEUR = {
   papier: '#f8ecd4', wit: '#fdf8ec', roze: '#e8869c', rozeDiep: '#c4567a', blos: '#f3b4ae',
@@ -45,10 +44,9 @@ function zaad(n) {
   };
 }
 
-// ── Het trillen van de lijnen ──
-// Drie tekeningetjes die elkaar afwisselen. Achtergronden staan stil (kader 0).
-let kader = 0;
-const zetKader = (n) => { kader = n; };
+// ── Een beetje scheef ──
+// Vormen zijn niet kaarsrecht, maar staan stil.
+const kader = 0;
 
 function ruisje(z, i) {
   let h = (z + i * 7919 + kader * 104729) | 0;
@@ -67,13 +65,18 @@ function vormZaad(a, b, kleur) {
 
 const isHex = (k) => typeof k === 'string' && k.length === 7 && k[0] === '#';
 
-// Licht van linksboven: een vlak loopt zacht van warm licht naar iets paars.
+// Licht van linksboven, in drie harde banen: licht, kleur, schaduw.
 function verf(ctx, kleur, x0, y0, x1, y1) {
-  if (!isHex(kleur) || (x1 - x0 < 26 && y1 - y0 < 26)) return kleur;
-  const g = ctx.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.4, y1);
-  g.addColorStop(0, mengKleur(kleur, '#fff1d6', 0.26));
-  g.addColorStop(0.55, kleur);
-  g.addColorStop(1, mengKleur(kleur, '#8a3f9a', 0.19));
+  if (!isHex(kleur) || (x1 - x0 < 15 && y1 - y0 < 15)) return kleur;
+  const g = ctx.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.35, y1);
+  const licht = mengKleur(kleur, '#fff1d6', 0.24);
+  const donker = mengKleur(kleur, '#3a2468', 0.26);
+  g.addColorStop(0, licht);
+  g.addColorStop(0.27, licht);
+  g.addColorStop(0.28, kleur);
+  g.addColorStop(0.69, kleur);
+  g.addColorStop(0.7, donker);
+  g.addColorStop(1, donker);
   return g;
 }
 
@@ -81,12 +84,8 @@ function inkt(ctx, vul, rand, dikte, vak) {
   if (vul) {
     ctx.fillStyle = vak ? verf(ctx, vul, vak[0], vak[1], vak[2], vak[3]) : vul;
     ctx.fill();
-    // Geen donkere lijnen om vlakken. Alleen wit krijgt een lila zoompje.
-    if (rand === INKT) {
-      if ((vul !== KLEUR.wit && vul !== KLEUR.sneeuw) || !vak || vak[2] - vak[0] < 13) return;
-      rand = ZOOM;
-      dikte = 2.2;
-    }
+    // Geen donkere lijnen om vlakken (figuren krijgen hun randje in pixel.js).
+    if (rand === INKT) return;
   }
   if (rand) {
     ctx.strokeStyle = rand;
@@ -194,6 +193,7 @@ function arceer(ctx, x, y, rx, ry) {
 // Zachte lichtgloed. Elke kleur wordt één keer voorgetekend en daarna hergebruikt.
 const gloedKaartjes = new Map();
 function gloed(ctx, x, y, straal, rgb, sterkte = 1) {
+  if (ctx.sprite) return;   // een zachte gloed wordt in een sprite een harde schijf
   let kaart = gloedKaartjes.get(rgb);
   if (!kaart) {
     kaart = document.createElement('canvas');
@@ -257,22 +257,4 @@ function tekst(ctx, woorden, x, y, maat, kleur = KLEUR.wit, rand = INKT) {
   ctx.fillStyle = kleur;
   ctx.fillText(woorden, x, y);
   ctx.textBaseline = 'alphabetic';
-}
-
-// Papierkorrel: één keer gemaakt, daarna als laag over het hele scherm gelegd.
-function maakKorrel() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const beeld = g.createImageData(256, 256);
-  const r = zaad(99);
-  for (let i = 0; i < beeld.data.length; i += 4) {
-    const v = 255 - r() * r() * 36;
-    beeld.data[i] = v;
-    beeld.data[i + 1] = v - 3;
-    beeld.data[i + 2] = v - 9;
-    beeld.data[i + 3] = 255;
-  }
-  g.putImageData(beeld, 0, 0);
-  return c.toDataURL();
 }
