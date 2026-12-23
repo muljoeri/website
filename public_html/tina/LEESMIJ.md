@@ -83,6 +83,15 @@ figuur mee. Speler twee doet mee zodra er op de tweede controller een knop wordt
 Wie als eerste op een controllerknop drukt, is speler één. Staat het verkeerd om, druk dan op
 **SHARE**: de controllers wisselen van rol. Alleen speler één heeft het menu.
 
+## Het spel afsluiten
+
+Druk op **OPTIONS** (of Esc), kies **Spel afsluiten** en dan **Ja, afsluiten**. Op het beginscherm
+staat ook een knop "Afsluiten". Er komt een welterusten-plaatje en daarna sluit het venster.
+
+Dat sluiten lukt als het spel rechtstreeks in een eigen venster is geopend, zoals met de
+Steam-instelling hieronder. In een gewoon tabblad waar je al eerder iets bekeek staat de browser het
+niet toe; dan blijft het welterusten-plaatje staan en kun je het tabblad zelf sluiten.
+
 ## Op de tv met Steam Link
 
 Dit moet op de computer waar Steam draait. Steam Link en een echte controller heb ik niet kunnen
@@ -102,8 +111,7 @@ testen; de besturing is getest met nagebootste controllers.
 3. Koppel de PS4-controllers aan de Steam Link (of aan de computer). Kies bij de
    controller-indeling van "Tina Ballarina" het sjabloon **Gamepad** (niet "Toetsenbord" of
    "Desktop"), anders ziet het spel de twee controllers niet apart.
-4. Start op de tv via Steam Link "Tina Ballarina". Stoppen: houd de PS-knop ingedrukt en sluit
-   het spel, of druk op de computer op Alt+F4.
+4. Start op de tv via Steam Link "Tina Ballarina". Stoppen: zie hieronder.
 
 Heb je zelf stemmen ingesproken? Dit venster heeft een eigen opslag. Bewaar ze in je gewone
 browser als `stemmen.json`, start "Tina Ballarina" één keer op de computer zelf, en kies daar
@@ -139,7 +147,7 @@ Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
 ## Techniek
 
 Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden door de code zelf
-gemaakt; de liedjes zijn eigen wijsjes, gespeeld als op een oude spelcomputer (8-bit). Het spel werkt ook door `index.html` dubbel te klikken.
+gemaakt; de liedjes zijn eigen wijsjes: rustig, met een gitaar vol galm, een ronde bas en zachte drums. Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
@@ -155,6 +163,6 @@ gemaakt; de liedjes zijn eigen wijsjes, gespeeld als op een oude spelcomputer (8
 - `stijl.js`: de kleurvlakken en schaduwen
 - `pixel.js`: de pixellaag (lage resolutie, vast palet, randjes om de figuren)
 - `teksten.js`: alles wat er gezegd wordt
-- `muziek.js`: de 8-bit liedjes; elke wereld en de trailer hebben een eigen nummer
+- `muziek.js`: de rustige gitaarliedjes; elke wereld en de trailer hebben een eigen nummer
 - `geluid.js`: afspelen van muziek, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames

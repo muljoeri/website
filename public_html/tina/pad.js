@@ -56,7 +56,8 @@ const Pad = (() => {
       return;
     }
     if (scherm === 'start') {
-      if (neer.some((n) => knop(n) || n === 'options')) begin();
+      if (neer.includes('options')) Menu.toon();
+      else if (neer.some(knop)) begin();
       return;
     }
     if (scherm === 'boek') {
@@ -114,6 +115,11 @@ const Pad = (() => {
       vorig.set(p.index, nu);
       const neer = Object.keys(nu).filter((k) => nu[k] && !oud[k]);
       const los = Object.keys(nu).filter((k) => !nu[k] && oud[k]);
+      // Na het afsluiten: toch nog een knop, dan gaan we weer spelen.
+      if (scherm === 'weg') {
+        if (neer.length) toch();
+        continue;
+      }
       // In de trailer is elke controller gelijk; wie speelt blijkt daarna pas.
       if (scherm === 'trailer') {
         if (neer.length) {

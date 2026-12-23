@@ -65,8 +65,7 @@ const Geluid = (() => {
     const t = ac.currentTime + wanneer;
     const osc = ac.createOscillator();
     const vol = ac.createGain();
-    if (o.golf) osc.setPeriodicWave(chipGolf(ac, o.golf));
-    else osc.type = o.type || 'sine';
+    osc.type = o.type || 'sine';
     osc.frequency.setValueAtTime(freq, t);
     if (o.naar) osc.frequency.exponentialRampToValueAtTime(o.naar, t + duur);
     vol.gain.setValueAtTime(0.0001, t);
@@ -97,11 +96,10 @@ const Geluid = (() => {
     bron.start(t); bron.stop(t + duur + 0.05);
   }
 
-  // Een belletje van de spelcomputer: een smalle blokgolf, een octaaf hoger
-  // een tikje erachteraan.
+  // Een speeldoosjesklank: grondtoon plus een zachte boventoon.
   function bel(n, wanneer, duur, volume, bus, echo) {
-    toon(hz(n), wanneer, duur * 0.7, { golf: 'p25', vol: volume * 0.5, bus, galm: echo, aanzet: 0.004 });
-    toon(hz(n + 12), wanneer + 0.035, duur * 0.25, { golf: 'p12', vol: volume * 0.18, bus, aanzet: 0.004 });
+    toon(hz(n), wanneer, duur, { vol: volume, bus, galm: echo });
+    toon(hz(n) * 3, wanneer, duur * 0.35, { vol: volume * 0.18, bus });
   }
 
   function praat() {
@@ -143,7 +141,7 @@ const Geluid = (() => {
     tover() { for (let i = 0; i < 14; i++) bel(willekeurig() + 12, i * 0.07, 0.5, 0.07, null, 0.6); },
     gevonden() {
       [72, 76, 79, 84].forEach((n, i) => bel(n, i * 0.13, 0.5, 0.2, null, 0.4));
-      [72, 76, 79, 84].forEach((n) => toon(hz(n), 0.58, 1.3, { golf: 'p50', vol: 0.03, galm: 0.3 }));
+      [72, 76, 79, 84].forEach((n) => toon(hz(n), 0.58, 1.3, { type: 'triangle', vol: 0.07, galm: 0.3 }));
     },
     vuurwerk() {
       ruis(0, 0.5, 2500, 300, 0.18);
@@ -178,7 +176,7 @@ const Geluid = (() => {
     dreun() {
       toon(95, 0, 1.4, { naar: 32, vol: 0.5, aanzet: 0.005 });
       ruis(0, 0.9, 900, 90, 0.35, null, 0.02);
-      [48, 60, 64, 67, 72].forEach((n) => toon(hz(n), 0.02, 2.4, { golf: 'p50', vol: 0.035, galm: 0.4 }));
+      [48, 60, 64, 67, 72].forEach((n) => toon(hz(n), 0.02, 2.4, { type: 'triangle', vol: 0.07, galm: 0.4 }));
     },
   };
 

@@ -1280,6 +1280,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const naam = e.code === 'Space' ? 'spatie' : TOETSNAMEN[e.key];
+  if (scherm === 'weg') {
+    // Wie Alt+F4 of Ctrl+W drukt, wil het venster dicht en niet verder spelen.
+    if (/^(F\d|Alt|Control|Meta)/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (!e.repeat) toch();
+    return;
+  }
   if (scherm === 'trailer') {
     if (/^F\d/.test(e.key)) return;
     e.preventDefault();
@@ -1293,6 +1300,7 @@ window.addEventListener('keydown', (e) => {
   if (scherm === 'start') {
     // Een toets die nog van het overslaan is ingedrukt, start niet meteen het boek.
     if (e.repeat) return;
+    if (e.key === 'Escape') { Menu.toon(); return; }
     // Knoppen die zelf de focus hebben, doen hun eigen ding.
     if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
     if (naam || e.key === 'Enter') { e.preventDefault(); begin(); }
@@ -1380,7 +1388,52 @@ function naarStart() {
   $('start').hidden = false;
 }
 
+// Een venster dat rechtstreeks op het spel is geopend (zoals via Steam) mag
+// zichzelf sluiten. Kan dat niet, dan blijft het welterusten-scherm staan.
+let wegSinds = 0;
+let sluitStraks = null;
+function afsluiten() {
+  opruimen('feest');
+  scherm = 'weg';
+  Menu.sluit();
+  document.body.classList.remove('speelt');
+  for (const id of ['start', 'boek', 'knoppen', 'weg-hulp']) $(id).hidden = true;
+  $('weg').hidden = false;
+  tekenWelterusten();
+  Geluid.muziekAan(false);
+  Geluid.zeg('weg.dag');
+  wegSinds = performance.now();
+  sluitStraks = setTimeout(() => {
+    window.close();
+    // Zijn we er dan nog, dan mocht het niet.
+    sluitStraks = setTimeout(() => { $('weg-hulp').hidden = false; }, 600);
+  }, 2200);
+}
+
+// Toch nog niet naar bed.
+function toch() {
+  if (scherm !== 'weg' || performance.now() - wegSinds < 700) return;
+  clearTimeout(sluitStraks);
+  $('weg').hidden = true;
+  Geluid.stil();
+  Geluid.muziekAan(true);
+  Geluid.muziek('heuvel', true);
+  naarStart();
+}
+
+function tekenWelterusten() {
+  Pixel.plaatje($('weg-plaatje'), 260, 165, 0.82, (g) => {
+    tekenMaan(g, 219, 43, 15, 0, false, false);
+    for (const [x, y, r] of [[34, 30, 6], [22, 92, 4], [120, 30, 5], [236, 104, 5], [190, 12, 4]]) fonkel(g, x, y, r, '#fbf0cc');
+    ovaal(g, 122, 152, 98, 11, '#3f6b5b');
+    tekenTina(g, 82, 152, { t: 0, richting: 1, slaapt: true, schoenen: true, schaal: 0.9 });
+    tekenBalthazar(g, 158, 152, { t: 1, richting: -1, stijl: Vos.stijl, slaapt: true, schaal: 0.9 });
+  });
+}
+
 $('speel').addEventListener('click', (e) => { e.currentTarget.blur(); begin(); });
+$('afsluiten').addEventListener('click', (e) => { e.currentTarget.blur(); Geluid.start(); Menu.toon('weg'); });
+$('weg').addEventListener('pointerup', toch);
 $('trailer').addEventListener('click', (e) => { e.currentTarget.blur(); Geluid.start(); Trailer.begin(naarStart); });
 $('stemmen').addEventListener('click', (e) => { e.currentTarget.blur(); openStudio(); });
 $('verder').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });

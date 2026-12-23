@@ -45,7 +45,7 @@ const Menu = (() => {
   const uitleg = document.getElementById('menu-vraag');
   const lijst = document.getElementById('menu-knoppen');
   const hulp = document.getElementById('menu-hulp');
-  let soort = null;       // null, 'pauze' of 'stop'
+  let soort = null;       // null, 'pauze', 'stop' (avontuur verlaten) of 'weg' (afsluiten)
   let keuze = 0;
   let items = [];
 
@@ -91,14 +91,22 @@ const Menu = (() => {
     if (!Pad.actief && document.fullscreenEnabled) {
       uit.push({ t: '⛶ Volledig scherm', doe: () => document.getElementById('scherm').click() });
     }
-    if (scherm === 'boek') uit.push({ t: '🎬 Trailer bekijken', doe: () => { sluit(); Trailer.begin(naarBoek); } });
+    if (scherm === 'boek' || scherm === 'start') {
+      const terug = scherm === 'boek' ? naarBoek : naarStart;
+      uit.push({ t: '🎬 Trailer bekijken', doe: () => { sluit(); Trailer.begin(terug); } });
+    }
     if (spel) uit.push({ t: '📖 Stoppen, naar het boek', doe: () => { if (s.klaar != null) naarBoek(); else toon('stop'); } });
+    uit.push({ t: '🚪 Spel afsluiten', doe: () => toon('weg') });
     return uit;
   }
 
   const stopItems = () => [
     { t: '▶ Nee, verder spelen', doe: sluit },
     { t: '📖 Ja, stoppen', doe: () => { sluit(); naarBoek(); } },
+  ];
+  const wegItems = () => [
+    { t: '▶ Nee, verder spelen', doe: sluit },
+    { t: '🚪 Ja, afsluiten', doe: () => { sluit(); afsluiten(); } },
   ];
 
   function tekenHulp() {
@@ -124,12 +132,16 @@ const Menu = (() => {
   }
 
   function bouw() {
-    items = soort === 'stop' ? stopItems() : pauzeItems();
+    items = soort === 'stop' ? stopItems() : soort === 'weg' ? wegItems() : pauzeItems();
     keuze = klem(keuze, 0, items.length - 1);
-    titel.textContent = soort === 'stop' ? 'Stoppen?' : 'Pauze';
-    uitleg.hidden = soort !== 'stop';
+    titel.textContent = { stop: 'Stoppen?', weg: 'Afsluiten?' }[soort] || 'Pauze';
+    uitleg.hidden = soort === 'pauze';
     if (soort === 'stop') uitleg.textContent = `Wil je ‘${AV().titel}’ echt verlaten? Wat je gevonden hebt, begint dan opnieuw.`;
-    hulp.hidden = soort === 'stop';
+    if (soort === 'weg') {
+      uitleg.textContent = 'Wil je het spel echt afsluiten?'
+        + (scherm === 'spel' && s.klaar == null ? ' Dit avontuur begint de volgende keer opnieuw.' : '');
+    }
+    hulp.hidden = soort !== 'pauze';
     lijst.replaceChildren(...items.map((item, i) => {
       const knop = document.createElement('button');
       knop.type = 'button';
@@ -167,7 +179,7 @@ const Menu = (() => {
     vak.hidden = false;
     document.activeElement?.blur?.();
     bouw();
-    if (welke === 'stop') Geluid.zeg('menu.stop');
+    if (welke !== 'pauze') Geluid.zeg(`menu.${welke}`);
   }
 
   function sluit() {

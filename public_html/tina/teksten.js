@@ -47,6 +47,8 @@ const GROEPEN = [
     ['alg.egel', 'egel', 'Wat dans jij mooi, Tina!'],
     ['alg.nieuw', 'tina', 'Wat een avontuur! Druk op de knop voor een nieuw avontuur.'],
     ['menu.stop', 'verteller', 'Wil je dit avontuur echt stoppen?'],
+    ['menu.weg', 'verteller', 'Wil je het spel afsluiten?'],
+    ['weg.dag', 'tina', 'Dag! Tot de volgende keer!'],
     ['wissel.tina', 'tina', 'Nu ben ik aan de beurt!'],
     ['wissel.balt', 'balt', 'Mijn beurt. Kijk en bewonder!'],
   ] },
