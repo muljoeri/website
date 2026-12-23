@@ -9,8 +9,9 @@ Elke app staat in een eigen map met een eigen LEESMIJ.
 | **Mulschappen**: de boodschappen-app | `public_html/boodschappen/` | [openen](https://muljoeri.github.io/website/public_html/boodschappen/) |
 | **Smulmul**: Mulschappen voor Albert Heijn | `public_html/smulmul/` | [openen](https://muljoeri.github.io/website/public_html/smulmul/) |
 | **Mulschappen koppeling**: Chrome-extensie voor het AH-mandje | `tools/mulkuik-extensie/` | zie de README daar |
+| **Tina Ballarina**: avonturenspel voor een kleuter | `public_html/tina/` | [openen](https://muljoeri.github.io/website/public_html/tina/) |
 
-De apps delen hun gegevens via één Firebase-project (inloggen met Google, een gedeeld huishouden).
+De boodschappen- en kookapps delen hun gegevens via één Firebase-project (inloggen met Google, een gedeeld huishouden).
 De beveiligingsregels staan in `public_html/mulchelin/firestore.rules`.
 
 ## Werkwijze

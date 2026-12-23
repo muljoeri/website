@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tina Ballarina</title>
+<meta name="claude:search" content="Een avonturenspel voor kleuters met Tina Ballarina, een konijntje in een balletpakje, en Balthazar de vos. Zeven avonturen met tellen, letters, kleuren en vormen, zonder game-over. Voor twee spelers, met toetsenbord of PS4-controllers en eigen ingesproken Nederlandse stemmen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Zachte kleurvlakken die in elkaar overlopen: geen zwarte randen, wel diepte. */
+  :root {
+    --papier: #f8ecd4;
+    --papier-diep: #efdcb8;
+    --wit: #fdf8ec;
+    --inkt: #4b3358;
+    --roze: #e8869c;
+    --roze-diep: #b64c70;
+    --mosterd: #e5a93f;
+    --boter: #f4d476;
+    --pruim: #2b2150;
+    --letter: 'Shantell Sans', 'Comic Sans MS', ui-rounded, cursive;
+    --rafel: 18px 28px 16px 26px / 26px 16px 28px 18px;
+    --schaduw: 0 7px 18px rgba(70, 30, 100, .28);
+    --zacht: linear-gradient(160deg, #fffaf0, #fbe9e4 60%, #efe2f6);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    overflow: hidden;
+    background: #241a3a;
+    color: var(--inkt);
+    font-family: var(--letter);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  [hidden] { display: none !important; }
+  button, .knop { font: inherit; color: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent; }
+  body.pad, body.pad * { cursor: none; }
+  button:focus-visible, .knop:focus-within { outline: 4px solid var(--mosterd); outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  #doek { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #korrel { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: multiply; z-index: 8; }
+
+  .knop {
+    display: inline-block;
+    background: var(--zacht);
+    border-radius: var(--rafel);
+    box-shadow: var(--schaduw);
+    padding: 8px 20px;
+    font-weight: 700;
+  }
+  .knop:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 8px rgba(70, 30, 100, .28); }
+  .knop.groot { background: linear-gradient(160deg, #ffc2d1, #f08fb0 55%, #c98be0); padding: .1em 1.5em; font-size: clamp(28px, 6vmin, 44px); font-weight: 800; }
+
+  /* Tekstwolkje */
+  #wolkje {
+    position: fixed;
+    top: calc(var(--wolk-boven, 12px) + env(safe-area-inset-top));
+    left: 50%;
+    width: max-content;
+    max-width: var(--wolk-breed, min(560px, calc(100vw - 32px)));
+    padding: 12px 26px 15px;
+    background: var(--zacht);
+    border-radius: var(--rafel);
+    box-shadow: var(--schaduw);
+    font-size: clamp(17px, 2.1vw, 24px);
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+    opacity: 0;
+    transform: translate(-50%, -12px) rotate(-.6deg) scale(.96);
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+    z-index: 2;
+  }
+  #wolkje.zichtbaar { opacity: 1; transform: translate(-50%, 0) rotate(-.6deg) scale(1); }
+  #spreker { display: block; font-size: .72em; font-weight: 800; color: var(--wie, var(--roze-diep)); }
+  /* Knopjes rechtsboven, voor de ouder */
+  .in-studio #knoppen { display: none; }
+  #knoppen {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+    display: flex;
+    gap: 10px;
+    z-index: 7;
+  }
+  #knoppen button {
+    width: 48px; height: 48px;
+    border-radius: 48% 52% 50% 50%;
+    background: var(--zacht);
+    box-shadow: 0 4px 10px rgba(70, 30, 100, .3);
+    display: grid; place-items: center;
+  }
+  #knoppen svg { width: 26px; height: 26px; fill: none; stroke: var(--inkt); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+  #geluid .kruis, #geluid.uit .golf, #liedje .streep { display: none; }
+  #geluid.uit .kruis, #liedje.uit .streep { display: inline; }
+
+  #verder {
+    position: fixed;
+    left: 50%;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    font-size: 26px;
+    background: linear-gradient(160deg, #ffc2d1, #f08fb0 55%, #c98be0);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  /* Startscherm en het boek */
+  #start, #boek {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    touch-action: pan-y;
+    background: linear-gradient(150deg, rgba(74, 46, 128, .8), rgba(150, 70, 140, .68) 55%, rgba(214, 110, 120, .66));
+    color: var(--wit);
+    text-align: center;
+    z-index: 5;
+  }
+  #start {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: safe center;
+    align-items: center;
+    justify-content: center;
+    gap: 2vmin 5vmin;
+    padding: 16px;
+  }
+  #held { width: min(46vmin, 380px); height: min(46vmin, 380px); }
+  .tekstblok { display: flex; flex-direction: column; align-items: center; gap: 2.2vmin; max-width: 520px; color: var(--wit); }
+  h1, h2 { font-weight: 800; line-height: 1; text-wrap: balance; rotate: -2deg; }
+  h1 { font-size: clamp(40px, 10.5vmin, 88px); color: var(--boter); text-shadow: .04em .05em 0 #e2739c, .08em .1em 0 #7d55b5; }
+  h2 { font-size: clamp(28px, 6vmin, 50px); color: var(--boter); text-shadow: .04em .05em 0 #e2739c, .08em .1em 0 #7d55b5; }
+  .onder-titel { font-size: clamp(16px, 3vmin, 23px); font-weight: 500; text-wrap: balance; }
+  .knop.groot, #start .knop { color: var(--inkt); }
+  #stemmen { font-size: clamp(15px, 2.4vmin, 18px); }
+  .uitleg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: clamp(14px, 2.3vmin, 17px); font-weight: 500; }
+  .uitleg span { display: flex; align-items: center; gap: 6px; }
+  kbd {
+    font-family: var(--letter);
+    font-weight: 800;
+    color: var(--inkt);
+    background: var(--zacht);
+    border-radius: 8px 10px 7px 9px;
+    box-shadow: 0 3px 0 #9d7bc0;
+    min-width: 1.9em;
+    padding: 0 8px;
+  }
+
+  #boek { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2.4vh; padding: 14px; }
+  #kaarten {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 2vmin, 22px);
+    width: min(1180px, 100%, max(420px, (100vh - 190px) * 2.8));
+    flex: none;
+  }
+  .kaart {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 6px 8px;
+    background: linear-gradient(165deg, #fff6e2, #fbe0dd 55%, #e4dbf7);
+    color: var(--inkt);
+    border-radius: var(--rafel);
+    box-shadow: var(--schaduw);
+    transition: transform .15s;
+  }
+  .kaart:nth-child(odd) { rotate: -1.2deg; }
+  .kaart:nth-child(even) { rotate: 1.1deg; }
+  .kaart canvas { width: 100%; height: auto; aspect-ratio: 440 / 280; }
+  .kaart span { font-weight: 700; font-size: clamp(12px, 2.6vmin, 20px); line-height: 1.2; text-wrap: balance; }
+  .kaart.gekozen { background: linear-gradient(165deg, #fff3bd, #ffd2a6); transform: scale(1.06); outline: 5px solid #f08fb0; outline-offset: 2px; }
+  .medaille {
+    position: absolute;
+    top: -.4em; right: -.2em;
+    font-style: normal;
+    font-size: clamp(30px, 6vmin, 52px);
+    line-height: 1;
+    color: var(--mosterd);
+    -webkit-text-stroke: 4px #fff6e2;
+    paint-order: stroke fill;
+    rotate: 12deg;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    #kaarten { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(560px, 100%); }
+    /* Ruimte voor de knopjes rechtsboven. */
+    #boek { padding-top: calc(72px + env(safe-area-inset-top)); }
+  }
+
+  /* Stemmen inspreken (voor de ouder) */
+  #studio {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    grid-template-areas: "kop" "kaart" "lijst" "voet";
+    grid-template-rows: auto auto minmax(200px, 1fr) auto;
+    gap: 12px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(160deg, #fbeed8, #f6dfe0 55%, #e3dbf3);
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  @media (min-width: 820px) {
+    #studio {
+      grid-template-areas: "kop kop" "kaart lijst" "voet lijst";
+      grid-template-columns: minmax(0, 440px) minmax(0, 620px);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      justify-content: center;
+      column-gap: 24px;
+    }
+  }
+  .studio-kop { grid-area: kop; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+  .studio-kop h2 { font-size: clamp(24px, 4vmin, 34px); color: var(--roze-diep); text-shadow: none; }
+  #studio-telling { font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; }
+  #studio-kaart {
+    grid-area: kaart;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--wit);
+    border-radius: var(--rafel);
+    box-shadow: var(--schaduw);
+    text-align: center;
+  }
+  #kaart-wie { font-size: 14px; font-weight: 700; }
+  #kaart-tekst { font-size: clamp(20px, 3.4vmin, 28px); font-weight: 700; line-height: 1.3; min-height: 2.6em; display: grid; place-items: center; text-wrap: balance; }
+  #kaart-balk { height: 8px; border-radius: 8px; background: var(--papier-diep); overflow: hidden; }
+  #kaart-balk span { display: block; width: 0; height: 100%; background: var(--roze-diep); }
+  #kaart-balk.loopt span { animation: vol 10.5s linear forwards; }
+  @keyframes vol { to { width: 100%; } }
+  .studio-knoppen { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  #kaart-opnemen { background: var(--roze); flex-basis: 100%; font-size: 22px; }
+  #kaart-opnemen.neemt-op { background: var(--boter); }
+  #kaart-status { min-height: 1.4em; font-size: 15px; font-weight: 500; }
+  #kaart-status.fout { color: var(--roze-diep); font-weight: 700; }
+  #studio-lijst {
+    grid-area: lijst;
+    overflow: auto;
+    min-height: 0;
+    border-radius: 16px;
+    background: var(--wit);
+    box-shadow: var(--schaduw);
+    padding: 6px 10px 10px;
+  }
+  #studio-lijst h3 { font-size: 17px; margin: 12px 4px 4px; }
+  .rij {
+    display: grid;
+    grid-template-columns: 1.4em 6.2em minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border-radius: 10px;
+    padding: 5px 4px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .rij::before { content: '○'; color: #9d8a9a; }
+  .rij.klaar::before { content: '●'; color: #4f8a4a; }
+  .rij span:first-child { font-weight: 700; font-size: 13px; }
+  .rij.nu { background: var(--boter); }
+  .studio-voet { grid-area: voet; display: flex; flex-wrap: wrap; align-content: start; justify-content: center; gap: 10px; }
+  .studio-voet p { flex-basis: 100%; font-size: 13px; line-height: 1.4; text-align: center; }
+  #studio-open { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  /* Knoppen op een aanraakscherm */
+  #aanraak { display: none; }
+  @media (pointer: coarse) {
+    body.speelt #aanraak { display: block; }
+    #aanraak button {
+      position: fixed;
+      width: 72px; height: 72px;
+      border-radius: 48% 52% 47% 53%;
+      background: rgba(253, 248, 236, .85);
+      box-shadow: 0 4px 12px rgba(70, 30, 100, .3);
+      font-size: 32px;
+      font-weight: 800;
+      touch-action: none;
+      z-index: 3;
+    }
+    #aanraak button:active { background: var(--boter); }
+    [data-toets="links"] { left: calc(14px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+    [data-toets="rechts"] { left: calc(100px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+    [data-toets="omlaag"] { right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+    [data-toets="omhoog"] { right: calc(14px + env(safe-area-inset-right)); bottom: calc(100px + env(safe-area-inset-bottom)); }
+    #aanraak [data-toets="spatie"] {
+      right: calc(100px + env(safe-area-inset-right));
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      width: 92px; height: 92px;
+      background: var(--roze);
+      font-size: 48px;
+    }
+  }
+
+  /* Telefoon op zijn kant: alles een maatje kleiner */
+  @media (max-height: 500px) {
+    #wolkje {
+      top: calc(8px + env(safe-area-inset-top));
+      left: auto;
+      right: calc(8px + env(safe-area-inset-right));
+      max-width: min(340px, 44vw);
+      padding: 5px 14px 7px;
+      font-size: 13px;
+      transform: translateY(-10px);
+    }
+    #wolkje.zichtbaar { transform: none; top: calc(58px + env(safe-area-inset-top)); }
+    #knoppen { gap: 6px; }
+    #knoppen button { width: 40px; height: 40px; }
+    #aanraak button { width: 60px; height: 60px; font-size: 26px; }
+    #aanraak [data-toets="rechts"] { left: calc(84px + env(safe-area-inset-left)); }
+    #aanraak [data-toets="omhoog"] { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    #aanraak [data-toets="spatie"] { width: 74px; height: 74px; right: calc(84px + env(safe-area-inset-right)); font-size: 38px; }
+    #boek { gap: 14px; }
+    #boek .uitleg { display: none; }
+  }
+
+  /* Inspreken op een liggende telefoon: kaart links, zinnen rechts */
+  @media (max-height: 500px) and (orientation: landscape) {
+    #studio {
+      grid-template-areas: "kop kop" "kaart lijst" "voet lijst";
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      gap: 8px 12px;
+      overflow: hidden;
+      grid-auto-rows: 0;
+    }
+    #studio-kaart { padding: 8px 10px; gap: 6px; }
+    #studio-kaart .knop { font-size: 14px; padding: 3px 10px; }
+    #kaart-tekst { font-size: 16px; }
+    .studio-voet p { display: none; }
+    .studio-voet .knop { font-size: 13px; padding: 3px 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #wolkje, .kaart { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="doek" aria-label="Het spel: Tina Ballarina in het diepe bos"></canvas>
+
+<div id="wolkje" role="status"><span id="spreker"></span><span id="tekst"></span></div>
+
+<div id="knoppen" hidden>
+  <button id="naarboek" type="button" aria-label="Naar het boek met avonturen" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13"/></svg>
+  </button>
+  <button id="liedje" type="button" aria-label="Liedje uit" title="Liedje aan of uit" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 17V6l10-2v11"/>
+      <circle cx="6.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>
+      <path class="streep" d="M3 3l18 18"/>
+    </svg>
+  </button>
+  <button id="geluid" type="button" aria-label="Geluid uit" aria-pressed="false" title="Al het geluid aan of uit">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z"/>
+      <path class="golf" d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>
+      <path class="kruis" d="M16 9l6 6M22 9l-6 6"/>
+    </svg>
+  </button>
+  <button id="scherm" type="button" aria-label="Volledig scherm">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+  </button>
+</div>
+
+<button id="verder" class="knop" type="button" hidden>Nieuw avontuur</button>
+
+<div id="aanraak">
+  <button type="button" data-toets="links" aria-label="Naar links">◀</button>
+  <button type="button" data-toets="rechts" aria-label="Naar rechts">▶</button>
+  <button type="button" data-toets="omhoog" aria-label="Omhoog">▲</button>
+  <button type="button" data-toets="omlaag" aria-label="Omlaag">▼</button>
+  <button type="button" data-toets="spatie" aria-label="Pirouette">★</button>
+</div>
+
+<section id="start">
+  <canvas id="held" width="440" height="440" aria-hidden="true"></canvas>
+  <div class="tekstblok">
+    <h1>Tina Ballarina</h1>
+    <p class="onder-titel">Zeven avonturen op de grote heuvel in het diepe bos, met Balthazar de vos</p>
+    <button id="speel" class="knop groot" type="button">Spelen</button>
+    <p class="uitleg">
+      <span><kbd>←</kbd><kbd>→</kbd> lopen</span>
+      <span><kbd>↑</kbd> springen</span>
+      <span><kbd>↓</kbd> naar beneden</span>
+      <span><kbd>spatie</kbd> pirouette</span>
+    </p>
+    <p class="uitleg">
+      <span>🎮 Controller: <kbd>✕</kbd> springen <kbd>□</kbd> pirouette</span>
+      <span>Tweede controller (of <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>): speel Balthazar</span>
+    </p>
+    <button id="stemmen" class="knop" type="button">🎤 Stemmen inspreken</button>
+  </div>
+</section>
+
+<section id="boek" hidden>
+  <h2>Kies een avontuur</h2>
+  <div id="kaarten"></div>
+  <p class="uitleg"><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> kiezen</span><span><kbd>spatie</kbd> spelen</span></p>
+</section>
+
+<section id="studio" hidden>
+  <header class="studio-kop">
+    <h2>Stemmen inspreken</h2>
+    <span id="studio-telling"></span>
+    <button id="studio-sluit" class="knop" type="button">Klaar</button>
+  </header>
+  <div id="studio-kaart">
+    <p id="kaart-wie"></p>
+    <p id="kaart-tekst"></p>
+    <div id="kaart-balk"><span></span></div>
+    <div class="studio-knoppen">
+      <button id="kaart-opnemen" class="knop" type="button">● Opnemen</button>
+      <button id="kaart-luister" class="knop" type="button">▶ Luister</button>
+      <button id="kaart-wis" class="knop" type="button">Wissen</button>
+      <button id="kaart-volgende" class="knop" type="button">Volgende →</button>
+    </div>
+    <p id="kaart-status" role="status"></p>
+  </div>
+  <div id="studio-lijst"></div>
+  <footer class="studio-voet">
+    <button id="studio-bewaar" class="knop" type="button">Bewaar in bestand</button>
+    <label class="knop">Open bestand<input id="studio-open" type="file" accept=".json,application/json"></label>
+    <claude-share></claude-share>
+    <p>Spatie: opnemen en stoppen. Enter: volgende zin. Zinnen die je niet inspreekt, leest de computer voor.</p>
+    <p>Je opnames blijven van jou: ze staan in deze browser (op de Claude-pagina ook in je eigen account). Zet je het bestand op een openbare website, dan kan iedereen ze horen.</p>
+  </footer>
+</section>
+
+<div id="korrel" aria-hidden="true"></div>
+
+<script src="stijl.js"></script>
+<script src="teksten.js"></script>
+<script src="muziek.js"></script>
+<script src="geluid.js"></script>
+<script src="opname.js"></script>
+<script src="figuren.js"></script>
+<script src="wereld.js"></script>
+<script src="avonturen.js"></script>
+<script src="modeshow.js"></script>
+<script src="leren.js"></script>
+<script src="vos.js"></script>
+<script src="pad.js"></script>
+<script src="spel.js"></script>
+</body>
+</html>
