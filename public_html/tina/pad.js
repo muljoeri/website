@@ -114,6 +114,16 @@ const Pad = (() => {
       vorig.set(p.index, nu);
       const neer = Object.keys(nu).filter((k) => nu[k] && !oud[k]);
       const los = Object.keys(nu).filter((k) => !nu[k] && oud[k]);
+      // In de trailer is elke controller gelijk; wie speelt blijkt daarna pas.
+      if (scherm === 'trailer') {
+        if (neer.length) {
+          zetActief(true);
+          Geluid.start();
+          if (neer.includes('options')) Trailer.sla();
+          else Trailer.druk();
+        }
+        continue;
+      }
       let wie = spelers.indexOf(p.index);
       if (wie < 0) {
         if (!neer.length) continue;
@@ -137,5 +147,12 @@ const Pad = (() => {
     }
   }
 
-  return { peil, get actief() { return actief; } };
+  // Houdt iemand nu een knop of richting vast?
+  function vast() {
+    let pads;
+    try { pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch { return false; }
+    return pads.some((p) => p && Object.values(lees(p)).some(Boolean));
+  }
+
+  return { peil, vast, get actief() { return actief; } };
 })();

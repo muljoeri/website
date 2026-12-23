@@ -91,6 +91,7 @@ const Menu = (() => {
     if (!Pad.actief && document.fullscreenEnabled) {
       uit.push({ t: '⛶ Volledig scherm', doe: () => document.getElementById('scherm').click() });
     }
+    if (scherm === 'boek') uit.push({ t: '🎬 Trailer bekijken', doe: () => { sluit(); Trailer.begin(naarBoek); } });
     if (spel) uit.push({ t: '📖 Stoppen, naar het boek', doe: () => { if (s.klaar != null) naarBoek(); else toon('stop'); } });
     return uit;
   }

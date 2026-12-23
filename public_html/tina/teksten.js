@@ -26,6 +26,14 @@ const GROEPEN = [
     ['boek.slaap', 'verteller', 'Welterusten, bos'],
     ['boek.mode', 'verteller', 'De modeshow van Balthazar'],
   ] },
+  { id: 'trailer', titel: 'De trailer (met je mooiste filmstem!)', regels: [
+    ['trailer.bos', 'verteller', 'Diep in het grote bos…'],
+    ['trailer.heuvel', 'verteller', '…staat een hele hoge heuvel.'],
+    ['trailer.tina', 'verteller', 'Daar woont Tina Ballarina!'],
+    ['trailer.balt', 'verteller', 'En Balthazar Frederiks, met heel veel stijl!'],
+    ['trailer.reis', 'verteller', 'Onder de grond, hoog in de lucht, en diep onder water!'],
+    ['trailer.titel', 'verteller', 'Tina Ballarina. Een magisch avontuur!'],
+  ] },
   { id: 'alg', titel: 'In alle avonturen', regels: [
     ['alg.hol', 'tina', 'Het konijnenhol! Druk op het pijltje naar beneden.'],
     ['alg.ballon', 'tina', 'De luchtballon! Druk op het pijltje omhoog.'],
