@@ -2,10 +2,10 @@
 // Controllers (PS4 en andere). Wie het eerst op een knop drukt is Tina, de
 // tweede is Balthazar. Met SHARE wissel je van rol.
 //
-//   Tina:       stick / pijltjes lopen, ✕ springen, □ ○ △ pirouette,
-//               OPTIONS terug naar het boek
-//   Balthazar:  stick / pijltjes lopen, ✕ springen, □ pirouette,
-//               ○ andere kleur, △ andere hoed en bril, de rest: muziek
+//   Speler 1:  stick / pijltjes lopen, ✕ springen, □ toveren (pirouette),
+//              ○ andere kleur, △ andere hoed, L1/R1 wisselen, OPTIONS menu
+//   Speler 2:  stick / pijltjes lopen, ✕ springen, □ toveren,
+//              ○ andere kleur, △ andere hoed, de rest: muziek
 
 const Pad = (() => {
   const RICHTINGEN = ['links', 'rechts', 'omhoog', 'omlaag'];
@@ -42,14 +42,26 @@ const Pad = (() => {
       return;
     }
     const knop = (n) => ['kruis', 'rondje', 'vierkant', 'driehoek'].includes(n);
+    // Door een menu of het boek lopen; vasthouden herhaalt.
+    const bladeren = (doe) => {
+      const richting = RICHTINGEN.find((n) => nu[n]);
+      if (richting && neer.includes(richting)) { doe(richting); herhaal = 0.45; }
+      else if (richting && (herhaal -= dt) <= 0) { doe(richting); herhaal = 0.28; }
+    };
+    if (Menu.open) {
+      // Ingedrukt houden bladert op en neer, maar verandert een instelling maar één keer.
+      bladeren((r) => { if (r === 'omhoog' || r === 'omlaag' || neer.includes(r)) Menu.knop(r); });
+      if (neer.includes('kruis')) Menu.knop('kies');
+      else if (neer.includes('rondje') || neer.includes('options')) Menu.knop('terug');
+      return;
+    }
     if (scherm === 'start') {
       if (neer.some((n) => knop(n) || n === 'options')) begin();
       return;
     }
     if (scherm === 'boek') {
-      const richting = RICHTINGEN.find((n) => nu[n]);
-      if (richting && neer.includes(richting)) { boekToets(richting); herhaal = 0.45; }
-      else if (richting && (herhaal -= dt) <= 0) { boekToets(richting); herhaal = 0.28; }
+      if (neer.includes('options')) { Menu.toon(); return; }
+      bladeren(boekToets);
       if (neer.some(knop)) boekToets('spatie');
       return;
     }
@@ -59,14 +71,19 @@ const Pad = (() => {
     }
     for (const n of neer) {
       if (scherm !== 'spel') return;
-      if (n === 'options') naarBoek();
-      else if (RICHTINGEN.includes(n)) indrukken(n);
+      if (n === 'options') { if (s.klaar != null) naarBoek(); else Menu.toon(); return; }
+      if (Leer.open) { if (knop(n)) Leer.knop(); continue; }
+      if (RICHTINGEN.includes(n)) indrukken(n);
       else if (n === 'kruis') { if (magVerder()) naarBoek(); else indrukken('omhoog'); }
-      else if (knop(n)) indrukken('spatie');
+      else if (n === 'vierkant') indrukken('spatie');
+      else if (n === 'rondje') heldActie('kleren');
+      else if (n === 'driehoek') heldActie('hoed');
+      else if (n === 'l' || n === 'r') heldActie('wissel');
     }
   }
 
   function tweede(nu, neer, los) {
+    if (Menu.open) return;   // het menu is van speler één
     // Alleen bij veranderingen, zodat toetsen die iemand anders vasthoudt blijven staan.
     for (const n of los) if (RICHTINGEN.includes(n)) Vos.toetsen[n] = false;
     for (const n of neer) {

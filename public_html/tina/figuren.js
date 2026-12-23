@@ -4,49 +4,52 @@
 
 // ───────────────────────── Tina ─────────────────────────
 
-function tekenOor(ctx, x, hoek) {
+// Welke kleur tutu en wat ze in haar haar heeft (met ○ en △ te veranderen).
+const TINA_STIJL = { tutu: '#e8869c', hoofd: 'bloem' };
+
+const ARMKLEUR = '#e3eaf1';
+
+function tekenOor(ctx, x, y, hoek) {
   ctx.save();
-  ctx.translate(x, -108);
+  ctx.translate(x, y);
   ctx.rotate(hoek);
-  ovaal(ctx, 0, -28, 10, 32, KLEUR.wit, INKT, 0, 2.6);
-  ovaal(ctx, 0.5, -27, 4.6, 22, KLEUR.blos);
-  lijn(ctx, [1, -44, 2.5, -30, 1, -14], 'rgba(196,86,122,.5)', 1.3);
+  ovaal(ctx, 0, -25, 7.5, 28, KLEUR.wit);
+  ovaal(ctx, 0.8, -25, 3.2, 20, KLEUR.blos);
   ctx.restore();
 }
 
-function tekenRok(ctx, y, breedte, hoogte, kleur, t, fase) {
-  const p = [-breedte * 0.36, y - hoogte, breedte * 0.36, y - hoogte];
-  const n = 8;
-  for (let i = 0; i <= n; i++) {
-    const x = breedte - (2 * breedte * i) / n;
-    p.push(x, y + 2 + Math.sin(t * 3 + i + fase) * 1.2);
-    if (i < n) p.push(x - breedte / n, y + 9 + Math.sin(t * 4 + i + fase) * 1.4);
-  }
-  vlak(ctx, p, kleur, INKT, 1.9);
+function ledemaat(ctx, punten, kleur, dikte) {
+  ctx.beginPath();
+  ctx.moveTo(punten[0], punten[1]);
+  ctx.quadraticCurveTo(punten[2], punten[3], punten[4], punten[5]);
+  ctx.strokeStyle = kleur;
+  ctx.lineWidth = dikte;
+  ctx.lineCap = 'round';
+  ctx.stroke();
 }
 
-function tekenBeen(ctx, punten, schoen, voetHoek = 0) {
-  lijn(ctx, punten, '#d5c3e6', 9.4);
-  lijn(ctx, punten, KLEUR.wit, 7);
-  const vx = punten[punten.length - 2];
-  const vy = punten[punten.length - 1];
+function tekenBeen(ctx, heup, knie, voet, schoen, hoek = 0) {
+  ledemaat(ctx, [...heup, ...knie, ...voet], KLEUR.wit, 7);
   if (schoen) {
-    const kx = punten[punten.length - 4];
-    const ky = punten[punten.length - 3];
-    const p = (f) => [vx + (kx - vx) * f, vy + (ky - vy) * f];
-    const [ax, ay] = p(0.2);
-    const [bx, by] = p(0.66);
-    lijn(ctx, [ax - 5, ay, bx + 5, by], KLEUR.rozeDiep, 2);
-    lijn(ctx, [ax + 5, ay, bx - 5, by], KLEUR.rozeDiep, 2);
-    ovaal(ctx, vx + 2, vy, 9.5, 5.6, KLEUR.roze, INKT, voetHoek, 2);
-  } else {
-    ovaal(ctx, vx + 2, vy, 9, 5.4, KLEUR.wit, INKT, voetHoek, 2);
-  }
+    ledemaat(ctx, [voet[0] - 4, voet[1] - 8, voet[0], voet[1] - 5, voet[0] + 4, voet[1] - 9], KLEUR.rozeDiep, 2.8);
+    ovaal(ctx, voet[0] + 3, voet[1], 9, 4.6, KLEUR.roze, null, hoek);
+  } else ovaal(ctx, voet[0] + 2, voet[1], 8, 4.6, KLEUR.wit, null, hoek);
+}
+
+function tekenTutu(ctx, y, w, kleur, t) {
+  const laag = (yy, breed, k) => {
+    const g = Math.sin(t * 3) * 1.2;
+    vlak(ctx, [-10, yy - 10, 10, yy - 10, breed, yy + g, breed - 6, yy + 8, breed * 0.55, yy + 3, breed * 0.28, yy + 10,
+      0, yy + 4, -breed * 0.28, yy + 10, -breed * 0.55, yy + 3, -breed + 6, yy + 8, -breed, yy - g], k);
+  };
+  laag(y + 2, w, mengKleur(kleur, '#5b3f6e', 0.22));
+  laag(y - 3, w * 0.8, kleur);
 }
 
 /**
  * Tina Ballarina. o: richting, t, loop (loopfase), lucht, draai (0..1 of null),
- * schoenen, kroon, vleugels, bel (duikbel), sjaal, zwaai, schaal, slaapt
+ * schoenen, kroon, vleugels, bel (duikbel), sjaal, zwaai, schaal, slaapt,
+ * rust {naam, f}: wat ze doet als ze stilstaat
  */
 function tekenTina(ctx, x, y, o) {
   const t = o.t || 0;
@@ -58,7 +61,13 @@ function tekenTina(ctx, x, y, o) {
     breed *= (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c));
   }
   const loopt = !!o.loop && !o.lucht && !draait;
-  const wip = loopt ? -Math.abs(Math.sin(o.loop)) * 6 : draait ? -6 : Math.sin(t * 2.2) * 1.2;
+  const doet = !loopt && !o.lucht && !draait && !o.slaapt ? o.rust?.naam : null;
+  const f = doet ? o.rust.f : 0;
+  const golf = doet ? Math.sin(f * Math.PI) : 0;
+  const op = doet ? glad(0, 0.2, f) * glad(0, 0.2, 1 - f) : 0;   // in en uit een houding
+  let wip = loopt ? -Math.abs(Math.sin(o.loop)) * 5 : draait ? -6 : Math.sin(t * 2.2) * 1.1;
+  if (doet === 'sprongetje') wip -= Math.abs(Math.sin(f * Math.PI * 2)) * 16;
+  const zak = doet === 'plie' ? op * 10 : 0;
 
   ctx.save();
   ctx.translate(x, y + wip * s);
@@ -68,116 +77,133 @@ function tekenTina(ctx, x, y, o) {
     const slag = 0.75 + Math.sin(t * 9) * 0.25;
     for (const kant of [-1, 1]) {
       ctx.save();
-      ctx.translate(kant * 8, -56);
+      ctx.translate(kant * 6, -76);
       ctx.scale(kant * slag, 1);
-      ovaal(ctx, 30, -18, 34, 20, 'rgba(200,226,236,.75)', INKT, -0.5, 1.8);
-      ovaal(ctx, 22, 13, 23, 14, 'rgba(244,200,212,.75)', INKT, 0.45, 1.8);
-      lijn(ctx, [6, -4, 26, -18, 52, -28], 'rgba(56,38,63,.35)', 1.2);
-      lijn(ctx, [6, 4, 22, 12, 36, 20], 'rgba(56,38,63,.35)', 1.2);
+      ovaal(ctx, 27, -14, 30, 17, '#b8dcf0', null, -0.5);
+      ovaal(ctx, 20, 14, 20, 12, '#f9d5d8', null, 0.45);
       ctx.restore();
     }
   }
 
-  ovaal(ctx, -22, -36, 11, 11, KLEUR.wit, INKT);
+  ovaal(ctx, -15, -55 + zak, 8, 8, KLEUR.wit);
 
+  // Benen
+  const heupA = [-6, -56 + zak];
+  const heupB = [6, -56 + zak];
+  const grond = -4 - wip;
   if (draait) {
-    tekenBeen(ctx, [-8, -36, -28, -22, -9, -15], o.schoenen, 0.6);
-    tekenBeen(ctx, [5, -36, 4, -18, 2, -2 - wip], o.schoenen, 1.2);
+    tekenBeen(ctx, heupA, [-26, -34], [-4, -26], o.schoenen, 0.6);
+    tekenBeen(ctx, heupB, [5, -28], [2, -2 - wip * 0.3], o.schoenen, 1.3);
   } else if (o.lucht) {
-    tekenBeen(ctx, [-8, -36, -17, -21, -20, -9], o.schoenen, 0.5);
-    tekenBeen(ctx, [7, -36, 17, -23, 23, -11], o.schoenen, -0.3);
+    tekenBeen(ctx, heupA, [-18, -38], [-34, -24], o.schoenen, 0.3);
+    tekenBeen(ctx, heupB, [18, -40], [34, -34], o.schoenen, -0.3);
+  } else if (loopt) {
+    const a = Math.sin(o.loop);
+    const b = Math.cos(o.loop);
+    tekenBeen(ctx, heupA, [-6 + a * 9, -30], [-6 + a * 16, grond - Math.max(0, b) * 10], o.schoenen);
+    tekenBeen(ctx, heupB, [6 - a * 9, -30], [6 - a * 16, grond - Math.max(0, -b) * 10], o.schoenen);
+  } else if (doet === 'plie') {
+    tekenBeen(ctx, heupA, [-8 - op * 16, -30 + zak * 0.5], [-11, grond], o.schoenen);
+    tekenBeen(ctx, heupB, [8 + op * 16, -30 + zak * 0.5], [11, grond], o.schoenen);
+  } else if (doet === 'arabesque') {
+    tekenBeen(ctx, heupA, [-7 - op * 16, -30 - op * 16], [-8 - op * 36, grond - op * 46], o.schoenen, op * 0.6);
+    tekenBeen(ctx, heupB, [7, -30], [7, grond], o.schoenen);
   } else {
-    const a = loopt ? Math.sin(o.loop) : 0;
-    const b = loopt ? Math.cos(o.loop) : 0;
-    tekenBeen(ctx, [-7, -36, -8 + a * 7, -20, -9 + a * 13, -5 - Math.max(0, b) * 7 - wip], o.schoenen);
-    tekenBeen(ctx, [7, -36, 8 - a * 7, -20, 9 - a * 13, -5 - Math.max(0, -b) * 7 - wip], o.schoenen);
+    tekenBeen(ctx, heupA, [-8, -30], [-8, grond], o.schoenen);
+    tekenBeen(ctx, heupB, [8, -30], [9, grond], o.schoenen);
   }
 
-  const rok = draait ? 50 : o.lucht ? 43 : 37;
-  tekenRok(ctx, -35, rok, 16, KLEUR.roze, t, 0);
+  ctx.save();
+  ctx.translate(0, zak);
+  const tutu = TINA_STIJL.tutu;
+  tekenTutu(ctx, -54, draait ? 46 : o.lucht ? 40 : 34, tutu, t);
 
   // Lijfje
-  vorm(ctx, [-13, -64, 1, -67, 15, -64, 13, -50, 17, -37, 0, -32, -16, -37, -12, -50], KLEUR.koraal, INKT, 2.2, 0.6);
-  arceer(ctx, 10, -46, 7, 14, 'rgba(56,38,63,.28)', 4.5);
-  tekenRok(ctx, -40, rok * 0.82, 7, KLEUR.blos, t, 2);
-  lijn(ctx, [-13, -46, 0, -44, 14, -46], KLEUR.rozeDiep, 3.6);
-  for (const [dx, dy] of [[-18, -36], [-4, -33], [15, -35]]) ovaal(ctx, dx, dy, 1.7, 1.7, KLEUR.wit);
+  const lijf = mengKleur(tutu, '#5b2a5e', 0.3);
+  vlak(ctx, [-10, -86, 10, -86, 8, -62, -8, -62], lijf);
+  lijn(ctx, [-8, -63, 0, -61, 8, -63], mengKleur(tutu, '#fff1d6', 0.5), 3.6);
 
-  const arm = (kant, hx, hy, bx, by) => {
-    for (const [kleur, dik] of [['#d5c3e6', 8.8], [KLEUR.wit, 6.4]]) {
-      ctx.beginPath();
-      ctx.moveTo(kant * 11 + 1, -58);
-      ctx.quadraticCurveTo(bx, by, hx, hy);
-      ctx.strokeStyle = kleur;
-      ctx.lineWidth = dik;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
+  const arm = (kant, bx, by, hx, hy) => {
+    ledemaat(ctx, [kant * 8, -81, bx, by, hx, hy], ARMKLEUR, 6);
+    ovaal(ctx, hx, hy, 4, 4, KLEUR.wit);
   };
-  if (draait) { arm(-1, -40, -98, -40, -62); arm(1, 44, -98, 44, -62); }
-  else if (o.lucht) { arm(-1, -37, -68, -24, -52); arm(1, 40, -68, 28, -52); }
+  const leng = (van, naar) => van + (naar - van) * op;
+  if (draait) { arm(-1, -36, -92, -30, -122); arm(1, 40, -92, 34, -122); }
+  else if (o.lucht) { arm(-1, -26, -76, -40, -92); arm(1, 28, -76, 42, -94); }
+  else if (loopt) {
+    const a = Math.sin(o.loop) * 11;
+    arm(-1, -22, -70, -15 + a, -58);
+    arm(1, 22, -70, 17 + a, -58);
+  } else if (doet === 'plie') { arm(-1, leng(-22, -28), -74, leng(-14, -40), leng(-60, -78)); arm(1, leng(22, 28), -74, leng(15, 42), leng(-60, -78)); }
+  else if (doet === 'arabesque') { arm(-1, -24, -74, leng(-14, -38), leng(-60, -72)); arm(1, 26, leng(-70, -84), leng(15, 40), leng(-60, -102)); }
+  else if (doet === 'gaap') { arm(-1, leng(-22, -34), leng(-70, -96), leng(-14, -24), leng(-60, -132)); arm(1, leng(22, 36), leng(-70, -96), leng(15, 30), leng(-60, -132)); }
+  else if (doet === 'krab') { arm(-1, -22, -70, -14, -60); arm(1, leng(22, 40), leng(-70, -96), leng(15, 17) + Math.sin(t * 26) * 3 * op, leng(-60, -126)); }
   else {
-    const a = loopt ? Math.sin(o.loop) * 9 : Math.sin(t * 2.2) * 2;
-    arm(-1, -26 + a, -41, -27, -54);
-    arm(1, 29 + a, -41, 30, -54);
+    const a = Math.sin(t * 2.2) * 1.5;
+    arm(-1, -23, -69, -14 + a, -59);
+    arm(1, 23, -69, 15 + a, -59);
   }
 
   if (o.sjaal) {
-    vlak(ctx, [-18, -66, 20, -66, 18, -57, -16, -57], KLEUR.petrol, INKT, 2);
-    vlak(ctx, [-12, -58, -26 + Math.sin(t * 4) * 3, -38, -17, -36, -4, -56], KLEUR.petrol, INKT, 2);
+    vlak(ctx, [-13, -90, 14, -90, 13, -82, -12, -82], KLEUR.petrol);
+    vlak(ctx, [-9, -83, -24 + Math.sin(t * 4) * 3, -62, -15, -59, -2, -82], KLEUR.petrol);
   }
 
+  // Hoofd en oren
   const zwaai = (o.zwaai || 0) + Math.sin(t * 2) * 0.04;
-  tekenOor(ctx, -10, -0.24 - zwaai);
-  tekenOor(ctx, 14, 0.18 - zwaai * 1.3);
+  const knik = doet === 'krab' ? op * 0.16 : doet === 'gaap' ? -op * 0.14 : o.slaapt ? 0.1 : 0;
+  ctx.translate(2, -88);
+  ctx.rotate(knik);
+  ctx.translate(-2, 88);
+  tekenOor(ctx, -7, -117, -0.22 - zwaai - (doet === 'oor' ? Math.sin(f * Math.PI * 3) * 0.25 : 0));
+  tekenOor(ctx, 9, -118, 0.13 - zwaai * 1.3 + (doet === 'oor' ? golf * 1.25 : 0));
 
-  ovaal(ctx, 2, -87, 28, 26, KLEUR.wit, INKT, 0, 2.8);
-  arceer(ctx, -17, -79, 8, 13, 'rgba(56,38,63,.16)', 4.5);
+  ovaal(ctx, 3, -103, 21, 19, KLEUR.wit);
+  ovaal(ctx, 13, -97, 12, 9, KLEUR.wit);
 
-  const knippert = !draait && t % 3.4 < 0.13;
-  for (const ox of [-6, 15]) {
-    if (draait || o.slaapt) {
-      lijn(ctx, [ox - 4.5, -89, ox, draait ? -93 : -86, ox + 4.5, -89], INKT, 2.6);
-    } else if (knippert) {
-      lijn(ctx, [ox - 4, -91, ox + 4, -91], INKT, 2.4);
-    } else {
-      ovaal(ctx, ox, -91, 4.3, 5.8, INKT);
-      ovaal(ctx, ox + 1.5, -93.4, 1.7, 1.9, KLEUR.wit);
-      const buiten = ox < 0 ? -1 : 1;
-      lijn(ctx, [ox + buiten * 3.5, -94.5, ox + buiten * 7.5, -97], INKT, 1.6);
+  const blik = doet === 'kijk' ? -Math.sin(f * TAU) * 6 : 0;
+  const dicht = draait || o.slaapt || (doet === 'gaap' && golf > 0.4) || t % 3.4 < 0.13;
+  for (const ox of [6, 18]) {
+    if (dicht) lijn(ctx, [ox - 3.5 + blik, -106, ox + blik, -104, ox + 3.5 + blik, -106], INKT, 2.8);
+    else {
+      ovaal(ctx, ox + blik, -107, 2.9, 4.4, INKT);
+      ovaal(ctx, ox + 1 + blik, -109, 1.3, 1.4, KLEUR.wit);
     }
   }
-  ovaal(ctx, -13, -79, 6, 3.8, 'rgba(224,109,87,.4)');
-  ovaal(ctx, 21, -79, 6, 3.8, 'rgba(224,109,87,.4)');
-  vlak(ctx, [1, -83, 10, -83, 5.5, -77.5], KLEUR.rozeDiep, INKT, 1.2);
-  ctx.beginPath();
-  ctx.moveTo(5.5, -77.5);
-  ctx.lineTo(5.5, -74);
-  ctx.quadraticCurveTo(2, -69, -2, -73.5);
-  ctx.moveTo(5.5, -74);
-  ctx.quadraticCurveTo(9, -69, 13, -73.5);
-  ctx.strokeStyle = INKT;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-  for (const dy of [-80, -75]) {
-    lijn(ctx, [-14, dy, -28, dy - 3 - (dy + 75) * 0.5], INKT, 1.1);
-    lijn(ctx, [23, dy, 37, dy - 3 - (dy + 75) * 0.5], INKT, 1.1);
-  }
+  ovaal(ctx, 6 + blik * 0.5, -98, 4, 2.6, KLEUR.blos);
+  vlak(ctx, [21 + blik, -102, 27 + blik, -102, 24 + blik, -98], KLEUR.rozeDiep);
+  if (doet === 'gaap' && golf > 0.3) ovaal(ctx, 20, -92, 3.6, 2 + golf * 3.4, KLEUR.pruim);
+  else lijn(ctx, [19 + blik, -93, 22 + blik, -92, 25 + blik, -94], KLEUR.pruim, 2);
 
-  tekenBloempje(ctx, -18, -109, 6.8, KLEUR.lavendel);
-  if (o.kroon) tekenKroon(ctx, 3, -112, 0.82);
+  tekenTooi(ctx, TINA_STIJL.hoofd, tutu);
+  if (o.kroon) tekenKroon(ctx, 2, -122, 0.72);
+  ctx.restore();
 
   if (o.bel) {
     ctx.beginPath();
-    ctx.arc(3, -96, 58, 0, TAU);
-    ctx.fillStyle = 'rgba(214,244,245,.16)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(253,248,236,.85)';
+    ctx.arc(3, -102, 56, 0, TAU);
+    ctx.strokeStyle = '#e3eaf1';
     ctx.lineWidth = 3;
     ctx.stroke();
-    lijn(ctx, [-34, -122, -24, -138, -8, -145], 'rgba(253,248,236,.9)', 4);
+    lijn(ctx, [-34, -126, -24, -142, -8, -150], '#ffffff', 4);
   }
   ctx.restore();
+}
+
+// Wat er in Tina's haar zit.
+function tekenTooi(ctx, soort, kleur) {
+  if (soort === 'bloem') tekenBloempje(ctx, -10, -120, 7.5, KLEUR.lavendel);
+  else if (soort === 'strik') {
+    const k = mengKleur(kleur, '#3a2468', 0.18);
+    vlak(ctx, [-10, -119, -23, -128, -23, -112], k);
+    vlak(ctx, [-10, -119, 3, -128, 3, -112], k);
+    ovaal(ctx, -10, -119, 3.6, 3.6, mengKleur(kleur, '#fff1d6', 0.4));
+  } else if (soort === 'diadeem') {
+    lijn(ctx, [-15, -112, 3, -123, 20, -116], KLEUR.mosterd, 3.4);
+    for (const [a, b] of [[-8, -119], [3, -123], [13, -120]]) ovaal(ctx, a, b, 3, 3, '#7fb6e4');
+  } else {
+    for (const [a, b, k] of [[-12, -117, kleur], [-2, -122, KLEUR.boter], [9, -122, '#7fb6e4']]) tekenBloempje(ctx, a, b, 5.6, k, KLEUR.wit, null);
+  }
 }
 
 function tekenBloempje(ctx, x, y, r, kleur, midden = KLEUR.boter, rand = INKT) {
@@ -392,8 +418,8 @@ function ogen(ctx, x1, x2, y, r, dicht, kleur = INKT) {
   for (const x of [x1, x2]) {
     if (dicht) lijn(ctx, [x - r * 1.2, y - 1, x, y + r * 0.8, x + r * 1.2, y - 1], kleur, Math.max(1.8, r * 0.55));
     else {
-      ovaal(ctx, x, y, r, r * 1.2, kleur);
-      ovaal(ctx, x + r * 0.35, y - r * 0.45, r * 0.36, r * 0.4, KLEUR.wit);
+      ovaal(ctx, x, y, r * 0.82, r, kleur);
+      ovaal(ctx, x + r * 0.28, y - r * 0.4, r * 0.32, r * 0.34, KLEUR.wit);
     }
   }
 }
@@ -429,8 +455,9 @@ function tekenMol(ctx, x, y, t, slaapt, s = 1, hoed = false) {
   ovaal(ctx, -18, -2, 13, 6.5, '#e9a0a6', INKT);
   ovaal(ctx, 18, -2, 13, 6.5, '#e9a0a6', INKT);
   const armY = slaapt ? -26 : -36 + Math.sin(t * 6) * 4;
+  const zwaait = !slaapt && t % 8 < 2 ? Math.sin((t % 8) * Math.PI / 2) : 0;
   ovaal(ctx, -33, armY, 11, 9, '#e9a0a6', INKT, -0.4);
-  ovaal(ctx, 33, armY, 11, 9, '#e9a0a6', INKT, 0.4);
+  ovaal(ctx, 33 + zwaait * 6 + Math.sin(t * 12) * 4 * zwaait, armY - zwaait * 24, 11, 9, '#e9a0a6', INKT, 0.4);
   ogen(ctx, -11, 11, -53, 3.4, slaapt);
   ovaal(ctx, 0, -42, 9, 7, KLEUR.roze, INKT, 0, 2);
   ovaal(ctx, -2.5, -44, 2.4, 1.7, KLEUR.wit);
@@ -458,8 +485,9 @@ function tekenEgel(ctx, x, y, t, richting = 1, o = {}) {
   vlak(ctx, p, '#8c5b42', INKT, 2.4);
   for (const [a, b] of [[-28, -18], [-16, -30], [-2, -36], [-22, -9], [-8, -18]]) lijn(ctx, [a, b, a - 5, b - 7], INKT, 1.6);
   ovaal(ctx, 13, -20, 20, 19, '#eec9a0', INKT);
-  ovaal(ctx, 30, -15, 9, 7, '#eec9a0', INKT, 0, 1.6);
-  ovaal(ctx, 39, -17, 4.5, 4.5, INKT);
+  const snuf = !o.slaapt && (t + 2) % 6 < 1.4 ? Math.sin(t * 22) * 1.8 : 0;
+  ovaal(ctx, 30, -15 + snuf, 9, 7, '#eec9a0', INKT, 0, 1.6);
+  ovaal(ctx, 39, -17 + snuf * 1.4, 4.5, 4.5, INKT);
   ogen(ctx, 12, 26, -26, 2.8, o.slaapt);
   ovaal(ctx, 9, -16, 4.5, 3, 'rgba(224,109,87,.45)');
   ovaal(ctx, 6, -38, 5.5, 7, '#c99a72', INKT, -0.3, 1.8);
@@ -488,6 +516,14 @@ function tekenKikker(ctx, x, y, t, o = {}) {
     }
   }
   lijn(ctx, [-12, -26, -5, -21, 5, -21, 12, -26], INKT, 2.2);
+  const hap = (t * 0.9 + x * 0.01) % 7;
+  if (!o.slaapt && hap < 1.6) {
+    // Een vliegje cirkelt rond, en dan: tong!
+    const vx = 40 + Math.cos(t * 7) * 6;
+    const vy = -52 + Math.sin(t * 9) * 5;
+    if (hap < 1.35) ovaal(ctx, vx, vy, 3, 2.4, KLEUR.pruim);
+    if (hap > 1.1) lijn(ctx, [4, -23, meng(4, vx, Math.sin(((hap - 1.1) / 0.5) * Math.PI)), meng(-23, vy, Math.sin(((hap - 1.1) / 0.5) * Math.PI))], '#e8869c', 4);
+  }
   ovaal(ctx, -18, -24, 4, 2.6, 'rgba(224,109,87,.45)');
   ovaal(ctx, 18, -24, 4, 2.6, 'rgba(224,109,87,.45)');
   if (o.hoed) tekenFeesthoed(ctx, 0, -46, 0.75);
@@ -507,9 +543,10 @@ function tekenUil(ctx, x, y, t, o = {}) {
   ovaal(ctx, 0, -37, 29, 35, '#a97a55', INKT, 0, 2.6);
   ovaal(ctx, 0, -23, 19, 20, KLEUR.papier, INKT, 0, 1.4);
   for (const [a, b] of [[-8, -28], [6, -26], [-2, -18], [10, -15], [-11, -14]]) lijn(ctx, [a - 3, b - 2, a, b + 1, a + 3, b - 2], '#a97a55', 1.8);
-  for (const k of [-1, 1]) ovaal(ctx, k * 11.5, -52, 13, 13, KLEUR.wit, INKT, 0, 2);
-  ogen(ctx, -11, 11, -52, 5, o.slaapt || (!o.vliegt && t % 4 < 0.15));
-  vlak(ctx, [-5, -44, 5, -44, 0, -34], KLEUR.mosterd, INKT, 1.8);
+  const om = !o.slaapt && !o.vliegt && t % 9 > 6 ? Math.sin(((t % 9) - 6) / 3 * TAU) * 7 : 0;
+  for (const k of [-1, 1]) ovaal(ctx, k * 11.5 + om, -52, 13, 13, KLEUR.wit, INKT, 0, 2);
+  ogen(ctx, -11 + om, 11 + om, -52, 5, o.slaapt || (!o.vliegt && t % 4 < 0.15));
+  vlak(ctx, [-5 + om, -44, 5 + om, -44, om, -34], KLEUR.mosterd, INKT, 1.8);
   lijn(ctx, [-10, -3, -10, 3], KLEUR.mosterd, 5);
   lijn(ctx, [10, -3, 10, 3], KLEUR.mosterd, 5);
   if (o.muts) tekenMuts(ctx, 0, -76, 0.95);
@@ -678,7 +715,8 @@ function tekenHoed(ctx, soort, kleur, x, y) {
 
 /**
  * Balthazar Frederiks. o: t, richting, loop, lucht, draai, stijl {jas, hoed,
- * hoedKleur, bril, sjaal, schoen}, parasol, bel, slaapt, schaal
+ * hoedKleur, bril, sjaal, schoen}, parasol, bel, slaapt, schaal,
+ * rust {naam, f}: wat hij doet als hij stilstaat
  */
 function tekenBalthazar(ctx, x, y, o) {
   const t = o.t || 0;
@@ -691,9 +729,13 @@ function tekenBalthazar(ctx, x, y, o) {
     breed *= (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c));
   }
   const loopt = !!o.loop && !o.lucht && !draait;
-  const wip = loopt ? -Math.abs(Math.sin(o.loop)) * 6 : draait ? -6 : Math.sin(t * 2.5 + 1) * 1.3;
-  const broek = mengKleur(st.jas, '#4a2a6a', 0.46);
-  const licht = mengKleur(st.jas, '#fff1d6', 0.42);
+  const doet = !loopt && !o.lucht && !draait && !o.slaapt ? o.rust?.naam : null;
+  const f = doet ? o.rust.f : 0;
+  const golf = doet ? Math.sin(f * Math.PI) : 0;
+  const op = doet ? glad(0, 0.2, f) * glad(0, 0.2, 1 - f) : 0;
+  const wip = loopt ? -Math.abs(Math.sin(o.loop)) * 5 : draait ? -6 : Math.sin(t * 2.5 + 1) * 1.1;
+  const broek = mengKleur(st.jas, '#2a1e4a', 0.5);
+  const licht = mengKleur(st.jas, '#fff1d6', 0.4);
 
   ctx.save();
   ctx.translate(x, y + wip * s);
@@ -701,15 +743,15 @@ function tekenBalthazar(ctx, x, y, o) {
 
   // Parasol om mee te zweven.
   if (o.parasol) {
-    lijn(ctx, [20, -54, 24, -172], '#b97f55', 4);
+    lijn(ctx, [22, -60, 26, -172], KLEUR.hout, 4);
     ctx.save();
-    ctx.translate(20, -172);
+    ctx.translate(22, -172);
     ctx.rotate(Math.sin(t * 2) * 0.08);
     for (let i = 0; i < 6; i++) {
       ctx.beginPath();
       ctx.moveTo(4, -26);
-      ctx.arc(4, 8, 56, Math.PI + (i * Math.PI) / 6, Math.PI + ((i + 1) * Math.PI) / 6);
-      ctx.fillStyle = i % 2 ? '#f6b7cd' : '#7fd0c6';
+      ctx.arc(4, 8, 54, Math.PI + (i * Math.PI) / 6, Math.PI + ((i + 1) * Math.PI) / 6);
+      ctx.fillStyle = i % 2 ? '#f3b4ae' : '#5fb5a8';
       ctx.fill();
     }
     ctx.restore();
@@ -717,110 +759,131 @@ function tekenBalthazar(ctx, x, y, o) {
 
   // Een dikke, deftige staart.
   ctx.save();
-  ctx.translate(-12, -34);
-  ctx.rotate(0.42 + Math.sin(t * 3) * 0.14);
-  ovaal(ctx, -30, 0, 34, 18, VOSVACHT);
-  ovaal(ctx, -53, 0, 15, 13, VOSCREME);
+  ctx.translate(-9, -48);
+  ctx.rotate(0.55 + Math.sin(t * 3) * 0.12 + (doet === 'staart' ? Math.sin(f * Math.PI * 4) * 0.5 * op : 0));
+  vorm(ctx, [4, -5, -20, -16, -46, -15, -66, -2, -48, 13, -22, 12, 4, 7], VOSVACHT, null, 0, 0.6);
+  vorm(ctx, [-44, -15, -66, -2, -48, 13, -40, 2], VOSCREME, null, 0, 0.4);
   ctx.restore();
 
-  // Wijde broek en plateauschoenen.
+  // Strakke broek met wijde pijpen en plateauschoenen.
   const been = (hx, vx, vy) => {
-    vlak(ctx, [hx - 6, -38, hx + 6, -38, vx + 11, vy - 3, vx - 11, vy - 3], broek);
-    ovaal(ctx, vx + 3, vy, 11.5, 6, st.schoen);
+    vlak(ctx, [hx - 5, -54, hx + 5, -54, vx + 8, vy - 3, vx - 7, vy - 3], broek);
+    ovaal(ctx, vx + 4, vy, 10, 5.2, st.schoen);
   };
   if (draait || o.lucht) {
-    been(-8, -20, -12);
-    been(8, 19, -14);
+    been(-6, -22, -18);
+    been(6, 22, -20);
   } else {
     const a = loopt ? Math.sin(o.loop) : 0;
     const b = loopt ? Math.cos(o.loop) : 0;
-    been(-8, -10 + a * 12, -5 - Math.max(0, b) * 7 - wip);
-    been(8, 10 - a * 12, -5 - Math.max(0, -b) * 7 - wip);
+    been(-6, -8 + a * 14, -5 - Math.max(0, b) * 9 - wip);
+    been(6, 8 - a * 14, -5 - Math.max(0, -b) * 9 - wip);
   }
 
-  // Jasje met grote kragen.
-  vorm(ctx, [-17, -69, 0, -73, 18, -69, 17, -52, 21, -33, 0, -29, -21, -33, -16, -52], st.jas, null, 0, 0.5);
-  vlak(ctx, [-7, -70, 9, -70, 1, -47], VOSCREME);
-  vlak(ctx, [-9, -71, -4, -70, 1, -48, -15, -59], licht);
-  vlak(ctx, [11, -71, 6, -70, 1, -48, 17, -59], licht);
-  for (const dy of [-42, -35]) ovaal(ctx, 1.5, dy, 2.6, 2.6, KLEUR.boter);
+  // Buigen en dan weer overeind.
+  if (doet === 'buig') {
+    ctx.translate(0, -52);
+    ctx.rotate(op * 0.32);
+    ctx.translate(0, 52);
+  }
 
-  const arm = (kant, hx, hy, bx, by) => {
-    ctx.beginPath();
-    ctx.moveTo(kant * 12 + 1, -62);
-    ctx.quadraticCurveTo(bx, by, hx, hy);
-    ctx.strokeStyle = mengKleur(st.jas, '#8a3f9a', 0.14);
-    ctx.lineWidth = 9.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ovaal(ctx, hx, hy, 6, 6, VOSVACHT);
+  // Lange jas met grote kragen.
+  vorm(ctx, [-12, -87, 0, -89, 13, -87, 14, -70, 11, -59, 19, -38, 4, -46, -5, -40, -19, -34, -13, -58, -15, -72], st.jas, null, 0, 0.4);
+  vlak(ctx, [-6, -88, 8, -88, 2, -66], VOSCREME);
+  vlak(ctx, [-8, -89, -3, -88, 2, -67, -13, -77], licht);
+  vlak(ctx, [10, -89, 5, -88, 2, -67, 14, -77], licht);
+  for (const dy of [-62, -54]) ovaal(ctx, 2, dy, 2.4, 2.4, KLEUR.boter);
+
+  const arm = (kant, bx, by, hx, hy) => {
+    ledemaat(ctx, [kant * 9, -81, bx, by, hx, hy], mengKleur(st.jas, '#3a2468', 0.16), 7.5);
+    ovaal(ctx, hx, hy, 4.6, 4.6, VOSVACHT);
   };
-  if (o.parasol) { arm(-1, -34, -52, -30, -62); arm(1, 21, -58, 34, -52); }
-  else if (draait) { arm(-1, -40, -96, -40, -60); arm(1, 30, -48, 38, -72); }
-  else if (o.lucht) { arm(-1, -38, -74, -26, -54); arm(1, 40, -74, 28, -54); }
-  else {
-    const a = loopt ? Math.sin(o.loop) * 9 : Math.sin(t * 2.2) * 2;
-    arm(-1, -27 + a, -43, -30, -58);
-    arm(1, 29 + a, -46, 34, -60);
+  const leng = (van, naar) => van + (naar - van) * op;
+  if (o.parasol) { arm(-1, -26, -70, -30, -58); arm(1, 34, -64, 23, -68); }
+  else if (draait) { arm(-1, -36, -76, -36, -110); arm(1, 34, -78, 28, -56); }
+  else if (o.lucht) { arm(-1, -24, -74, -38, -92); arm(1, 26, -74, 40, -92); }
+  else if (loopt) {
+    const a = Math.sin(o.loop) * 11;
+    arm(-1, -20, -68, -16 + a, -54);
+    arm(1, 20, -68, 17 + a, -54);
+  } else {
+    // Achterste poot netjes op de heup.
+    arm(-1, -27, -68, -11, -59);
+    if (doet === 'spiegel') arm(1, leng(22, 36), leng(-68, -70), leng(17, 36), leng(-56, -90));
+    else if (doet === 'hoed') arm(1, leng(22, 40), leng(-68, -92), leng(17, 17), leng(-56, -122));
+    else if (doet === 'das') arm(1, leng(22, 30), leng(-68, -64), leng(17, 9) + Math.sin(t * 9) * 2 * op, leng(-56, -80));
+    else if (doet === 'buig') arm(1, leng(22, 28), leng(-68, -60), leng(17, 4), leng(-56, -68));
+    else arm(1, 26, -66, 18 + Math.sin(t * 2.2) * 1.5, -55);
   }
 
   if (st.sjaal) {
-    vlak(ctx, [-20, -71, 21, -71, 18, -61, -17, -61], st.sjaal);
-    const w = Math.sin(t * 4) * 5;
-    vlak(ctx, [-13, -63, -34 + w, -52, -40 + w, -40, -6, -60], st.sjaal);
+    vlak(ctx, [-14, -92, 15, -92, 13, -83, -12, -83], st.sjaal);
+    const w = Math.sin(t * 4) * 4;
+    vlak(ctx, [-9, -85, -29 + w, -76, -34 + w, -65, -3, -82], st.sjaal);
   }
 
-  // Oren.
-  for (const [a, b, c] of [[-26, -102, -3], [10, -110, 33]]) {
-    const top = a < 0 ? -27 : 31;
-    vlak(ctx, [a, b, top, -142, c, -110], VOSVACHT);
-    vlak(ctx, [a + 6, b - 5, top * 0.93, -131, c - 7, -111], VOSCREME);
-    vlak(ctx, [top - 5, -131, top, -143, top + 4, -129], '#7a4a86');
-  }
+  // Hoofd: oren, kop, snuit.
+  const tip = (dx) => (doet === 'oor' ? Math.sin(f * Math.PI * 3) * dx : 0);
+  vlak(ctx, [-15, -106, -14 - tip(7), -141, 1, -118], VOSVACHT);
+  vlak(ctx, [-11, -111, -12 - tip(6), -133, -3, -117], VOSCREME);
+  vlak(ctx, [-16, -133, -14 - tip(7), -142, -8, -133], '#5f3d3a');
+  vlak(ctx, [3, -118, 19 + tip(7), -143, 21, -108], VOSVACHT);
+  vlak(ctx, [8, -117, 17 + tip(6), -135, 17, -112], VOSCREME);
+  vlak(ctx, [13, -135, 19 + tip(7), -144, 23, -133], '#5f3d3a');
 
-  ovaal(ctx, 2, -91, 29, 25, VOSVACHT);
-  vorm(ctx, [-27, -88, -8, -85, 8, -93, 22, -84, 37, -84, 30, -72, 12, -63, -14, -68], VOSCREME, null, 0, 0.5);
+  ovaal(ctx, 1, -103, 19, 17, VOSVACHT);
+  vlak(ctx, [8, -112, 24, -105, 38, -97, 34, -92, 14, -89], VOSVACHT);
+  vorm(ctx, [-19, -99, -4, -97, 12, -100, 36, -95, 28, -88, 12, -83, -4, -86, -23, -88], VOSCREME, null, 0, 0.3);
+  ovaal(ctx, 37, -96, 4, 3.6, KLEUR.pruim);
 
-  const dicht = draait || o.slaapt || t % 3.9 < 0.13;
-  for (const ox of [-7, 17]) {
-    if (dicht) lijn(ctx, [ox - 4.5, -96, ox, draait ? -100 : -93, ox + 4.5, -96], INKT, 2.6);
+  const blik = doet === 'kijk' ? -Math.sin(f * TAU) * 5 : 0;
+  const zwijmel = doet === 'spiegel' && golf > 0.5;
+  const dicht = draait || o.slaapt || zwijmel || t % 3.9 < 0.13;
+  for (const ox of [5, 18]) {
+    if (dicht) lijn(ctx, [ox - 3.5 + blik, -104, ox + blik, -106, ox + 3.5 + blik, -104], INKT, 2.8);
     else {
-      ovaal(ctx, ox, -95, 3.7, 4.6, INKT);
-      ovaal(ctx, ox + 1.3, -97, 1.4, 1.6, KLEUR.wit);
-      // Zwierige wimpers.
-      lijn(ctx, [ox - 5, -101, ox + 4, -102.5, ox + 8, -106], '#9a4a3a', 2);
+      ovaal(ctx, ox + blik, -104, 2.6, 3.4, INKT);
+      ovaal(ctx, ox + 0.9 + blik, -105.4, 1.1, 1.2, KLEUR.wit);
+      // Zwierige, halfdichte oogleden.
+      lijn(ctx, [ox - 4 + blik, -108, ox + 3 + blik, -109, ox + 6 + blik, -112], '#7a3b22', 2.4);
     }
   }
-  ovaal(ctx, -16, -80, 5.5, 3.5, 'rgba(224,90,110,.38)');
-  ovaal(ctx, 27, -82, 5, 3.3, 'rgba(224,90,110,.38)');
-  ovaal(ctx, 14, -82, 5.5, 4.2, INKT);
-  ovaal(ctx, 12.5, -83.5, 1.6, 1.2, KLEUR.wit);
-  lijn(ctx, [6, -73, 13, -71, 22, -76], INKT, 1.9);
+  lijn(ctx, [21, -89, 27, -88, 31, -91], KLEUR.pruim, 2);
 
   if (st.bril) {
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#2aa5a0';
-    for (const ox of [-8, 17]) {
-      vormPad(ctx, st.bril, ox, -95, st.bril === 'ster' ? 9 : 9.5);
-      ctx.fillStyle = 'rgba(255,214,110,.34)';
-      ctx.fill();
+    ctx.strokeStyle = '#2f6b73';
+    for (const ox of [4, 19]) {
+      vormPad(ctx, st.bril, ox + blik, -104, st.bril === 'ster' ? 7.2 : 7);
       ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.moveTo(1, -96);
-    ctx.quadraticCurveTo(4.5, -99, 8, -96);
-    ctx.stroke();
+    lijn(ctx, [11 + blik, -105, 12 + blik, -106], '#2f6b73', 2.4);
   }
 
-  tekenHoed(ctx, st.hoed, st.hoedKleur, 3, -116);
+  if (st.hoed) {
+    ctx.save();
+    ctx.translate(2, -118 - (doet === 'hoed' ? golf * 13 : 0));
+    ctx.rotate(doet === 'hoed' ? -golf * 0.25 : -0.06);
+    ctx.scale(0.8, 0.8);
+    tekenHoed(ctx, st.hoed, st.hoedKleur, 0, 0);
+    ctx.restore();
+  }
+
+  // Een handspiegeltje om zichzelf te bewonderen.
+  if (doet === 'spiegel' && op > 0.3) {
+    const mx = leng(17, 40);
+    const my = leng(-56, -102);
+    lijn(ctx, [mx - 3, my + 14, mx, my + 6], KLEUR.mosterd, 4);
+    ovaal(ctx, mx, my - 4, 9, 11, KLEUR.mosterd);
+    ovaal(ctx, mx, my - 4, 6, 8, '#b8dcf0');
+    if (f > 0.4 && f < 0.6) fonkel(ctx, mx + 4, my - 9, 8, '#ffffff');
+  }
 
   if (o.bel) {
     ctx.beginPath();
-    ctx.arc(3, -100, 56, 0, TAU);
-    ctx.fillStyle = 'rgba(214,244,245,.16)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(253,248,236,.85)';
+    ctx.arc(5, -104, 54, 0, TAU);
+    ctx.strokeStyle = '#e3eaf1';
     ctx.lineWidth = 3;
     ctx.stroke();
   }
@@ -876,3 +939,21 @@ function tekenWijspijl(ctx, x, y, hoek, t) {
   lijn(ctx, [-22, -4, -2, -4], KLEUR.boter, 3);
   ctx.restore();
 }
+
+// ───────────────────────── Als sprite ─────────────────────────
+// Deze krijgen in de pixelstijl harde randen en een donker randje.
+
+const groot = (links, boven, onder) => () => [links, boven, onder];
+tekenTina = Pixel.alsSprite(tekenTina, ([o]) => { const s = o.schaal || 1; return [92 * s, 200 * s, 22 * s]; });
+tekenBalthazar = Pixel.alsSprite(tekenBalthazar, ([o]) => { const s = o.schaal || 1; return [92 * s, 240 * s, 22 * s]; });
+tekenMol = Pixel.alsSprite(tekenMol, ([, , s = 1]) => [66 * s, 100 * s, 16 * s]);
+tekenEgel = Pixel.alsSprite(tekenEgel, groot(62, 76, 14));
+tekenKikker = Pixel.alsSprite(tekenKikker, ([, o = {}]) => { const s = o.schaal || 1; return [58 * s, 74 * s, 10 * s]; });
+tekenUil = Pixel.alsSprite(tekenUil, ([, o = {}]) => { const s = o.schaal || 1; return [56 * s, 110 * s, 14 * s]; });
+tekenWortel = Pixel.alsSprite(tekenWortel, ([s = 1]) => [34 * s, 36 * s, 34 * s]);
+ster = Pixel.alsSprite(ster, ([r]) => [r + 4, r + 4, r + 4]);
+tekenKroon = Pixel.alsSprite(tekenKroon, ([s = 1]) => [28 * s, 30 * s, 12 * s]);
+tekenAardbei = Pixel.alsSprite(tekenAardbei, ([s = 1]) => [18 * s, 22 * s, 22 * s]);
+tekenHoning = Pixel.alsSprite(tekenHoning, ([s = 1]) => [20 * s, 20 * s, 20 * s]);
+tekenVisje = Pixel.alsSprite(tekenVisje, ([, , s = 1]) => [44 * s, 20 * s, 20 * s]);
+

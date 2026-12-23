@@ -181,15 +181,21 @@ function tekenRegenboog(ctx, x, y, straal, dik, boog, sterkte) {
 }
 
 function tekenHemel(ctx, B, cam, s) {
-  zetKader(0);
   const nacht = nachtSterkte(s.dag);
   const winter = s.sneeuw;
-  const boven = winter ? mengKleur('#a9c1d6', '#1f2048', nacht) : dagKleur(s.dag, 0);
-  const onder = winter ? mengKleur('#eef0f2', '#575887', nacht) : dagKleur(s.dag, 1);
+  const soort = seizoen(s);
+  const sz = SEIZOENEN[soort];
+  let boven = winter ? mengKleur('#a9c1d6', '#1f2048', nacht) : dagKleur(s.dag, 0);
+  let onder = winter ? mengKleur('#eef0f2', '#575887', nacht) : dagKleur(s.dag, 1);
+  if (soort === 'regen') {
+    boven = mengKleur('#6a7390', boven, kleurenTerug(s));
+    onder = mengKleur('#c3cfe0', onder, kleurenTerug(s));
+  }
   verloop(ctx, B, boven, onder, 0, 600);
 
-  // Grote zachte kleurwolken die langzaam door elkaar drijven.
-  if (!winter) {
+  // Grote zachte kleurwolken die langzaam door elkaar drijven. Alleen zonder
+  // pixels: met een vast palet worden het vlekken.
+  if (!winter && !Pixel.aan) {
     [['255,150,190', 0.18, 190, 0.05], ['120,215,215', 0.52, 130, 0.037], ['255,185,110', 0.8, 280, 0.043], ['180,140,240', 0.35, 330, 0.03]]
       .forEach(([rgb, px, py, v], i) => {
         const x = B * px + Math.sin(s.t * v * 4 + i * 2) * 170 - (cam.x - 1300) * 0.05;
@@ -225,7 +231,9 @@ function tekenHemel(ctx, B, cam, s) {
   if (s.dag < 2.7 && !s.boog) {
     const zx = B * 0.78;
     const zy = 130 + s.dag * 145;
-    gloed(ctx, zx, zy, 180, '250,222,140', 0.85);
+    // Een halo in ringen: zo blijft hij als pixels netjes rond.
+    ovaal(ctx, zx, zy, 112, 112, 'rgba(250,222,140,.16)');
+    ovaal(ctx, zx, zy, 88, 88, 'rgba(250,222,140,.24)');
     ovaal(ctx, zx, zy, 46, 46, mengKleur('#f9e08a', '#ee9a68', klem(s.dag / 2.5, 0, 1)), INKT, 0, 2.5);
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * TAU + s.t * 0.15;
@@ -261,21 +269,24 @@ function tekenHemel(ctx, B, cam, s) {
     }
   };
 
-  laag(0.12, 420, tint('#b3cdb9', '#3d3a68', '#d9e1e9'), 190);
-  const ver = tint('#84ac9a', '#33305c', '#a7bccb');
+  tekenVergezicht(ctx, B, cam, s, tint, nacht);
+  laag(0.12, 444, tint(mengKleur(sz.heuvel, '#a8d0c9', 0.5), '#3d3a68', '#d9e1e9'), 190);
+  const ver = tint(mengKleur(sz.spar, '#a8d0c9', 0.42), '#33305c', '#a7bccb');
   for (const b of BOS_VER) {
     const x = b.x - cam.x * 0.22;
     if (x > -90 && x < B + 90) den(ctx, x, 500 - cam.y * 0.22, b.h, ver);
   }
   laag(0.22, 488, ver, 140);
 
-  const spar = tint('#4d7a66', '#27254a', '#6c8e9e');
-  const blad = tint('#739a6c', '#2e2d55', '#b9cbd6');
+  const spar = tint(sz.spar, '#27254a', '#6c8e9e');
+  const bladeren = sz.blad.map((k) => tint(k, mengKleur(k, '#2b2150', 0.72), '#b9cbd6'));
   const stam = tint('#7b5a48', '#2b2340', '#7d6a6a');
   const streep = nacht < 0.5 ? (winter ? 'rgba(253,248,236,.7)' : 'rgba(244,236,200,.35)') : 'rgba(160,150,210,.25)';
-  for (const b of BOS_MIDDEN) {
+  for (let i = 0; i < BOS_MIDDEN.length; i++) {
+    const b = BOS_MIDDEN[i];
     const x = b.x - cam.x * 0.5;
     if (x < -160 || x > B + 160) continue;
+    const blad = bladeren[(i * 7) % bladeren.length];
     const y = 590 - cam.y * 0.5;
     ctx.save();
     ctx.translate(5, -6);
@@ -285,7 +296,7 @@ function tekenHemel(ctx, B, cam, s) {
     if (b.den) den(ctx, x, y, b.h, spar, streep, winter ? tint('#eef1f4', '#9a9cc4', '#eef1f4') : null);
     else loofboom(ctx, x, y, b.h, stam, blad, streep);
   }
-  laag(0.5, 580, tint('#56825f', '#232244', '#d4dee8'), 100);
+  laag(0.5, 580, tint(mengKleur(sz.heuvel, '#2f5a40', 0.45), '#232244', '#d4dee8'), 100);
 }
 
 // ───────────────────────── De heuvel: de grond ─────────────────────────
@@ -463,19 +474,19 @@ function tekenHeuvelGrond(ctx, B, cam, s) {
   const winter = s.sneeuw;
   const vloer = WERELDEN.heuvel.vloer;
   const zichtbaar = (x, marge = 220) => x > cam.x - marge && x < cam.x + B + marge;
-  zetKader(0);
 
   grondPad(ctx, cam.x - 20, cam.x + B + 20, -9);
   ctx.fillStyle = SCHADUW;
   ctx.fill();
   grondPad(ctx, cam.x - 20, cam.x + B + 20, -1);
   const v = ctx.createLinearGradient(0, 330, 0, 760);
-  v.addColorStop(0, winter ? '#f6f7f8' : '#9dba78');
-  v.addColorStop(0.4, winter ? '#e3eaf1' : '#7fa56a');
-  v.addColorStop(1, winter ? '#b9c7da' : '#4f7a58');
+  const sz = SEIZOENEN[seizoen(s)];
+  v.addColorStop(0, sz.gras[0]);
+  v.addColorStop(0.4, sz.gras[1]);
+  v.addColorStop(1, sz.gras[2]);
   ctx.fillStyle = v;
   ctx.fill();
-  ctx.strokeStyle = winter ? '#ffffff' : '#c6db8e';
+  ctx.strokeStyle = sz.rand;
   ctx.lineWidth = 7;
   ctx.stroke();
 
@@ -494,7 +505,7 @@ function tekenHeuvelGrond(ctx, B, cam, s) {
     else lijn(ctx, [p.x - 14, y + 6, p.x - 4, y, p.x + 6, y + 7, p.x + 16, y + 1], 'rgba(56,38,63,.2)', 2);
   }
 
-  zetKader((s.t * 6 | 0) % 3);
+  tekenHeuvelDecor(ctx, s, zichtbaar);
   if (zichtbaar(PLEK.huis, 300)) tekenHuisje(ctx, PLEK.huis, vloer(PLEK.huis) - 2, s);
   if (zichtbaar(PLEK.podium, 300)) tekenPodium(ctx, PLEK.podium, vloer(PLEK.podium), s.t, nacht > 0.2 || s.feest != null);
   if (zichtbaar(PLEK.hol, 260)) tekenKonijnenhol(ctx, PLEK.hol, vloer(PLEK.hol), s.t, winter);
@@ -523,7 +534,6 @@ function tekenHeuvelGrond(ctx, B, cam, s) {
 
   // Avondschemer over alles heen.
   if (nacht > 0) {
-    zetKader(0);
     grondPad(ctx, cam.x - 20, cam.x + B + 20, -1);
     ctx.fillStyle = `rgba(30,24,84,${0.36 * nacht})`;
     ctx.fill();
@@ -624,8 +634,8 @@ function tekenRondje(ctx, x, y, t) {
 // ───────────────────────── Onder de grond ─────────────────────────
 
 function tekenOnderAchter(ctx, B, cam, s) {
-  zetKader(0);
-  verloop(ctx, B, '#33203f', '#66404c');
+  verloop(ctx, B, '#2b2150', '#5f3d3a');
+  tekenOnderZones(ctx, B, cam, s);
   const r = zaad(31);
   for (let i = 0; i < 64; i++) {
     const x = r() * 2400 - cam.x * 0.35;
@@ -656,12 +666,11 @@ function tekenOnderGrond(ctx, B, cam, s) {
   const zichtbaar = (x, marge = 230) => x > cam.x - marge && x < cam.x + B + marge;
   const links = Math.floor((cam.x - 40) / 20) * 20;
   const rechts = cam.x + B + 40;
-  zetKader(0);
 
   ctx.beginPath();
-  ctx.moveTo(links, -20);
+  ctx.moveTo(links, -700);
   for (let x = links; x <= rechts; x += 20) ctx.lineTo(x, 82 + Math.sin(x / 83) * 24 + Math.sin(x / 37) * 9);
-  ctx.lineTo(rechts, -20);
+  ctx.lineTo(rechts, -700);
   inkt(ctx, '#553028', INKT, 4);
 
   const r = zaad(5);
@@ -675,7 +684,6 @@ function tekenOnderGrond(ctx, B, cam, s) {
     lijn(ctx, [x + k * 0.9, 74 + l * 0.6, x + k * 0.9 + 18, 82 + l * 0.8], '#97684a', 3);
   }
 
-  zetKader((s.t * 6 | 0) % 3);
   if (zichtbaar(PLEK.schacht)) {
     const x = PLEK.schacht;
     const straal = ctx.createLinearGradient(0, 0, 0, 620);
@@ -696,7 +704,6 @@ function tekenOnderGrond(ctx, B, cam, s) {
     }
   }
 
-  zetKader(0);
   ctx.beginPath();
   ctx.moveTo(links, 760);
   for (let x = links; x <= rechts; x += 20) ctx.lineTo(x, vloer(x));
@@ -709,7 +716,8 @@ function tekenOnderGrond(ctx, B, cam, s) {
     const x = (i * 131) % 2600;
     if (zichtbaar(x, 30)) ovaal(ctx, x, 648 + ((i * 47) % 62), 5 + (i % 4) * 3, 4 + (i % 3) * 2, 'rgba(215,160,150,.45)', null);
   }
-  zetKader((s.t * 6 | 0) % 3);
+
+  tekenOnderDecor(ctx, s, zichtbaar);
 
   // Meertje
   if (zichtbaar(1510, 260)) {
@@ -779,7 +787,6 @@ function tekenOnderGrond(ctx, B, cam, s) {
 // ───────────────────────── In de lucht ─────────────────────────
 
 function tekenLuchtAchter(ctx, B, cam, s) {
-  zetKader(0);
   const nacht = s.vriend.uil === 'slaapt' || s.dag > 2 ? 1 : 0;
   verloop(ctx, B, s.sneeuw ? '#4a5a8a' : nacht ? '#1d1b42' : '#3a3f7c', s.sneeuw ? '#c9d2e4' : '#b3a3d0');
   const v = ctx.createLinearGradient(0, 380, 0, HOOG);
@@ -804,6 +811,7 @@ function tekenLuchtAchter(ctx, B, cam, s) {
     ctx.globalAlpha = 1;
   }
 
+  tekenLuchtDecor(ctx, B, cam, s);
   if (!s.glijbaan) tekenRegenboog(ctx, 1250 - cam.x * 0.55, 790, 520, 26, s.boog, s.boog ? 0.95 : 0.72);
 
   for (let i = 0; i < 16; i++) {
@@ -820,7 +828,6 @@ function uilPlek(s) {
 
 function tekenLuchtVoor(ctx, B, cam, s) {
   const zichtbaar = (x, marge = 250) => x > cam.x - marge && x < cam.x + B + marge;
-  zetKader((s.t * 6 | 0) % 3);
 
   if (zichtbaar(1100)) {
     const y = 612 + Math.sin(s.t * 0.9) * 7;
@@ -871,7 +878,6 @@ function tekenWier(ctx, x, y, h, kleur, t, wild = 0) {
 }
 
 function tekenWaterAchter(ctx, B, cam, s) {
-  zetKader(0);
   verloop(ctx, B, '#7dbcb8', '#1f3f5c', 80, HOOG);
   // Lichtbundels
   for (let i = 0; i < 8; i++) {
@@ -893,19 +899,19 @@ function tekenWaterAchter(ctx, B, cam, s) {
       lijn(ctx, [x, 700, x - 14 + zw, 700 - h * 0.5, x + 10 - zw, 700 - h], 'rgba(36,86,88,.6)', 16);
     }
   }
-  // Wateroppervlak
-  ctx.beginPath();
-  ctx.moveTo(0, -5);
-  for (let x = 0; x <= B + 20; x += 20) ctx.lineTo(x, 100 + Math.sin((x + cam.x) / 45 + s.t * 2) * 7);
-  ctx.lineTo(B + 20, -5);
-  inkt(ctx, nachtSterkte(s.dag) > 0.5 ? '#3a356a' : '#d5ecea', INKT, 3);
 }
 
 function tekenWaterGrond(ctx, B, cam, s) {
   const vloer = WERELDEN.water.vloer;
   const zichtbaar = (x, marge = 200) => x > cam.x - marge && x < cam.x + B + marge;
-  zetKader(0);
   const links = Math.floor((cam.x - 40) / 20) * 20;
+  // Het wateroppervlak, met de lucht erboven.
+  ctx.beginPath();
+  ctx.moveTo(links, -700);
+  for (let x = links; x <= cam.x + B + 40; x += 20) ctx.lineTo(x, 100 + Math.sin(x / 45 + s.t * 2) * 7);
+  ctx.lineTo(cam.x + B + 40, -700);
+  ctx.fillStyle = nachtSterkte(s.dag) > 0.5 ? '#332b57' : '#d5ecea';
+  ctx.fill();
   ctx.beginPath();
   ctx.moveTo(links, 760);
   for (let x = links; x <= cam.x + B + 40; x += 20) ctx.lineTo(x, vloer(x));
@@ -915,7 +921,7 @@ function tekenWaterGrond(ctx, B, cam, s) {
     const x = (i * 139) % 2400;
     if (zichtbaar(x, 20)) ovaal(ctx, x, 690 + ((i * 29) % 30), 4 + (i % 3) * 2, 3 + (i % 2) * 2, '#b99a72', null);
   }
-  zetKader((s.t * 6 | 0) % 3);
+  tekenWaterDecor(ctx, s, zichtbaar);
   for (const [x, h, kl] of [[180, 130, '#6f9a63'], [620, 190, '#4f8a78'], [1050, 110, '#8aa65f'], [1500, 170, '#6f9a63'], [1920, 120, '#4f8a78'], [2330, 200, '#8aa65f']]) {
     if (zichtbaar(x)) tekenWier(ctx, x, vloer(x) + 8, h, kl, s.t);
   }

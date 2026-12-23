@@ -6,7 +6,8 @@
 
 const $ = (id) => document.getElementById(id);
 const doek = $('doek');
-const ctx = doek.getContext('2d');
+const schermCtx = doek.getContext('2d');
+let ctx = schermCtx;          // waarop nu getekend wordt: het scherm of de pixellaag
 
 let B = 1280;                 // zichtbare breedte in spelpunten
 let schaal = 1, randX = 0, randY = 0;
@@ -97,7 +98,7 @@ function nieuweToestand(id) {
     klaar: null,
     knal: 0.4,
     knopSinds: null,
-    cam: { x: klem(x - B / 2, 0, WERELDEN.heuvel.breed - B), y: -160 },
+    cam: { x: klem(x - B / 2, 0, WERELDEN.heuvel.breed - B), y: -160, z: 1 },
     stil: 0,
     laag: 0,
     gezegd: {},
@@ -123,15 +124,18 @@ let huidig = null;
 
 function zeg(id) { if (TEKSTEN[id]) rij.push(id); }
 
+// Een leermoment dat in de rij staat, gaat nooit verloren.
+const momenten = () => rij.filter((x) => typeof x !== 'string');
+
 // Iets belangrijks: kap af wat er nog stond.
 function zegNu(id) {
-  rij = TEKSTEN[id] ? [id] : [];
+  rij = TEKSTEN[id] ? [id, ...momenten()] : momenten();
   huidig = null;
   Geluid.stil();
 }
 
 function wisVerhaal() {
-  rij = [];
+  rij = momenten();
   huidig = null;
   wolkje.classList.remove('zichtbaar');
   Geluid.stil();
@@ -146,6 +150,11 @@ function vertel(dt) {
     if (!huidig && !rij.length) wolkje.classList.remove('zichtbaar');
   }
   if (!huidig && rij.length) {
+    if (typeof rij[0] !== 'string') {
+      // Even wachten tot iedereen is aangekomen.
+      if (!s.reis && !s.vliegend.length && !Geluid.praat()) Leer.start(rij.shift().leer);
+      return;
+    }
     const id = rij.shift();
     huidig = { id, t: 0 };
     const zin = TEKSTEN[id];
@@ -163,13 +172,14 @@ function vertel(dt) {
 function plaatsWolkje() {
   const css = schaal / (doek.width / (window.innerWidth || 1280));   // schermpunten per spelpunt
   const n = scherm === 'spel' ? AV().hud(s).length : 0;
-  const vakjes = n > 3 ? 22 + 58 + (n - 1) * 66 : 268;
+  const vakjes = (n > 3 ? 22 + 58 + (n - 1) * 66 : 268) * HUD_MAAT;
   const vrij = window.innerWidth - 2 * (vakjes * css + 10);
-  const past = vrij >= 330;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const past = vrij >= 17 * rem;
   const rand = randY * css / schaal;                  // lege strook boven het spel (telefoon rechtop)
   const boven = rand > 150 ? 68 : past ? 12 : Math.round(166 * css + rand);
   wolkje.style.setProperty('--wolk-boven', `${boven}px`);
-  wolkje.style.setProperty('--wolk-breed', `${Math.round(Math.min(560, past && rand <= 150 ? vrij : window.innerWidth - 24))}px`);
+  wolkje.style.setProperty('--wolk-breed', `${Math.round(Math.min(32 * rem, past && rand <= 150 ? vrij : window.innerWidth - 24))}px`);
 }
 
 // Hardop meetellen, maar nooit door de uitleg heen.
@@ -242,6 +252,11 @@ function tekenDeeltjes(opScherm) {
       ovaal(ctx, d.x + Math.sin(d.oud * 6 + d.hoek) * 4, d.y, d.r, d.r, 'rgba(225,248,248,.25)', 'rgba(253,248,236,.9)', 0, 1.6);
     } else if (d.soort === 'vlok') {
       ovaal(ctx, d.x + Math.sin(d.oud * 1.5 + d.hoek) * 14, d.y, d.r, d.r, KLEUR.wit);
+    } else if (d.soort === 'blad') {
+      const x = d.x + Math.sin(d.oud * 2 + d.hoek) * 26;
+      ovaal(ctx, x, d.y, d.r, d.r * (0.35 + Math.abs(Math.sin(d.oud * 3 + d.hoek)) * 0.3), d.kleur, null, d.hoek + Math.sin(d.oud * 2));
+    } else if (d.soort === 'regen') {
+      lijn(ctx, [d.x, d.y, d.x - 4, d.y + 16], '#b8dcf0', 2.6);
     } else if (d.soort === 'getal') {
       tekst(ctx, d.woord, d.x, d.y, 48);
     }
@@ -287,6 +302,7 @@ function aangekomen(v) {
   for (let i = 0; i < 5; i++) deeltje('hart', t.x + tussen(-50, 50), t.y - 110, { vy: tussen(-110, -50), leven: 1.6, r: 10, kleur: '#e8869c' });
   t.draai = 0;
   s.stil = 0;
+  s.punch = 1.8;
   v.daarna();
 }
 
@@ -334,12 +350,11 @@ function wijsNaar(doel) {
   return { x, y: WERELDEN.heuvel.vloer(x) - 210 };
 }
 
+// Onder de grond, in de lucht en onder water klinkt altijd hun eigen liedje.
 function muziekVoor() {
-  if (s.id === 'mode' && s.wereld === 'heuvel') return 'mode';
   if (s.vrolijk && s.wereld !== 'lucht') return 'feest';
-  if (s.id === 'slaap') return 'slaap';
-  if (s.id === 'sneeuw' && s.wereld !== 'onder') return 'sneeuw';
-  return s.wereld;
+  if (s.wereld !== 'heuvel') return s.wereld;
+  return { mode: 'mode', slaap: 'slaap', sneeuw: 'sneeuw' }[s.id] || 'heuvel';
 }
 const speelMuziek = () => Geluid.muziek(muziekVoor(), s.melodie);
 
@@ -373,10 +388,8 @@ function wisselWereld(naar, soort) {
     t.richting = soort === 'boven' ? 1 : -1;
   }
   for (const v of s.volgers) { v.x = t.x - 30; v.y = t.y - 70; }
-  if (vosActief()) vosBijTina();
-  const c = camDoel();
-  s.cam.x = c.x;
-  s.cam.y = c.y;
+  vosBijTina();
+  Camera.spring();
   speelMuziek();
 }
 
@@ -544,13 +557,6 @@ function draaiInLucht(t, zelf) {
 
 // ───────────────────────── Elke tel ─────────────────────────
 
-function camDoel() {
-  const w = WERELDEN[s.wereld];
-  const x = klem(s.tina.x - B / 2, 0, w.breed - B);
-  const y = s.wereld === 'heuvel' ? klem(w.vloer(s.tina.x) - 500, -220, 0) : 0;
-  return { x, y };
-}
-
 function beweeg(dt) {
   const t = s.tina;
   const w = WERELDEN[s.wereld];
@@ -636,12 +642,18 @@ function pak(ding) {
   if (isSter) Geluid.fx.ster(); else Geluid.fx.hap();
   spat(ding.x, ding.y, 10, 'fonkel', 170, { kleur: isSter ? '#f4d476' : '#e8934a' });
   deeltje('getal', ding.x, ding.y - 30, { vx: 0, vy: -70, leven: 1.1, woord: String(n) });
-  if (n <= 10) toonTel(n, isSter ? (g) => ster(g, 0, 0, 26) : (g) => tekenWortel(g, 0, 0, 1.7));
+  const plaatje = isSter ? (g) => ster(g, 0, 0, 26) : (g) => tekenWortel(g, 0, 0, 1.7);
+  if (n <= 10) toonTel(n, plaatje);
+  // Vijf wortels bij elkaar: samen natellen.
+  if (n === 5 && !isSter) leerTel(5, plaatje);
   // Samen hardop tellen, zolang er niemand anders aan het praten is.
   if (!huidig && !rij.length && n <= 10) Geluid.zeg('tel.' + n);
 }
 
 function stap(dt) {
+  // Het menu zet alles stil; een leermoment ook, op de snippers na.
+  if (Menu.open) return;
+  if (Leer.open) { Leer.stap(dt); return; }
   s.t += dt;
   const t = s.tina;
   const av = AV();
@@ -700,6 +712,10 @@ function stap(dt) {
     }
   }
   vosStap(dt);
+  const vrij = WERELDEN[s.wereld].vrij;
+  const stilTina = !s.reis && !s.vast && s.schuif == null && t.draai == null && (t.opGrond || vrij) && Math.abs(t.vx) < 20 && !toetsen.links && !toetsen.rechts;
+  rustStap(t, stilTina, held, dt);
+  rustStap(Vos, !s.reis && Vos.draai == null && (Vos.opGrond || vrij) && Math.abs(Vos.vx) < 20 && !opCatwalk(), maatWie(), dt);
   t.zwaai += (klem(Math.abs(t.vx) / 1500 + (t.opGrond ? 0 : t.vy / 2500), -0.3, 0.3) - t.zwaai) * Math.min(1, dt * 7);
 
   if (s.wereld !== 'heuvel' && t.x > 700) s.wegGeweest = true;
@@ -755,35 +771,26 @@ function stap(dt) {
     if (s.stil > 20) { s.stil = 0; zeg(av.opdracht(s)); }
   }
 
+  weerStap(dt);
   if (s.sneeuw && s.wereld !== 'onder' && Math.random() < dt * 22) {
     deeltje('vlok', tussen(0, B), -8, { vx: tussen(-20, 20), vy: tussen(40, 90), leven: 9, r: tussen(2, 5), scherm: true });
   }
 
   vertel(dt);
-
-  const c = camDoel();
-  s.cam.x += (c.x - s.cam.x) * Math.min(1, dt * 6);
-  s.cam.x = klem(s.cam.x, 0, WERELDEN[s.wereld].breed - B);
-  s.cam.y += (c.y - s.cam.y) * Math.min(1, dt * 4);
+  Camera.stap(dt);
 }
 
 // ───────────────────────── Tekenen ─────────────────────────
 
-const trilKader = () => zetKader((s.t * 6 | 0) % 3);
-
 function uiterlijk(extra) {
   const t = s.tina;
-  const water = s.wereld === 'water';
   return {
     t: s.t,
     richting: t.richting,
     loop: t.opGrond ? t.loop : 0,
     lucht: !t.opGrond,
     draai: t.draai,
-    schoenen: s.schoenen,
-    kroon: s.kroon,
-    vleugels: s.wereld === 'lucht',
-    bel: water,
+    rust: t.rust,
     zwaai: t.zwaai,
     ...extra,
   };
@@ -809,7 +816,7 @@ function tekenTinaInWereld() {
     if (r.soort === 'trap') { extra.lucht = false; extra.loop = t.loop; }
     if (r.soort === 'ballon') extra.lucht = false;
   }
-  tekenTina(ctx, t.x, t.y, uiterlijk(extra));
+  tekenFiguur(ctx, held, t.x, t.y, uiterlijk(extra));
   if (r && r.soort === 'ballon' && r.t > REISDUUR.ballon * 0.25) {
     // Tina staat in het mandje: teken de voorkant er nog eens overheen.
     const y = t.y + 4 + Math.sin(s.t * 1.3) * 5;
@@ -821,7 +828,7 @@ function tekenTinaInWereld() {
 
 function tekenLekkers() {
   for (const ding of s.lekkers[s.wereld]) {
-    if (ding.weg || ding.x < s.cam.x - 60 || ding.x > s.cam.x + B + 60) continue;
+    if (ding.weg || ding.x < s.cam.x - 60 || ding.x > s.cam.x + B / s.cam.z + 60) continue;
     const y = ding.y + Math.sin(s.t * 3 + ding.x) * 5;
     gloed(ctx, ding.x, y, 40, '255,238,160', 0.65);
     if (ding.soort === 'ster') ster(ctx, ding.x, y, 19, Math.sin(s.t * 2 + ding.x) * 0.3);
@@ -850,7 +857,6 @@ function tekenVriendjes() {
 
 // Alles wat in een wereld leeft, van achter naar voor.
 function tekenBewoners(spelen) {
-  trilKader();
   const av = AV();
   if (spelen) av.teken?.(s, 'achter');
   if (s.wereld === 'heuvel') tekenVriendjes();
@@ -862,6 +868,41 @@ function tekenBewoners(spelen) {
     if (!s.a.verstopt) { vosTeken(); tekenTinaInWereld(); }
     av.teken?.(s, 'voor');
   }
+}
+
+// Onderaan even laten zien welke knop wat doet.
+let hulpTot = 0;
+let hulpWie = '';
+function tekenKnoppenhulp(dt) {
+  if (s.gewisseld !== undefined && s.gewisseld !== hulpWie) { hulpWie = s.gewisseld; hulpTot = 7; }
+  if (s.t < 0.1) { hulpTot = 12; hulpWie = s.gewisseld; }
+  hulpTot -= dt;
+  if (hulpTot <= 0 || Menu.open || Leer.open || s.reis || matchMedia('(pointer: coarse)').matches) return;
+  const rij_ = Pad.actief
+    ? [['kruis', 'springen'], ['vierkant', 'toveren'], ['rondje', 'kleur'], ['driehoek', 'hoed'], ['l1', 'wissel'], ['options', 'menu']]
+    : [['spatie', 'toveren'], ['C', 'kleur'], ['V', 'hoed'], ['X', 'wissel'], ['Esc', 'menu']];
+  ctx.save();
+  ctx.globalAlpha = klem(hulpTot, 0, 1) * 0.96;
+  ctx.font = `800 25px ${LEES}`;
+  const breedtes = rij_.map(([, w]) => 56 + ctx.measureText(w).width + 26);
+  const totaal = breedtes.reduce((a, b) => a + b, 0) + 16;
+  const krimp = Math.min(1, (B - 40) / totaal);
+  ctx.translate(B / 2, HOOG - 42);
+  ctx.scale(krimp, krimp);
+  ctx.fillStyle = 'rgba(23,17,31,.82)';
+  ctx.fillRect(-totaal / 2, -30, totaal, 60);
+  let x = -totaal / 2 + 8;
+  rij_.forEach(([knop, woord], i) => {
+    tekenKnopje(ctx, x + 30, 0, knop, 19);
+    ctx.fillStyle = '#fdf8ec';
+    ctx.font = `800 25px ${LEES}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(woord, x + 56, 1);
+    x += breedtes[i];
+  });
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
 }
 
 function tekenHints() {
@@ -898,6 +939,17 @@ function tekenHints() {
     return;
   }
 
+  // Wie bestuur je? Een wijzertje erboven, ook voor de tweede speler.
+  const wijzer = (x, y, kleur) => {
+    const d = Math.sin(s.t * 4) * 4;
+    vlak(ctx, [x - 20, y - 26 + d, x + 20, y - 26 + d, x, y + d], '#2b2150', null);
+    vlak(ctx, [x - 14, y - 22 + d, x + 14, y - 22 + d, x, y - 6 + d], kleur, null);
+  };
+  if (!s.reis) {
+    wijzer(t.x, t.y - 186, '#f4d476');
+    if (Vos.mee) wijzer(Vos.x, Vos.y - 186, '#7fb6e4');
+  }
+
   if (!doel || toets) return;
   const d = wijsNaar(doel);
   const ver = Math.hypot(d.x - t.x, d.y - (t.y - 60));
@@ -913,12 +965,14 @@ function tekenHints() {
 const hudHad = [];
 const hudFlits = [];
 
+const HUD_MAAT = 1.2;
 function tekenScorebord(dt) {
+  ctx.save();
+  ctx.scale(HUD_MAAT, HUD_MAAT);
   const vakjes = AV().hud(s);
   const klein = vakjes.length > 3;
   const r = klein ? 29 : 36;
   const stap_ = klein ? 66 : 84;
-  zetKader(0);
   vakjes.forEach((vak, i) => {
     if (vak.heeft && hudHad[i] === false) hudFlits[i] = 1;
     hudHad[i] = vak.heeft;
@@ -946,61 +1000,64 @@ function tekenScorebord(dt) {
   };
   teller(24, 'wortel', s.wortels);
   teller(146, 'ster', s.sterren);
+  ctx.restore();
 }
 
-function teken(dt) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#241a3a';
-  ctx.fillRect(0, 0, doek.width, doek.height);
-  ctx.setTransform(schaal, 0, 0, schaal, randX, randY);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, B, HOOG);
-  ctx.clip();
+// Plek in de wereld omgerekend naar het scherm (in spelpunten).
+const opScherm = (x, y) => [(x - s.cam.x) * s.cam.z, (y - s.cam.y) * s.cam.z];
 
-  const spelen = scherm === 'spel';
-  const cam = s.cam;
+function tekenWereld(spelen) {
   const t = s.tina;
+  const z = s.cam.z;
+  // Op hele tekenpunten, zodat de pixels niet kruipen.
+  const k = z * ctx.getTransform().a;
+  const cam = { x: Math.round(s.cam.x * k) / k, y: Math.round(s.cam.y * k) / k };
+  const breed = B / z;
 
+  // De achtergrond zoomt maar een beetje mee: dat geeft diepte.
+  const ver = 1 + Math.max(0, z - 0.9) * 0.3;
+  ctx.save();
+  ctx.translate(B / 2, HOOG / 2);
+  ctx.scale(ver, ver);
+  ctx.translate(-B / 2, -HOOG / 2);
+  const camVer = { x: cam.x, y: klem(cam.y, -220, 0) };
+  if (s.wereld === 'heuvel') tekenHemel(ctx, B, camVer, s);
+  else if (s.wereld === 'onder') tekenOnderAchter(ctx, B, camVer, s);
+  else if (s.wereld === 'lucht') tekenLuchtAchter(ctx, B, camVer, s);
+  else tekenWaterAchter(ctx, B, camVer, s);
+  ctx.restore();
+
+  ctx.save();
+  ctx.scale(z, z);
+  ctx.translate(-cam.x, -cam.y);
   if (s.wereld === 'heuvel') {
-    tekenHemel(ctx, B, cam, s);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
     // De ballon stijgt op als Tina erin zit.
     s.ballonLift = s.reis && s.reis.soort === 'ballon' && !s.reis.gewisseld ? Math.pow(klem(s.reis.t / REISDUUR.ballon, 0, 1), 2) * 300 : 0;
-    tekenHeuvelGrond(ctx, B, cam, s);
+    tekenHeuvelGrond(ctx, breed, cam, s);
     tekenBewoners(spelen);
   } else if (s.wereld === 'onder') {
-    tekenOnderAchter(ctx, B, cam, s);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
-    tekenOnderGrond(ctx, B, cam, s);
+    tekenOnderGrond(ctx, breed, cam, s);
     tekenBewoners(spelen);
-    ctx.restore();
     // Knus schemerlicht met een lichtkring om Tina heen.
-    const v = ctx.createRadialGradient(t.x - cam.x, t.y - 60, 110, t.x - cam.x, t.y - 60, 680);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.restore();
+    const straal = 120;
+    const v = ctx.createRadialGradient(t.x, t.y - 60, straal, t.x, t.y - 60, 640);
     v.addColorStop(0, 'rgba(25,8,35,0)');
     v.addColorStop(1, 'rgba(25,8,35,.42)');
     ctx.fillStyle = v;
-    ctx.fillRect(0, 0, B, HOOG);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
+    ctx.fillRect(cam.x - 10, cam.y - 10, breed + 20, HOOG / z + 20);
     gloed(ctx, t.x, t.y - 60, 130, '255,215,170', 0.14);
   } else if (s.wereld === 'lucht') {
-    tekenLuchtAchter(ctx, B, cam, s);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
-    tekenLuchtVoor(ctx, B, cam, s);
+    tekenLuchtVoor(ctx, breed, cam, s);
     tekenBewoners(spelen);
   } else {
-    tekenWaterAchter(ctx, B, cam, s);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
-    tekenWaterGrond(ctx, B, cam, s);
+    tekenWaterGrond(ctx, breed, cam, s);
     tekenBewoners(spelen);
   }
+  tekenVoorgrond(ctx, breed, cam, s);
 
-  trilKader();
   tekenDeeltjes(false);
   for (const v of s.vliegend) {
     gloed(ctx, v.x, v.y, 75, '255,235,150', 1);
@@ -1008,6 +1065,22 @@ function teken(dt) {
   }
   if (spelen) tekenHints();
   ctx.restore();
+}
+
+function teken(dt) {
+  schermCtx.setTransform(1, 0, 0, 1, 0, 0);
+  schermCtx.fillStyle = '#17111f';
+  schermCtx.fillRect(0, 0, doek.width, doek.height);
+  schermCtx.setTransform(schaal, 0, 0, schaal, randX, randY);
+  schermCtx.save();
+  schermCtx.beginPath();
+  schermCtx.rect(0, 0, B, HOOG);
+  schermCtx.clip();
+  ctx = Pixel.begin(B, HOOG, schaal) || schermCtx;
+
+  const spelen = scherm === 'spel';
+  const t = s.tina;
+  tekenWereld(spelen);
 
   if (spelen) AV().voorScherm?.(s);
   tekenDeeltjes(true);
@@ -1019,8 +1092,9 @@ function teken(dt) {
     const voor = REISDUUR[r.soort];
     const dicht = r.gewisseld ? 1 - klem(r.t / 0.6, 0, 1) : klem((r.t - voor) / 0.5, 0, 1);
     if (dicht > 0) {
-      const cx = klem(t.x - cam.x, 0, B);
-      const cy = klem(t.y - 60 - cam.y, 0, HOOG);
+      const [sx, sy] = opScherm(t.x, t.y - 60);
+      const cx = klem(sx, 0, B);
+      const cy = klem(sy, 0, HOOG);
       const straal = Math.hypot(B, HOOG) * Math.pow(1 - dicht, 1.6);
       ctx.beginPath();
       ctx.rect(0, 0, B, HOOG);
@@ -1033,7 +1107,15 @@ function teken(dt) {
       }
     }
   }
-  ctx.restore();
+
+  Pixel.toon(schermCtx, randX, randY);
+  ctx = schermCtx;
+  // Alles om te lezen komt op volle scherpte bovenop.
+  if (spelen) {
+    tekenKnoppenhulp(dt);
+    Leer.teken();
+  }
+  schermCtx.restore();
 }
 
 // ───────────────────────── Het boek met avonturen ─────────────────────────
@@ -1041,6 +1123,13 @@ function teken(dt) {
 const kaarten = [];
 let gekozen = 0;
 let begroet = false;
+
+function tekenKaarten() {
+  for (const k of kaarten) {
+    Pixel.plaatje(k.plaatje, 220, 140, 0.68, (g) => k.av.icoon(g));
+    k.medaille.hidden = !gedaan[k.id];
+  }
+}
 
 function bouwBoek() {
   Object.entries(AVONTUREN).forEach(([id, av], i) => {
@@ -1089,6 +1178,7 @@ function loslaten() {
 
 function opruimen(id) {
   wisVerhaal();
+  rij = [];
   loslaten();
   vosLoslaten();
   wisLeerkaarten();
@@ -1106,15 +1196,9 @@ function naarBoek() {
   $('boek').hidden = false;
   $('knoppen').hidden = false;
   $('naarboek').hidden = true;
+  Menu.sluit();
   Geluid.muziek('heuvel', true);
-  for (const k of kaarten) {
-    const g = k.plaatje.getContext('2d');
-    g.setTransform(2, 0, 0, 2, 0, 0);
-    g.clearRect(0, 0, 220, 140);
-    zetKader(0);
-    k.av.icoon(g);
-    k.medaille.hidden = !gedaan[k.id];
-  }
+  tekenKaarten();
   kiesKaart(gekozen, false);
   if (!begroet) {
     begroet = true;
@@ -1135,12 +1219,10 @@ function speel(id) {
   const t = s.tina;
   t.y = WERELDEN[s.wereld].vloer(t.x);
   s.dag = av.startDag ?? (av.dag ? av.dag(s) : 0);
-  const c = camDoel();
-  s.cam.x = c.x;
-  s.cam.y = c.y;
   s.bezocht.heuvel = true;
   Vos.stil = 99;
-  if (vosActief()) vosBijTina();
+  vosBijTina();
+  Camera.spring();
   speelMuziek();
   window.focus();
 }
@@ -1152,11 +1234,29 @@ const TOETSNAMEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'omhoog'
 const VOSLOOP = { KeyA: 'links', KeyD: 'rechts', KeyW: 'omhoog', KeyS: 'omlaag' };
 const VOSKNOP = { KeyF: 'draai', KeyQ: 'kleren', KeyE: 'hoed' };
 
+// Terug naar het boek, maar midden in een avontuur eerst even vragen.
+function vraagBoek() {
+  if (scherm !== 'spel') return;
+  if (s.klaar != null) naarBoek();
+  else Menu.vraagStoppen();
+}
+
+// Knoppen van speler één die niet om lopen gaan.
+function heldActie(naam) {
+  if (scherm !== 'spel' || Leer.open || s.reis) return;
+  if (naam === 'wissel') wissel();
+  else verkleed(held, naam, s.tina.x, s.tina.y);
+}
+
+const EIGEN = { KeyC: 'kleren', KeyV: 'hoed', KeyX: 'wissel' };
+const MENUTOETS = { ArrowUp: 'omhoog', ArrowDown: 'omlaag', ArrowLeft: 'links', ArrowRight: 'rechts', Enter: 'kies', ' ': 'kies', Escape: 'terug' };
+
 // Na een avontuur brengt de spatiebalk je terug naar het boek (even wachten,
 // zodat druk meedansen dat niet per ongeluk doet).
 const magVerder = () => s.knopSinds != null && s.t - s.knopSinds > 2;
 
 function indrukken(naam) {
+  if (Leer.open) { if (naam === 'spatie' || naam === 'omhoog') Leer.knop(); return; }
   if (naam === 'spatie') {
     if (magVerder()) naarBoek();
     else pirouette();
@@ -1169,6 +1269,11 @@ function indrukken(naam) {
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (Studio.open) { Studio.toets(e); return; }
+  if (Menu.open) {
+    const m = MENUTOETS[e.key];
+    if (m) { e.preventDefault(); if (!e.repeat || m !== 'kies') Menu.knop(m); }
+    return;
+  }
   const naam = e.code === 'Space' ? 'spatie' : TOETSNAMEN[e.key];
   if (scherm === 'start') {
     // Knoppen die zelf de focus hebben, doen hun eigen ding.
@@ -1178,13 +1283,19 @@ window.addEventListener('keydown', (e) => {
   }
   const kies_ = naam || (e.key === 'Enter' ? 'enter' : null);
   if (scherm === 'boek') {
+    if (e.key === 'Escape') { Menu.toon(); return; }
     if (e.target.closest?.('#knoppen')) return;
     if (!kies_) return;
     e.preventDefault();
     if (!e.repeat) boekToets(kies_);
     return;
   }
-  if (e.key === 'Escape') { naarBoek(); return; }
+  if (e.key === 'Escape') { if (s.klaar != null) naarBoek(); else Menu.toon(); return; }
+  if (Leer.open) {
+    if (e.key === 'Enter' || naam) { e.preventDefault(); if (!e.repeat) Leer.knop(); }
+    return;
+  }
+  if (EIGEN[e.code]) { if (!e.repeat) heldActie(EIGEN[e.code]); return; }
   if (VOSLOOP[e.code]) {
     vosErbij();
     Vos.toetsen[VOSLOOP[e.code]] = true;
@@ -1199,6 +1310,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   if (Studio.open) { if (e.code === 'Space') e.preventDefault(); return; }
+  if (Menu.open) { if (e.code === 'Space') e.preventDefault(); }
   const naam = TOETSNAMEN[e.key];
   if (VOSLOOP[e.code]) Vos.toetsen[VOSLOOP[e.code]] = false;
   if (naam) toetsen[naam] = false;
@@ -1214,7 +1326,8 @@ for (const knop of document.querySelectorAll('[data-toets]')) {
     e.preventDefault();
     knop.setPointerCapture?.(e.pointerId);
     Geluid.start();
-    indrukken(naam);
+    if (naam === 'wissel') heldActie('wissel');
+    else indrukken(naam);
   });
   for (const soort of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     knop.addEventListener(soort, () => { if (naam !== 'spatie') toetsen[naam] = false; });
@@ -1245,10 +1358,15 @@ function openStudio() {
 $('speel').addEventListener('click', (e) => { e.currentTarget.blur(); begin(); });
 $('stemmen').addEventListener('click', (e) => { e.currentTarget.blur(); openStudio(); });
 $('verder').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });
-$('naarboek').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });
+$('naarboek').addEventListener('click', (e) => { e.currentTarget.blur(); vraagBoek(); });
+$('menuknop').addEventListener('click', (e) => { e.currentTarget.blur(); Geluid.start(); Menu.toon(); });
+// Ergens op het scherm tikken gaat verder bij een leermoment.
+doek.addEventListener('pointerdown', () => { if (Leer.open) Leer.knop(); });
 function toonLiedjeKnop() {
   $('liedje').classList.toggle('uit', !Geluid.liedje);
   $('liedje').setAttribute('aria-pressed', String(!Geluid.liedje));
+  $('geluid').classList.toggle('uit', !Geluid.aan);
+  $('geluid').setAttribute('aria-pressed', String(!Geluid.aan));
 }
 $('liedje').addEventListener('click', (e) => {
   e.currentTarget.blur();
@@ -1257,11 +1375,9 @@ $('liedje').addEventListener('click', (e) => {
 });
 toonLiedjeKnop();
 $('geluid').addEventListener('click', (e) => {
-  const knop = e.currentTarget;
+  e.currentTarget.blur();
   Geluid.zetAan(!Geluid.aan);
-  knop.classList.toggle('uit', !Geluid.aan);
-  knop.setAttribute('aria-pressed', String(!Geluid.aan));
-  knop.blur();
+  toonLiedjeKnop();
 });
 if (!document.fullscreenEnabled) $('scherm').hidden = true;
 $('scherm').addEventListener('click', (e) => {
@@ -1272,22 +1388,19 @@ $('scherm').addEventListener('click', (e) => {
 
 // ───────────────────────── Starten ─────────────────────────
 
-const held = $('held').getContext('2d');
 
 function tekenHeld() {
-  held.clearRect(0, 0, 440, 440);
-  held.save();
-  held.scale(2, 2);
-  zetKader((s.t * 6 | 0) % 3);
-  gloed(held, 110, 120, 108, '255,226,205', 0.95);
-  ovaal(held, 110, 205, 74, 13, KLEUR.salie, INKT);
-  const f = s.t % 4;
-  tekenTina(held, 110, 203, { t: s.t, richting: 1, draai: f < 1 ? f : null, schoenen: true, kroon: true, schaal: 1.12 });
-  for (let i = 0; i < 7; i++) {
-    const a = s.t * 0.6 + (i / 7) * TAU;
-    fonkel(held, 110 + Math.cos(a) * 92, 115 + Math.sin(a) * 88, 5 + Math.sin(s.t * 4 + i) * 3, '#f4d476', s.t);
-  }
-  held.restore();
+  Pixel.plaatje($('held'), 220, 220, 0.82, (g) => {
+    gloed(g, 110, 120, 108, '255,226,205', 0.8);
+    ovaal(g, 110, 205, 80, 13, KLEUR.salie);
+    const f = s.t % 4;
+    tekenTina(g, 76, 203, { t: s.t, richting: 1, draai: f < 1 ? f : null, schoenen: true, kroon: true, schaal: 1.02 });
+    tekenBalthazar(g, 150, 203, { t: s.t + 1, richting: -1, stijl: Vos.stijl, schaal: 1.02, draai: f > 2 && f < 3 ? f - 2 : null });
+    for (let i = 0; i < 7; i++) {
+      const a = s.t * 0.6 + (i / 7) * TAU;
+      fonkel(g, 110 + Math.cos(a) * 98, 108 + Math.sin(a) * 94, 5 + Math.sin(s.t * 4 + i) * 3, '#f4d476', s.t);
+    }
+  });
 }
 
 let vorige = null;
@@ -1296,18 +1409,12 @@ function lus(nu) {
   vorige = nu;
   Pad.peil(dt);
   stap(dt);
-  // Achter het startscherm en het boek glijdt de heuvel langzaam voorbij.
-  if (scherm !== 'spel') {
-    s.cam.x = (1800 - B / 2) + Math.sin(s.t * 0.07) * 700;
-    s.cam.x = klem(s.cam.x, 0, WERELDEN.heuvel.breed - B);
-    s.cam.y = -150;
-  }
+  if (scherm !== 'spel') Camera.rondkijken();
   teken(dt);
   if (scherm === 'start') tekenHeld();
   requestAnimationFrame(lus);
 }
 
-$('korrel').style.backgroundImage = `radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(70,40,60,.28)), url(${maakKorrel()})`;
 s = nieuweToestand('feest');
 bouwBoek();
 Stemmen.laad();
