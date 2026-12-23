@@ -1,8 +1,8 @@
 'use strict';
-// Het liedje: dromerige indiepop (wiebelende synths door een phaser, een ronde
-// bas en zachte droge drums) met een kindertintje erbovenop: xylofoon, klokjes
-// en een fluitje. Alles wordt ter plekke gemaakt met WebAudio en de wijsjes zijn
-// van onszelf. maakBand() werkt ook in een OfflineAudioContext.
+// De muziek klinkt als een oude spelcomputer: blokgolven voor de wijsjes, een
+// trapjesdriehoek als bas, ruis als drumstel en akkoorden die razendsnel langs
+// hun noten lopen. Alles wordt ter plekke gemaakt met WebAudio en de wijsjes
+// zijn van onszelf. maakBand() werkt ook in een OfflineAudioContext.
 
 // naam: [basnoot, akkoordnoten]
 const AKKOORDEN = {
@@ -13,45 +13,46 @@ const AKKOORDEN = {
 };
 
 // Een wijsje telt acht tikken per maat (de wals zes); 0 is stil.
+// arp: hoe de akkoorden klinken ('tokkel', 'traag', 'wervel' of 'stoot').
 const LIEDJES = {
   heuvel: {
-    bpm: 100, maten: ['C', 'Am', 'F', 'G'], drums: 'groove', bas: 'huppel', klank: 1500, stem: 'xylo',
+    bpm: 100, maten: ['C', 'Am', 'F', 'G'], drums: 'groove', bas: 'huppel', arp: 'tokkel', stem: 'xylo',
     wijs: [76,0,79,0,81,79,0,76, 72,0,0,0,74,76,0,0, 77,0,81,0,84,81,0,77, 79,0,0,0,0,0,74,76,
       76,0,79,0,81,79,0,84, 81,0,0,0,79,76,0,0, 77,0,76,0,74,0,72,74, 74,0,79,0,0,0,0,0],
   },
   // Onder de grond: een trage grotgroove met holle stammen, druppels en een duimpiano.
   onder: {
-    bpm: 76, maten: ['Em', 'C', 'Am', 'D'], stijl: 'grot', stem: 'kalimba',
+    bpm: 76, maten: ['Em', 'C', 'Am', 'D'], sterkte: 0.85, stijl: 'grot', stem: 'kalimba',
     wijs: [76,0,0,71,0,74,0,0, 72,0,0,76,0,0,74,72, 69,0,0,72,0,76,0,0, 74,0,0,0,69,0,71,0,
       76,0,79,0,0,76,0,74, 76,0,0,0,72,0,67,0, 69,0,72,0,76,0,81,0, 78,0,0,74,0,0,0,0],
   },
-  // In de lucht: een zwevende wals met harp, strijkers, wind en een zingende zaag.
+  // In de lucht: een zwevende wals met harp, wind en een zingende toon.
   lucht: {
     bpm: 102, per: 12, maten: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C'], stijl: 'wals', stem: 'zaag',
     wijs: [81,0,0,0,84,0, 79,0,0,0,0,0, 77,0,0,0,81,0, 86,0,0,0,0,0,
       84,0,0,81,0,0, 88,0,0,0,86,84, 82,0,0,0,86,0, 84,0,0,0,0,0],
   },
   water: {
-    bpm: 76, maten: ['C', 'Bb', 'C', 'Bb'], drums: 'hartslag', bas: 'lang', klank: 800, stem: 'marimba',
+    bpm: 76, maten: ['C', 'Bb', 'C', 'Bb'], sterkte: 0.8, drums: 'hartslag', bas: 'lang', arp: 'traag', stem: 'marimba',
     wijs: [79,0,0,0,83,0,0,0, 77,0,0,0,81,0,74,0, 76,0,0,79,0,0,84,0, 82,0,0,0,0,0,0,0],
   },
   sneeuw: {
-    bpm: 90, maten: ['C', 'Am', 'Dm', 'G'], drums: 'schud', bas: 'rustig', klank: 1700, stem: 'klok',
+    bpm: 90, maten: ['C', 'Am', 'Dm', 'G'], drums: 'schud', bas: 'rustig', arp: 'tokkel', stem: 'klok',
     wijs: [84,0,79,0,76,0,79,0, 81,0,0,0,76,0,0,0, 77,0,81,0,86,0,81,0, 83,0,0,0,79,0,0,0],
   },
   feest: {
-    bpm: 114, maten: ['F', 'G', 'Em', 'Am'], drums: 'disco', bas: 'disco', klank: 2400, stem: 'xylo', tikjes: true,
+    bpm: 114, maten: ['F', 'G', 'Em', 'Am'], drums: 'disco', bas: 'disco', arp: 'wervel', stem: 'xylo', tikjes: true,
     wijs: [81,81,0,84,0,81,0,0, 83,83,0,86,0,83,0,0, 79,0,83,0,88,0,86,83, 84,0,81,0,0,0,0,0,
       81,81,0,84,0,89,0,0, 86,86,0,83,0,86,0,0, 88,0,86,0,83,0,79,0, 81,0,0,0,0,0,0,0],
   },
   mode: {
-    bpm: 108, maten: ['Dm', 'G7', 'C', 'Am'], drums: 'groove', bas: 'funk', klank: 2000, stem: 'fluit', tikjes: true,
+    bpm: 108, maten: ['Dm', 'G7', 'C', 'Am'], drums: 'groove', bas: 'funk', arp: 'stoot', stem: 'fluit',
     wijs: [74,0,77,0,0,76,74,0, 79,0,0,0,74,0,71,0, 72,0,76,0,0,79,76,0, 81,0,0,0,0,0,0,0,
       81,0,77,0,74,0,77,0, 79,0,83,0,86,0,0,0, 84,0,79,0,76,0,72,0, 69,0,0,0,0,0,0,0],
   },
-  // De trailer: eerst strijkers en een harp, dan trommels die aanzwellen.
+  // De trailer: eerst een klimmend arpeggio, dan trommels die aanzwellen.
   film1: {
-    bpm: 92, maten: ['Am', 'F', 'C', 'G'], stijl: 'film', kracht: 1, stem: 'klok', geenRust: true,
+    bpm: 92, maten: ['Am', 'F', 'C', 'G'], stijl: 'film', kracht: 1, stem: 'fluit', geenRust: true,
     wijs: [81,0,0,0,0,0,0,0, 84,0,0,0,0,0,0,0, 88,0,0,0,86,0,84,0, 83,0,0,0,0,0,0,0],
   },
   film2: {
@@ -59,11 +60,11 @@ const LIEDJES = {
     wijs: [76,0,81,0,84,0,83,0, 81,0,0,0,84,0,0,0, 79,0,84,0,88,0,86,0, 86,0,0,0,0,0,0,0],
   },
   film3: {
-    bpm: 112, maten: ['F', 'G', 'C', 'Am'], stijl: 'film', kracht: 3, stem: 'xylo', geenRust: true,
+    bpm: 112, maten: ['F', 'G', 'C', 'Am'], stijl: 'film', kracht: 3, stem: 'zaag', geenRust: true,
     wijs: [84,0,84,86,88,0,0,0, 86,0,86,88,91,0,0,0, 88,0,91,0,96,0,0,0, 93,0,0,0,0,0,0,0],
   },
   slaap: {
-    bpm: 64, maten: ['F', 'Bb', 'Dm', 'Cadd'], drums: null, bas: 'lang', klank: 900, stem: 'klok', geenRust: true,
+    bpm: 64, maten: ['F', 'Bb', 'Dm', 'Cadd'], sterkte: 0.55, drums: null, bas: 'lang', arp: 'traag', stem: 'zacht', geenRust: true,
     wijs: [81,0,0,0,84,0,0,0, 82,0,0,0,81,0,77,0, 81,0,0,0,77,0,74,0, 76,0,0,0,0,0,0,0],
   },
 };
@@ -72,9 +73,7 @@ const LIEDJES = {
 const DRUMS = {
   groove: { boem: [0, 7, 10], klap: [4, 12], tik: [0, 2, 4, 6, 8, 10, 12, 14] },
   disco: { boem: [0, 4, 8, 12], klap: [4, 12], tik: [2, 6, 10, 14] },
-  laag: { boem: [0, 10], rand: [4, 12], tik: [6, 14] },
-  licht: { boem: [0], rand: [8], schud: [2, 6, 10, 14] },
-  hartslag: { boem: [0, 3], rand: [], schud: [8] },
+  hartslag: { boem: [0, 3], schud: [8] },
   schud: { boem: [0, 8], rand: [4, 12], schud: [0, 2, 4, 6, 8, 10, 12, 14] },
 };
 // [tel, halve tonen boven de basnoot, lengte in tellen]
@@ -86,6 +85,57 @@ const BASSEN = {
   lang: [[0, 0, 14]],
 };
 
+// ── De golfvormen van de spelcomputer ──
+
+const golfKluis = new WeakMap();
+
+// 'p12', 'p25' en 'p50' zijn blokgolven (deel van de tijd aan); 'driehoek'
+// loopt in zestien treden op en neer.
+function chipGolf(ac, soort) {
+  let golven = golfKluis.get(ac);
+  if (!golven) golfKluis.set(ac, golven = {});
+  if (golven[soort]) return golven[soort];
+  const aantal = 40;
+  const cos = new Float32Array(aantal);
+  const sin = new Float32Array(aantal);
+  if (soort === 'driehoek') {
+    const punten = 256;
+    for (let i = 0; i < punten; i++) {
+      const trede = Math.floor((i / punten) * 32);
+      const hoog = (trede < 16 ? trede : 31 - trede) / 7.5 - 1;
+      for (let n = 1; n < aantal; n++) {
+        cos[n] += (hoog * Math.cos((2 * Math.PI * n * i) / punten) * 2) / punten;
+        sin[n] += (hoog * Math.sin((2 * Math.PI * n * i) / punten) * 2) / punten;
+      }
+    }
+  } else {
+    const deel = { p12: 0.125, p25: 0.25, p50: 0.5 }[soort];
+    for (let n = 1; n < aantal; n++) {
+      cos[n] = (2 / (n * Math.PI)) * Math.sin(2 * Math.PI * n * deel);
+      sin[n] = (2 / (n * Math.PI)) * (1 - Math.cos(2 * Math.PI * n * deel));
+    }
+  }
+  return (golven[soort] = ac.createPeriodicWave(cos, sin));
+}
+
+// De ruisgenerator van toen: een schuifregister. 'kort' klinkt metalig.
+function chipRuis(ac, kort) {
+  const buffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = buffer.getChannelData(0);
+  const houd = Math.max(1, Math.round(ac.sampleRate / 16000));
+  let register = 1;
+  let nu = 1;
+  for (let i = 0; i < d.length; i++) {
+    if (i % houd === 0) {
+      const bit = (register ^ (register >> (kort ? 6 : 1))) & 1;
+      register = (register >> 1) | (bit << 14);
+      nu = register & 1 ? 1 : -1;
+    }
+    d[i] = nu;
+  }
+  return buffer;
+}
+
 function maakBand(ac, uit) {
   const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
   const gain = (v, naar) => { const g = ac.createGain(); g.gain.value = v; if (naar) g.connect(naar); return g; };
@@ -95,288 +145,200 @@ function maakBand(ac, uit) {
     if (naar) x.connect(naar);
     return x;
   };
-  const lfo = (snelheid, diepte, ...doelen) => {
-    const o = ac.createOscillator();
-    o.frequency.value = snelheid;
-    const g = gain(diepte);
-    o.connect(g);
-    doelen.forEach((d) => g.connect(d));
-    o.start(0);
-    return g;
-  };
 
-  // Ruis voor de trommels.
-  const ruisBuffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-  {
-    const d = ruisBuffer.getChannelData(0);
-    let z = 7;
-    for (let i = 0; i < d.length; i++) { z = (z * 48271) % 2147483647; d[i] = (z / 2147483647) * 2 - 1; }
-  }
-
-  // Galm: een wegstervende ruisstaart.
-  const galmIn = gain(1);
-  {
-    const lang = Math.floor(ac.sampleRate * 2.4);
-    const stoot = ac.createBuffer(2, lang, ac.sampleRate);
-    for (let k = 0; k < 2; k++) {
-      const d = stoot.getChannelData(k);
-      let z = 11 + k * 101;
-      for (let i = 0; i < lang; i++) { z = (z * 48271) % 2147483647; d[i] = ((z / 2147483647) * 2 - 1) * Math.pow(1 - i / lang, 2.8); }
-    }
-    const galm = ac.createConvolver();
-    galm.buffer = stoot;
-    galmIn.connect(galm);
-    galm.connect(gain(0.55, uit));
-  }
-  // Echo, voor de melodie.
+  // Alles gaat door een zacht filter, zodat het niet schel wordt voor kleine oren.
+  const meester = gain(0.72, uit);
+  const chip = filter('lowpass', 6800, 0.5, meester);
+  let sterkte = 1;   // rustige liedjes spelen zachter
+  // Een korte echo voor de wijsjes.
   const echoIn = gain(1);
   {
-    const vertraging = ac.createDelay(1.5);
-    vertraging.delayTime.value = 0.42;
-    const terug = gain(0.3);
-    const dof = filter('lowpass', 2300, 0.5, uit);
+    const vertraging = ac.createDelay(1);
+    vertraging.delayTime.value = 0.3;
+    const terug = gain(0.28);
+    const dof = filter('lowpass', 2600, 0.5, meester);
     echoIn.connect(vertraging);
     vertraging.connect(dof);
     vertraging.connect(terug);
     terug.connect(vertraging);
   }
+  // Het trillen van lange tonen.
+  const trilling = ac.createOscillator();
+  trilling.frequency.value = 6;
+  trilling.start(0);
 
-  // De synths: door een langzaam bewegende phaser, en even weg bij elke boem.
-  const synthDuik = gain(1, uit);
-  synthDuik.connect(gain(0.45, galmIn));
-  const synthFilter = filter('lowpass', 1500, 2.2);
-  lfo(0.09, 420, synthFilter.frequency);
-  synthFilter.connect(gain(0.6, synthDuik));
-  let fase = synthFilter;
-  const trappen = [320, 560, 930, 1500].map((f) => {
-    const trap = filter('allpass', f, 0.9);
-    fase.connect(trap);
-    fase = trap;
-    return trap;
-  });
-  fase.connect(gain(0.6, synthDuik));
-  trappen.forEach((trap) => lfo(0.13, trap.frequency.value * 0.55, trap.frequency));
-  const wiebel = lfo(0.55, 7);   // als een oud cassettebandje
+  const RUIS = { lang: chipRuis(ac, false), kort: chipRuis(ac, true) };
 
-  function osc(soort, f, t, duur, volume, naar, aanzet = 0.008) {
-    const o = ac.createOscillator();
-    o.type = soort;
-    o.frequency.setValueAtTime(f, t);
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(volume, t + aanzet);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duur);
-    o.connect(g);
-    g.connect(naar);
-    o.start(t);
-    o.stop(t + duur + 0.03);
-    return o;
+  // Volume in treden: eerst vasthouden, dan trapsgewijs weg.
+  function envelop(g, t, duur, volume, vast, treden = 6) {
+    g.gain.setValueAtTime(volume, t);
+    const los = duur * vast;
+    for (let i = 0; i < treden; i++) g.gain.setValueAtTime(volume * (1 - (i + 1) / (treden + 1)), t + los + ((duur - los) * i) / treden);
+    g.gain.setValueAtTime(0, t + duur);
   }
 
-  function ruis(t, duur, soort, f, volume, q = 0.8) {
-    const bron = ac.createBufferSource();
-    bron.buffer = ruisBuffer;
-    const fil = filter(soort, f, q);
+  function osc(golf, f, t, duur, volume, o = {}) {
+    const x = ac.createOscillator();
+    x.setPeriodicWave(chipGolf(ac, golf));
+    x.frequency.setValueAtTime(f, t);
     const g = ac.createGain();
-    g.gain.setValueAtTime(volume, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duur);
-    bron.connect(fil);
-    fil.connect(g);
-    g.connect(uit);
+    envelop(g, t, duur, volume * sterkte, o.vast ?? 0.4);
+    x.connect(g);
+    g.connect(chip);
+    if (o.echo) {
+      const stuur = gain(o.echo, echoIn);
+      g.connect(stuur);
+    }
+    if (o.trilling) {
+      // Pas na een tel begint de toon te trillen.
+      const diep = gain(0);
+      diep.gain.setValueAtTime(o.trilling, t + 0.18);
+      trilling.connect(diep);
+      diep.connect(x.detune);
+      x.onended = () => { trilling.disconnect(diep); diep.disconnect(); };
+    }
+    x.start(t);
+    x.stop(t + duur + 0.02);
+    return x;
+  }
+
+  // Een akkoord op een stem: razendsnel langs de noten.
+  function wervel(noten, t, duur, volume, golf = 'p12') {
+    const x = osc(golf, hz(noten[0]), t, duur, volume, { vast: 0.8 });
+    for (let i = 1, w = 0.045; w < duur; i++, w += 0.045) x.frequency.setValueAtTime(hz(noten[i % noten.length]), t + w);
+  }
+
+  function ruis(t, duur, tempo, volume, soort = 'lang') {
+    const bron = ac.createBufferSource();
+    bron.buffer = RUIS[soort];
+    bron.loop = true;
+    bron.playbackRate.value = tempo;
+    const g = ac.createGain();
+    envelop(g, t, duur, volume * sterkte, 0.1, 5);
+    bron.connect(g);
+    g.connect(chip);
     bron.start(t, (t * 0.37) % 0.6);
     bron.stop(t + duur + 0.02);
   }
 
   function boem(t, hard) {
-    const o = osc('sine', 130, t, 0.3, 0.42 * hard, uit, 0.004);
-    o.frequency.exponentialRampToValueAtTime(48, t + 0.13);
-    synthDuik.gain.setValueAtTime(1, t);
-    synthDuik.gain.linearRampToValueAtTime(0.42, t + 0.02);
-    synthDuik.gain.linearRampToValueAtTime(1, t + 0.26);
+    const x = osc('driehoek', 210, t, 0.15, 0.34 * hard, { vast: 0.45 });
+    x.frequency.exponentialRampToValueAtTime(46, t + 0.12);
+    ruis(t, 0.02, 0.5, 0.04 * hard);
   }
-
-  function klap(t) {
-    ruis(t, 0.17, 'bandpass', 1700, 0.2);
-    osc('triangle', 185, t, 0.11, 0.12, uit, 0.004);
-  }
+  const klap = (t) => ruis(t, 0.13, 0.5, 0.085);
+  const tik = (t, volume) => ruis(t, 0.035, 1.7, volume);
 
   function bas(n, t, duur) {
-    const dof = filter('lowpass', 260, 5, uit);
-    dof.frequency.setValueAtTime(260, t);
-    dof.frequency.linearRampToValueAtTime(760, t + 0.04);
-    dof.frequency.exponentialRampToValueAtTime(280, t + duur);
-    osc('sawtooth', hz(n), t, duur, 0.11, dof, 0.012);
-    osc('sine', hz(n), t, duur, 0.16, uit, 0.012);
+    osc('driehoek', hz(n + 12), t, duur, 0.19, { vast: 0.75 });
   }
 
-  function akkoord(noten, t, duur) {
-    for (const n of noten) {
-      for (const cent of [-9, 9]) {
-        const o = osc('sawtooth', hz(n), t, duur, 0.017, synthFilter, 0.12);
-        o.detune.value = cent;
-        wiebel.connect(o.detune);
-      }
-    }
-  }
-
-  // Een lange, zachte toon die langzaam opkomt en weer wegsterft.
-  function vloei(soort, f, t, duur, volume, naar, ontstem = 0) {
-    const o = ac.createOscillator();
-    o.type = soort;
-    o.frequency.value = f;
-    o.detune.value = ontstem;
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(volume, t + duur * 0.35);
-    g.gain.linearRampToValueAtTime(0.0001, t + duur);
-    o.connect(g);
-    g.connect(naar);
-    o.start(t);
-    o.stop(t + duur + 0.05);
-  }
-
-  // Wind die aanzwelt en weer gaat liggen.
+  // Ruiswind die aanzwelt en weer gaat liggen.
   function wind(t, duur) {
     const bron = ac.createBufferSource();
-    bron.buffer = ruisBuffer;
+    bron.buffer = RUIS.lang;
     bron.loop = true;
-    const fil = filter('bandpass', 420, 1.6);
-    fil.frequency.setValueAtTime(420, t);
-    fil.frequency.linearRampToValueAtTime(980, t + duur * 0.5);
-    fil.frequency.linearRampToValueAtTime(380, t + duur);
+    bron.playbackRate.setValueAtTime(0.12, t);
+    bron.playbackRate.linearRampToValueAtTime(0.34, t + duur * 0.5);
+    bron.playbackRate.linearRampToValueAtTime(0.1, t + duur);
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.05, t + duur * 0.45);
+    g.gain.linearRampToValueAtTime(0.018 * sterkte, t + duur * 0.45);
     g.gain.linearRampToValueAtTime(0.0001, t + duur);
-    bron.connect(fil);
-    fil.connect(g);
-    g.connect(uit);
+    bron.connect(g);
+    g.connect(chip);
     bron.start(t);
     bron.stop(t + duur + 0.02);
   }
 
-  // Een holle boomstam.
+  // Een holle boomstam: een blokje dat snel zakt.
   function stam(n, t, volume) {
-    const o = osc('sine', hz(n) * 1.5, t, 0.32, volume, uit, 0.003);
-    o.frequency.exponentialRampToValueAtTime(hz(n), t + 0.05);
-    osc('sine', hz(n), t, 0.2, volume * 0.4, galmIn, 0.003);
+    const x = osc('p50', hz(n) * 1.6, t, 0.13, volume, { vast: 0.2, echo: 0.3 });
+    x.frequency.exponentialRampToValueAtTime(hz(n), t + 0.05);
   }
 
   // Een druppel in een grote ruimte.
   function druppel(t, f) {
-    const o = osc('sine', f, t, 0.09, 0.07, echoIn, 0.003);
-    o.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.07);
+    const x = osc('p50', f, t, 0.07, 0.035, { vast: 0.5, echo: 1 });
+    x.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.06);
   }
-
-  const lucht = filter('lowpass', 1300, 0.6, uit);
-  lucht.connect(gain(0.7, galmIn));
-  let vorigeZaag = 81;
 
   function grot(n, t, tel, inMaat, maat, grond, noten) {
     // Een diepe brom die twee maten blijft liggen.
-    if (inMaat === 0 && maat % 2 === 0) {
-      vloei('sine', hz(grond + 12), t, tel * 34, 0.11, uit);
-      vloei('triangle', hz(grond + 19), t, tel * 34, 0.035, galmIn);
-    }
-    if (inMaat === 0) for (const nn of noten.slice(0, 3)) vloei('triangle', hz(nn), t, tel * 17, 0.022, galmIn);
-    if (inMaat === 0 || inMaat === 10) boem(t, inMaat ? 0.55 : 0.8);
+    if (inMaat === 0 && maat % 2 === 0) osc('driehoek', hz(grond + 12), t, tel * 31, 0.09, { vast: 0.7 });
+    // Het akkoord druppelt langzaam langs.
+    if (inMaat % 4 === 2) osc('p12', hz(noten[((inMaat - 2) / 4) % 4]), t, tel * 3, 0.035, { vast: 0.15, echo: 0.8 });
+    if (inMaat === 0 || inMaat === 10) boem(t, inMaat ? 0.55 : 0.75);
     const stammen = { 3: 24, 6: 31, 11: 24, 14: 27 };
-    if (stammen[inMaat] !== undefined) stam(grond + stammen[inMaat], t, inMaat === 6 ? 0.15 : 0.11);
-    if (inMaat === 4 || inMaat === 12) ruis(t, 0.03, 'bandpass', 2600, 0.2, 9);
-    if (inMaat % 2 === 0 && inMaat % 4 !== 0) ruis(t, 0.05, 'highpass', 6500, 0.018);
+    if (stammen[inMaat] !== undefined) stam(grond + stammen[inMaat], t, inMaat === 6 ? 0.06 : 0.045);
+    if (inMaat === 4 || inMaat === 12) ruis(t, 0.04, 2.2, 0.06, 'kort');
+    if (inMaat % 2 === 0 && inMaat % 4 !== 0) tik(t, 0.014);
     if ((n * 7) % 37 === 5) druppel(t, 700 + ((n * 131) % 600));
     if (inMaat === 0 || inMaat === 7) bas(grond + (inMaat ? 7 : 0), t, tel * (inMaat ? 4 : 5));
   }
 
   function wals(n, t, tel, inMaat, maat, grond, noten) {
     if (inMaat === 0) {
-      for (const nn of noten) for (const cent of [-11, 11]) vloei('sawtooth', hz(nn), t, tel * 15, 0.011, lucht, cent);
+      wervel(noten, t, tel * 11.5, 0.016, 'p50');
       bas(grond, t, tel * 9);
-      boem(t, 0.35);
+      boem(t, 0.3);
       if (maat % 2 === 0) wind(t, tel * 24);
     }
     // De harp loopt op en neer door het akkoord.
-    if (inMaat % 2 === 0) {
-      const nn = noten[[0, 1, 2, 3, 2, 1][inMaat / 2]] + 12;
-      osc('triangle', hz(nn), t, 0.9, 0.055, uit, 0.004);
-      osc('sine', hz(nn), t, 1.1, 0.05, galmIn, 0.004);
-    }
-    if (inMaat === 4 || inMaat === 8) ruis(t, 0.1, 'highpass', 5600, 0.022);
-    if (inMaat === 10 && maat % 4 === 3) for (const [i, h] of [0, 4, 7, 12].entries()) osc('sine', hz(84 + h), t + i * 0.07, 0.6, 0.03, galmIn, 0.004);
+    if (inMaat % 2 === 0) osc('p25', hz(noten[[0, 1, 2, 3, 2, 1][inMaat / 2]] + 12), t, tel * 3, 0.035, { vast: 0.12, echo: 0.5 });
+    if (inMaat === 4 || inMaat === 8) tik(t, 0.018);
+    if (inMaat === 10 && maat % 4 === 3) for (const [i, h] of [0, 4, 7, 12].entries()) osc('p12', hz(84 + h), t + i * 0.07, 0.2, 0.025, { echo: 0.8 });
   }
 
   function film(n, t, tel, inMaat, maat, grond, noten, kracht) {
     if (inMaat === 0) {
-      vloei('sine', hz(grond), t, tel * 17, 0.15, uit);
-      for (const nn of noten.slice(0, 3)) for (const cent of [-8, 8]) vloei('sawtooth', hz(nn), t, tel * 17, 0.008 + kracht * 0.003, lucht, cent);
-      if (kracht === 3) ruis(t, 1.2, 'highpass', 4000, 0.06);   // bekken
+      osc('driehoek', hz(grond + 12), t, tel * 15.5, 0.16, { vast: 0.8 });
+      wervel(noten, t, tel * 15.5, 0.012 + kracht * 0.006);
+      if (kracht === 3) ruis(t, 0.8, 0.9, 0.05);   // bekken
     }
-    if (inMaat % 2 === 0) {
-      const nn = noten[(inMaat / 2) % 4] + (inMaat >= 8 ? 24 : 12);
-      osc('triangle', hz(nn), t, 0.7, 0.045, uit, 0.004);
-      osc('sine', hz(nn), t, 0.9, 0.04, galmIn, 0.004);
+    // Een klimmend arpeggio: eerst rustig, dan dubbel zo snel.
+    if (kracht > 1 || inMaat % 2 === 0) {
+      const i = kracht > 1 ? inMaat : inMaat / 2;
+      const nn = noten[i % 4] + (inMaat >= 8 ? 24 : 12);
+      osc('p25', hz(nn), t, kracht > 1 ? tel * 1.2 : tel * 2.4, kracht > 1 ? 0.035 : 0.06, { vast: 0.25, echo: 0.4 });
     }
     if (kracht === 1) {
-      if (inMaat === 0) boem(t, 0.5);
+      if (inMaat === 0 || inMaat === 8) boem(t, 0.6);
       return;
     }
     // Grote trommels en een drijvende bas.
     const slagen = kracht === 2 ? [0, 6, 8, 14] : [0, 3, 6, 8, 11, 14];
-    if (slagen.includes(inMaat)) {
-      boem(t, inMaat === 0 ? 1.1 : 0.75);
-      stam(grond + 12, t, 0.09);
-    }
-    if (inMaat % 2 === 0) osc('sawtooth', hz(grond + (inMaat % 8 === 6 ? 19 : 12)), t, tel * 1.4, 0.035, synthFilter, 0.005);
+    if (slagen.includes(inMaat)) boem(t, inMaat === 0 ? 1 : 0.75);
+    if (inMaat % 2 === 0) osc('p50', hz(grond + (inMaat % 8 === 6 ? 31 : 24)), t, tel * 1.3, 0.03, { vast: 0.6 });
     if (kracht === 3) {
       if (inMaat === 4 || inMaat === 12) klap(t);
-      if (inMaat >= 12 && maat % 2 === 1) ruis(t, 0.06, 'bandpass', 2200, 0.1, 2);   // roffel
-      if (inMaat === 0 || inMaat === 6 || inMaat === 10) for (const nn of noten.slice(0, 3)) osc('sawtooth', hz(nn + 12), t, tel * 3, 0.017, lucht, 0.03);   // koperstoten
+      if (inMaat >= 12 && maat % 2 === 1) ruis(t, 0.05, 0.6, 0.06);   // roffel
+      if (inMaat === 0 || inMaat === 6 || inMaat === 10) for (const nn of noten.slice(0, 3)) osc('p50', hz(nn + 12), t, tel * 2.5, 0.022, { vast: 0.5 });   // trompetjes
     }
   }
 
+  // Hoe de wijsjes klinken. lang: vaste lengte voor een kort tikje.
   const STEMMEN = {
-    kalimba(n, t) {
-      osc('sine', hz(n), t, 0.8, 0.13, uit, 0.003);
-      osc('sine', hz(n) * 5.4, t, 0.07, 0.03, uit, 0.002);
-      osc('sine', hz(n), t, 0.6, 0.09, echoIn, 0.003);
-    },
-    // Een zingende zaag: glijdt van de ene toon naar de volgende en trilt.
-    zaag(n, t, duur) {
-      const o = osc('sine', hz(n), t, duur + 0.25, 0.085, uit, 0.09);
-      o.frequency.setValueAtTime(hz(vorigeZaag), t);
-      o.frequency.exponentialRampToValueAtTime(hz(n), t + 0.16);
-      vorigeZaag = n;
-      const trilling = gain(26);
-      wiebelSnel.connect(trilling);
-      trilling.connect(o.detune);
-      osc('sine', hz(n), t, duur, 0.05, galmIn, 0.12);
-    },
-    xylo(n, t) {
-      osc('sine', hz(n), t, 0.45, 0.14, uit, 0.004);
-      osc('sine', hz(n) * 3, t, 0.12, 0.035, uit, 0.003);
-      osc('sine', hz(n), t, 0.4, 0.05, echoIn, 0.004);
-    },
-    marimba(n, t) {
-      osc('sine', hz(n), t, 0.7, 0.15, uit, 0.006);
-      osc('sine', hz(n) * 4, t, 0.09, 0.03, uit, 0.003);
-      osc('sine', hz(n), t, 0.6, 0.07, galmIn, 0.006);
-    },
-    klok(n, t) {
-      osc('sine', hz(n), t, 1.4, 0.085, uit, 0.006);
-      osc('sine', hz(n) * 2.76, t, 0.35, 0.018, uit, 0.004);
-      osc('sine', hz(n), t, 1.2, 0.06, galmIn, 0.01);
-    },
-    fluit(n, t, duur) {
-      const o = osc('triangle', hz(n), t, duur, 0.11, uit, 0.05);
-      o.frequency.setValueAtTime(hz(n) * 0.97, t);
-      o.frequency.exponentialRampToValueAtTime(hz(n), t + 0.08);
-      const trilling = gain(16);
-      wiebelSnel.connect(trilling);
-      trilling.connect(o.detune);
-      osc('sine', hz(n), t, duur, 0.04, echoIn, 0.05);
-    },
+    xylo: { golf: 'p25', volume: 0.075, vast: 0.3, lang: 0.3, echo: 0.3 },
+    kalimba: { golf: 'p12', volume: 0.09, vast: 0.2, lang: 0.4, echo: 0.6 },
+    marimba: { golf: 'p50', volume: 0.055, vast: 0.25, lang: 0.35, echo: 0.3 },
+    klok: { golf: 'p12', volume: 0.075, vast: 0.1, lang: 0.9, echo: 0.5 },
+    fluit: { golf: 'p25', volume: 0.065, vast: 0.75, trilling: 18, echo: 0.25 },
+    zaag: { golf: 'p50', volume: 0.05, vast: 0.8, trilling: 30, glij: true, echo: 0.35 },
+    zacht: { golf: 'driehoek', volume: 0.14, vast: 0.6, trilling: 10, echo: 0.3 },
   };
-  const wiebelSnel = lfo(5.4, 1);
+  let vorige = 81;
+
+  function zing(naam, n, t, duur) {
+    const st = STEMMEN[naam];
+    const x = osc(st.golf, hz(n), t, st.lang || duur, st.volume, st);
+    if (st.glij) {
+      // Glijdt van de ene toon naar de volgende.
+      x.frequency.setValueAtTime(hz(vorige), t);
+      x.frequency.exponentialRampToValueAtTime(hz(n), t + 0.12);
+      vorige = n;
+    }
+  }
 
   const lied = (naam) => LIEDJES[naam] || LIEDJES.heuvel;
 
@@ -392,28 +354,28 @@ function maakBand(ac, uit) {
       const inMaat = n % per;
       const maat = Math.floor(n / per);
       const [grond, noten] = AKKOORDEN[l.maten[maat % l.maten.length]];
+      sterkte = l.sterkte ?? 1;
 
-      if (l.stijl) {
-        ({ grot, wals, film })[l.stijl](n, t, tel, inMaat, maat, grond, noten, l.kracht);
-      } else if (inMaat === 0) {
-        synthFilter.frequency.setTargetAtTime(l.klank, t, 0.4);
-        akkoord(noten, t, tel * 16.5);
-      }
-      if (l.tikjes && inMaat % 4 === 2) for (const nn of noten.slice(1)) osc('triangle', hz(nn + 12), t, 0.11, 0.022, uit, 0.004);
+      if (l.stijl) ({ grot, wals, film })[l.stijl](n, t, tel, inMaat, maat, grond, noten, l.kracht);
+      else if (l.arp === 'tokkel' && inMaat % 2 === 0) osc('p12', hz(noten[(inMaat / 2) % 4]), t, tel * 1.6, 0.032, { vast: 0.25 });
+      else if (l.arp === 'traag' && inMaat % 4 === 0) osc('p12', hz(noten[(inMaat / 4) % 4]), t, tel * 3.4, 0.03, { vast: 0.15, echo: 0.7 });
+      else if (l.arp === 'wervel' && inMaat % 8 === 0) wervel(noten, t, tel * 7, 0.022);
+      else if (l.arp === 'stoot' && inMaat % 4 === 2) wervel(noten, t, tel * 1.2, 0.035, 'p25');
+      if (l.tikjes && inMaat % 4 === 2) osc('p50', hz(noten[3] + 12), t, 0.07, 0.016);
 
       const d = !l.stijl && DRUMS[l.drums];
       if (d) {
-        if (d.boem.includes(inMaat)) boem(t, inMaat === 0 ? 1 : 0.78);
+        if (d.boem.includes(inMaat)) boem(t, inMaat === 0 ? 1 : 0.75);
         if (d.klap?.includes(inMaat)) klap(t);
-        if (d.rand?.includes(inMaat)) ruis(t, 0.05, 'bandpass', 2400, 0.13, 3);
-        if (d.tik?.includes(inMaat)) ruis(t, 0.045, 'highpass', 7200, inMaat % 4 === 2 ? 0.07 : 0.035);
-        if (d.schud?.includes(inMaat)) ruis(t, 0.09, 'highpass', 5200, inMaat % 4 === 2 ? 0.045 : 0.025);
+        if (d.rand?.includes(inMaat)) ruis(t, 0.05, 2.2, 0.05, 'kort');
+        if (d.tik?.includes(inMaat)) tik(t, inMaat % 4 === 2 ? 0.035 : 0.018);
+        if (d.schud?.includes(inMaat)) ruis(t, 0.07, 1.2, inMaat % 4 === 2 ? 0.025 : 0.014);
       }
       for (const [wanneer, hoger, lang] of BASSEN[l.bas] || []) {
-        if (wanneer === inMaat) bas(grond + hoger, t, tel * lang * 0.95);
+        if (wanneer === inMaat) bas(grond + hoger, t, tel * lang * 0.9);
       }
 
-      // Het wijsje: eerst gespeeld, dan gefloten, dan even alleen de band.
+      // Het wijsje: eerst gespeeld, dan op een andere stem, dan even alleen de band.
       if (melodie && n % 2 === 0) {
         const i = (n / 2) % l.wijs.length;
         const ronde = Math.floor(n / 2 / l.wijs.length) % (l.geenRust ? 1 : 3);
@@ -422,8 +384,8 @@ function maakBand(ac, uit) {
           let vrij = 1;
           while (vrij < 6 && !l.wijs[(i + vrij) % l.wijs.length]) vrij++;
           const stem = ronde === 0 ? l.stem
-            : { fluit: 'xylo', klok: 'marimba', kalimba: 'marimba', zaag: 'klok' }[l.stem] || 'fluit';
-          STEMMEN[stem](noot, t, tel * 2 * Math.min(vrij, 4) * 0.92);
+            : { fluit: 'xylo', klok: 'marimba', kalimba: 'marimba', zaag: 'klok', zacht: 'zacht' }[l.stem] || 'fluit';
+          zing(stem, noot, t, tel * 2 * Math.min(vrij, 4) * 0.92);
         }
       }
     },

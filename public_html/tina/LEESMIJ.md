@@ -139,7 +139,7 @@ Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
 ## Techniek
 
 Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden door de code zelf
-gemaakt; de liedjes zijn eigen wijsjes. Het spel werkt ook door `index.html` dubbel te klikken.
+gemaakt; de liedjes zijn eigen wijsjes, gespeeld als op een oude spelcomputer (8-bit). Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
@@ -155,6 +155,6 @@ gemaakt; de liedjes zijn eigen wijsjes. Het spel werkt ook door `index.html` dub
 - `stijl.js`: de kleurvlakken en schaduwen
 - `pixel.js`: de pixellaag (lage resolutie, vast palet, randjes om de figuren)
 - `teksten.js`: alles wat er gezegd wordt
-- `muziek.js`: de liedjes; onder de grond en in de lucht klinkt een eigen nummer
+- `muziek.js`: de 8-bit liedjes; elke wereld en de trailer hebben een eigen nummer
 - `geluid.js`: afspelen van muziek, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames

@@ -453,9 +453,9 @@ const Trailer = (() => {
     sla() { if (fase) einde(); },
     // Een nieuwe druk op een knop, toets of het scherm.
     druk() {
-      if (fase !== 'wacht' && fase !== 'proef') return;
+      // Ook midden in de film: bij de eerste tik mag het geluid alsnog aan.
       Geluid.start();
-      start();
+      if (fase === 'wacht' || fase === 'proef') start();
     },
     houd(bron) { ingedrukt.add(bron); },
     los(bron) { ingedrukt.delete(bron); },
