@@ -644,10 +644,18 @@ function pak(ding) {
   deeltje('getal', ding.x, ding.y - 30, { vx: 0, vy: -70, leven: 1.1, woord: String(n) });
   const plaatje = isSter ? (g) => ster(g, 0, 0, 26) : (g) => tekenWortel(g, 0, 0, 1.7);
   if (n <= 10) toonTel(n, plaatje);
-  // Vijf wortels bij elkaar: samen natellen.
-  if (n === 5 && !isSter) leerTel(5, plaatje);
   // Samen hardop tellen, zolang er niemand anders aan het praten is.
   if (!huidig && !rij.length && n <= 10) Geluid.zeg('tel.' + n);
+}
+
+function deeltjesStap(dt) {
+  for (const d of s.deeltjes) {
+    d.oud += dt;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.vy += d.g * dt;
+  }
+  s.deeltjes = s.deeltjes.filter((d) => d.oud < d.leven);
 }
 
 function stap(dt) {
@@ -679,13 +687,7 @@ function stap(dt) {
   s.kikkerSprong = Math.max(0, s.kikkerSprong - dt * 1.4);
   s.egelSprong = Math.max(0, s.egelSprong - dt * 1.6);
 
-  for (const d of s.deeltjes) {
-    d.oud += dt;
-    d.x += d.vx * dt;
-    d.y += d.vy * dt;
-    d.vy += d.g * dt;
-  }
-  s.deeltjes = s.deeltjes.filter((d) => d.oud < d.leven);
+  deeltjesStap(dt);
 
   for (const v of s.vlinders) {
     v.x += (v.thuisX + Math.sin(s.t * 0.8 + v.f) * 90 - v.x) * dt * 0.8;
@@ -1078,12 +1080,14 @@ function teken(dt) {
   schermCtx.clip();
   ctx = Pixel.begin(B, HOOG, schaal) || schermCtx;
 
+  const film = scherm === 'trailer';
   const spelen = scherm === 'spel';
   const t = s.tina;
-  tekenWereld(spelen);
+  if (film) Trailer.teken();
+  else tekenWereld(spelen);
 
   if (spelen) AV().voorScherm?.(s);
-  tekenDeeltjes(true);
+  if (!film) tekenDeeltjes(true);
   if (spelen && !s.a.verstopt) { tekenScorebord(dt); tekenLeerkaart(dt); }
 
   // Rond gordijn bij het reizen tussen de werelden.
@@ -1110,6 +1114,7 @@ function teken(dt) {
 
   Pixel.toon(schermCtx, randX, randY);
   ctx = schermCtx;
+  if (film) Trailer.bovenop(ctx);
   // Alles om te lezen komt op volle scherpte bovenop.
   if (spelen) {
     tekenKnoppenhulp(dt);
@@ -1275,7 +1280,19 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const naam = e.code === 'Space' ? 'spatie' : TOETSNAMEN[e.key];
+  if (scherm === 'trailer') {
+    if (/^F\d/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Escape') Trailer.sla();
+    else if (!e.repeat) {
+      Trailer.houd(e.code);
+      Trailer.druk();
+    }
+    return;
+  }
   if (scherm === 'start') {
+    // Een toets die nog van het overslaan is ingedrukt, start niet meteen het boek.
+    if (e.repeat) return;
     // Knoppen die zelf de focus hebben, doen hun eigen ding.
     if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
     if (naam || e.key === 'Enter') { e.preventDefault(); begin(); }
@@ -1311,6 +1328,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (Studio.open) { if (e.code === 'Space') e.preventDefault(); return; }
   if (Menu.open) { if (e.code === 'Space') e.preventDefault(); }
+  Trailer.los(e.code);
   const naam = TOETSNAMEN[e.key];
   if (VOSLOOP[e.code]) Vos.toetsen[VOSLOOP[e.code]] = false;
   if (naam) toetsen[naam] = false;
@@ -1355,13 +1373,32 @@ function openStudio() {
   });
 }
 
+// Terug naar het beginscherm (na de trailer).
+function naarStart() {
+  opruimen('feest');
+  scherm = 'start';
+  $('start').hidden = false;
+}
+
 $('speel').addEventListener('click', (e) => { e.currentTarget.blur(); begin(); });
+$('trailer').addEventListener('click', (e) => { e.currentTarget.blur(); Geluid.start(); Trailer.begin(naarStart); });
 $('stemmen').addEventListener('click', (e) => { e.currentTarget.blur(); openStudio(); });
 $('verder').addEventListener('click', (e) => { e.currentTarget.blur(); naarBoek(); });
 $('naarboek').addEventListener('click', (e) => { e.currentTarget.blur(); vraagBoek(); });
 $('menuknop').addEventListener('click', (e) => { e.currentTarget.blur(); Geluid.start(); Menu.toon(); });
 // Ergens op het scherm tikken gaat verder bij een leermoment.
-doek.addEventListener('pointerdown', () => { if (Leer.open) Leer.knop(); });
+doek.addEventListener('pointerdown', () => {
+  if (scherm === 'trailer') Trailer.houd('vinger');
+  else if (Leer.open) Leer.knop();
+});
+// Geluid mag pas na een tik die is afgemaakt, dus de film start bij het loslaten.
+for (const soort of ['pointerup', 'pointercancel']) {
+  doek.addEventListener(soort, () => {
+    if (scherm !== 'trailer') return;
+    if (soort === 'pointerup') Trailer.druk();
+    Trailer.los('vinger');
+  });
+}
 function toonLiedjeKnop() {
   $('liedje').classList.toggle('uit', !Geluid.liedje);
   $('liedje').setAttribute('aria-pressed', String(!Geluid.liedje));
@@ -1408,8 +1445,9 @@ function lus(nu) {
   const dt = vorige == null ? 0 : Math.min(0.05, (nu - vorige) / 1000);
   vorige = nu;
   Pad.peil(dt);
-  stap(dt);
-  if (scherm !== 'spel') Camera.rondkijken();
+  if (scherm === 'trailer') Trailer.stap(dt);
+  else stap(dt);
+  if (scherm === 'start' || scherm === 'boek') Camera.rondkijken();
   teken(dt);
   if (scherm === 'start') tekenHeld();
   requestAnimationFrame(lus);
@@ -1425,6 +1463,7 @@ function herstel(data) {
   try { inStudio ||= sessionStorage.getItem('tina-studio') === '1'; } catch { /* dan niet */ }
   if (inStudio) openStudio();
   else if (data?.boek) naarBoek();
+  else Trailer.begin(naarStart);
   requestAnimationFrame(lus);
 }
 

@@ -17,6 +17,18 @@ prentenboek een avontuur.
 
 Elk avontuur duurt een paar minuten. Een gelukt avontuur krijgt een ster in het boek.
 
+## De trailer
+
+Bij het opstarten speelt een filmpje van ruim een halve minuut: de heuvel bij nacht, Tina,
+Balthazar, alle werelden en de titel met vuurwerk, met een vertelstem en eigen muziek.
+
+- **Overslaan:** houd een knop, toets of je vinger even ingedrukt, of druk op OPTIONS of Esc.
+  Kort rammen is niet genoeg.
+- **Geluid:** een browser speelt meestal niets af voordat er op een knop is gedrukt. Dan staat er
+  eerst "Druk op een knop". Met de Steam-instelling hieronder begint de trailer meteen.
+- **Nog eens kijken:** met de knop "Trailer" op het beginscherm, of in het boek via het menu.
+- **Eigen filmstem:** bij "Stemmen inspreken" staan de zes zinnen onder "De trailer".
+
 ## Wat ze ervan leren
 
 Een letter, kleur, vorm of getal neemt het **hele scherm** over. Het spel wacht, je kind zegt het
@@ -25,7 +37,7 @@ tijdje vanzelf verder.
 
 - **Letters:** bij een vondst, bijvoorbeeld een grote "M m" met een muziekdoos.
 - **Kleuren en vormen:** in de regenboog, in de modeshow en zo nu en dan bij andere kleren.
-- **Tellen:** onderweg een cijferkaartje; bij een volle set (of vijf wortels) tellen jullie samen na.
+- **Tellen:** onderweg een cijferkaartje; bij een volle set (aardbeien, visjes, vuurvliegjes) tellen jullie samen na.
 
 ## Bediening
 
@@ -48,7 +60,7 @@ wissel staat onderin even welke knop wat doet.
 
 Met OPTIONS (of Esc, of ☰ rechtsboven) staat het spel stil. Je kiest met de pijltjes of de stick en
 ✕: verder spelen, wie je speelt, liedje, geluid, pixels (fijn, grof of uit), tekstgrootte (normaal,
-groot of reuze) en stoppen. **Stoppen vraagt eerst of je het zeker weet**, met "Nee, verder spelen"
+groot of reuze) en stoppen (in het boek: de trailer bekijken). **Stoppen vraagt eerst of je het zeker weet**, met "Nee, verder spelen"
 voorgeselecteerd. ○ sluit het menu. "Volledig scherm" staat er niet bij als je een controller
 gebruikt, omdat een browser dat niet toestaat vanaf een controller.
 
@@ -131,6 +143,7 @@ gemaakt; de liedjes zijn eigen wijsjes. Het spel werkt ook door `index.html` dub
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
+- `trailer.js`: het filmpje bij het opstarten
 - `pad.js`: controllers
 - `vos.js`: wisselen tussen Tina en Balthazar, speler twee, wat ze doen als ze stilstaan
 - `avonturen.js` en `modeshow.js`: de avonturen

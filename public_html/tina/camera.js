@@ -69,6 +69,7 @@ const Camera = (() => {
   }
 
   return {
+    GRENS,
     // Meteen op zijn plek, bij het begin en na een reis.
     spring() {
       sinds = 0;

@@ -81,7 +81,7 @@ const Geluid = (() => {
     osc.stop(t + duur + 0.05);
   }
 
-  function ruis(wanneer, duur, van, naar, volume, bus) {
+  function ruis(wanneer, duur, van, naar, volume, bus, top = 0.2) {
     if (!ac) return;
     const t = ac.currentTime + wanneer;
     const bron = ac.createBufferSource(); bron.buffer = ruisBuffer;
@@ -90,7 +90,7 @@ const Geluid = (() => {
     filter.frequency.exponentialRampToValueAtTime(naar, t + duur);
     const vol = ac.createGain();
     vol.gain.setValueAtTime(0.0001, t);
-    vol.gain.exponentialRampToValueAtTime(volume, t + duur * 0.2);
+    vol.gain.exponentialRampToValueAtTime(volume, t + duur * top);
     vol.gain.exponentialRampToValueAtTime(0.0001, t + duur);
     bron.connect(filter); filter.connect(vol); vol.connect(bus || fxBus);
     bron.start(t); bron.stop(t + duur + 0.05);
@@ -164,6 +164,18 @@ const Geluid = (() => {
     blad() { bel(willekeurig(), 0, 0.3, 0.1, null, 0.5); },
     // Balthazars knoppen: samen een klein xylofoontje.
     noot(i) { bel(PENTA[(i * 3) % PENTA.length], 0, 0.45, 0.15, null, 0.4); },
+    // Voor de trailer: een zwiep bij een nieuw beeld, een aanzwellende ruis en
+    // de dreun waarmee de titel binnenkomt.
+    zwiep() { ruis(0, 0.35, 400, 4200, 0.12); },
+    aanloop() {
+      ruis(0, 1.5, 200, 5000, 0.16, null, 0.92);
+      toon(110, 0, 1.5, { type: 'sawtooth', naar: 440, vol: 0.05, aanzet: 1.3 });
+    },
+    dreun() {
+      toon(95, 0, 1.4, { naar: 32, vol: 0.5, aanzet: 0.005 });
+      ruis(0, 0.9, 900, 90, 0.35, null, 0.02);
+      [48, 60, 64, 67, 72].forEach((n) => toon(hz(n), 0.02, 2.4, { type: 'triangle', vol: 0.07, galm: 0.4 }));
+    },
   };
 
   function kiesStem() {
@@ -228,6 +240,8 @@ const Geluid = (() => {
     stil,
     praat,
     speelOpname,
+    // Laat de browser al geluid door?
+    get klinkt() { return !!ac && ac.state === 'running'; },
     context() { start(); return ac; },
     // Uit tijdens het inspreken, anders neemt de microfoon het liedje mee.
     muziekAan(waarde) {

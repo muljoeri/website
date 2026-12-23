@@ -49,6 +49,19 @@ const LIEDJES = {
     wijs: [74,0,77,0,0,76,74,0, 79,0,0,0,74,0,71,0, 72,0,76,0,0,79,76,0, 81,0,0,0,0,0,0,0,
       81,0,77,0,74,0,77,0, 79,0,83,0,86,0,0,0, 84,0,79,0,76,0,72,0, 69,0,0,0,0,0,0,0],
   },
+  // De trailer: eerst strijkers en een harp, dan trommels die aanzwellen.
+  film1: {
+    bpm: 92, maten: ['Am', 'F', 'C', 'G'], stijl: 'film', kracht: 1, stem: 'klok', geenRust: true,
+    wijs: [81,0,0,0,0,0,0,0, 84,0,0,0,0,0,0,0, 88,0,0,0,86,0,84,0, 83,0,0,0,0,0,0,0],
+  },
+  film2: {
+    bpm: 100, maten: ['Am', 'F', 'C', 'G'], stijl: 'film', kracht: 2, stem: 'fluit', geenRust: true,
+    wijs: [76,0,81,0,84,0,83,0, 81,0,0,0,84,0,0,0, 79,0,84,0,88,0,86,0, 86,0,0,0,0,0,0,0],
+  },
+  film3: {
+    bpm: 112, maten: ['F', 'G', 'C', 'Am'], stijl: 'film', kracht: 3, stem: 'xylo', geenRust: true,
+    wijs: [84,0,84,86,88,0,0,0, 86,0,86,88,91,0,0,0, 88,0,91,0,96,0,0,0, 93,0,0,0,0,0,0,0],
+  },
   slaap: {
     bpm: 64, maten: ['F', 'Bb', 'Dm', 'Cadd'], drums: null, bas: 'lang', klank: 900, stem: 'klok', geenRust: true,
     wijs: [81,0,0,0,84,0,0,0, 82,0,0,0,81,0,77,0, 81,0,0,0,77,0,74,0, 76,0,0,0,0,0,0,0],
@@ -292,6 +305,35 @@ function maakBand(ac, uit) {
     if (inMaat === 10 && maat % 4 === 3) for (const [i, h] of [0, 4, 7, 12].entries()) osc('sine', hz(84 + h), t + i * 0.07, 0.6, 0.03, galmIn, 0.004);
   }
 
+  function film(n, t, tel, inMaat, maat, grond, noten, kracht) {
+    if (inMaat === 0) {
+      vloei('sine', hz(grond), t, tel * 17, 0.15, uit);
+      for (const nn of noten.slice(0, 3)) for (const cent of [-8, 8]) vloei('sawtooth', hz(nn), t, tel * 17, 0.008 + kracht * 0.003, lucht, cent);
+      if (kracht === 3) ruis(t, 1.2, 'highpass', 4000, 0.06);   // bekken
+    }
+    if (inMaat % 2 === 0) {
+      const nn = noten[(inMaat / 2) % 4] + (inMaat >= 8 ? 24 : 12);
+      osc('triangle', hz(nn), t, 0.7, 0.045, uit, 0.004);
+      osc('sine', hz(nn), t, 0.9, 0.04, galmIn, 0.004);
+    }
+    if (kracht === 1) {
+      if (inMaat === 0) boem(t, 0.5);
+      return;
+    }
+    // Grote trommels en een drijvende bas.
+    const slagen = kracht === 2 ? [0, 6, 8, 14] : [0, 3, 6, 8, 11, 14];
+    if (slagen.includes(inMaat)) {
+      boem(t, inMaat === 0 ? 1.1 : 0.75);
+      stam(grond + 12, t, 0.09);
+    }
+    if (inMaat % 2 === 0) osc('sawtooth', hz(grond + (inMaat % 8 === 6 ? 19 : 12)), t, tel * 1.4, 0.035, synthFilter, 0.005);
+    if (kracht === 3) {
+      if (inMaat === 4 || inMaat === 12) klap(t);
+      if (inMaat >= 12 && maat % 2 === 1) ruis(t, 0.06, 'bandpass', 2200, 0.1, 2);   // roffel
+      if (inMaat === 0 || inMaat === 6 || inMaat === 10) for (const nn of noten.slice(0, 3)) osc('sawtooth', hz(nn + 12), t, tel * 3, 0.017, lucht, 0.03);   // koperstoten
+    }
+  }
+
   const STEMMEN = {
     kalimba(n, t) {
       osc('sine', hz(n), t, 0.8, 0.13, uit, 0.003);
@@ -352,7 +394,7 @@ function maakBand(ac, uit) {
       const [grond, noten] = AKKOORDEN[l.maten[maat % l.maten.length]];
 
       if (l.stijl) {
-        (l.stijl === 'grot' ? grot : wals)(n, t, tel, inMaat, maat, grond, noten);
+        ({ grot, wals, film })[l.stijl](n, t, tel, inMaat, maat, grond, noten, l.kracht);
       } else if (inMaat === 0) {
         synthFilter.frequency.setTargetAtTime(l.klank, t, 0.4);
         akkoord(noten, t, tel * 16.5);

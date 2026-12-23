@@ -145,7 +145,7 @@
   h2 { font-size: min(2.6rem, 9vw); color: var(--boter); text-shadow: .05em .05em 0 #c4567a, .1em .1em 0 #453d73; }
   .onder-titel { font-size: 1.15rem; text-wrap: balance; }
   .knop.groot, #start .knop { color: var(--inkt); }
-  #stemmen { font-size: .85rem; }
+  #stemmen, #trailer { font-size: .85rem; }
   .uitleg { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1em; font-size: .9rem; }
   .uitleg span { display: flex; align-items: center; gap: 6px; }
   kbd {
@@ -470,7 +470,10 @@
       <span><kbd>Esc</kbd> menu</span>
     </p>
     <p class="uitleg"><span>Tweede speler: tweede controller, of <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>F</kbd><kbd>Q</kbd><kbd>E</kbd></span></p>
-    <button id="stemmen" class="knop" type="button">🎤 Stemmen inspreken</button>
+    <p class="uitleg">
+      <button id="trailer" class="knop" type="button">🎬 Trailer</button>
+      <button id="stemmen" class="knop" type="button">🎤 Stemmen inspreken</button>
+    </p>
   </div>
 </section>
 
@@ -524,6 +527,7 @@
 <script src="vos.js"></script>
 <script src="pad.js"></script>
 <script src="menu.js"></script>
+<script src="trailer.js"></script>
 <script src="spel.js"></script>
 </body>
 </html>
