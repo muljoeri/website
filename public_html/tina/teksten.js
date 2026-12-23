@@ -140,7 +140,7 @@ const GROEPEN = [
     ['slaap.kikker', 'tina', 'Nu Kikker, bij de vijver.'],
     ['slaap.kikker_dag', 'kikker', 'Kwaak... trusten...'],
     ['slaap.mol', 'tina', 'Mol woont onder de grond. Kom, we gaan naar hem toe.'],
-    ['slaap.mol_dag', 'mol', 'Wat een zacht liedje... welterusten.'],
+    ['slaap.mol_dag', 'mol', 'Wat is het hier lekker stil... welterusten.'],
     ['slaap.uil', 'tina', 'Uil zit hoog in de lucht. Vlieg maar!'],
     ['slaap.uil_dag', 'uil', 'Oehoe... slaap lekker, Tina.'],
     ['slaap.huis', 'tina', 'Iedereen slaapt. Nu gaan wij ook naar huis.'],

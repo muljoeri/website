@@ -72,7 +72,6 @@ function nieuweToestand(id) {
     uilZit: false,
     uilMuts: false,
     hoedjes: false,
-    melodie: true,
     vrolijk: false,
     bloemen: [],
     bloemDoel: [],
@@ -350,13 +349,13 @@ function wijsNaar(doel) {
   return { x, y: WERELDEN.heuvel.vloer(x) - 210 };
 }
 
-// Onder de grond, in de lucht en onder water klinkt altijd hun eigen liedje.
+// Onder de grond, in de lucht en onder water klinken altijd hun eigen geluiden.
 function muziekVoor() {
   if (s.vrolijk && s.wereld !== 'lucht') return 'feest';
   if (s.wereld !== 'heuvel') return s.wereld;
   return { mode: 'mode', slaap: 'slaap', sneeuw: 'sneeuw' }[s.id] || 'heuvel';
 }
-const speelMuziek = () => Geluid.muziek(muziekVoor(), s.melodie);
+const speelMuziek = () => Geluid.muziek(muziekVoor());
 
 function reis(soort, naar) {
   const t = s.tina;
@@ -1202,7 +1201,7 @@ function naarBoek() {
   $('knoppen').hidden = false;
   $('naarboek').hidden = true;
   Menu.sluit();
-  Geluid.muziek('heuvel', true);
+  Geluid.muziek('heuvel');
   tekenKaarten();
   kiesKaart(gekozen, false);
   if (!begroet) {
@@ -1417,7 +1416,7 @@ function toch() {
   $('weg').hidden = true;
   Geluid.stil();
   Geluid.muziekAan(true);
-  Geluid.muziek('heuvel', true);
+  Geluid.muziek('heuvel');
   naarStart();
 }
 

@@ -390,6 +390,10 @@
     #aanraak [data-toets="spatie"] { width: 74px; height: 74px; right: calc(84px + env(safe-area-inset-right)); font-size: 38px; }
     #boek { gap: 14px; }
     #boek .uitleg { display: none; }
+    .menu-vak { gap: .35rem; padding: .5rem 1.2rem .7rem; }
+    .menu-vak h2 { font-size: 1.6rem; }
+    #menu-knoppen { gap: .25rem; }
+    .menu-knop { font-size: 1.02rem; }
   }
 
   /* Inspreken op een liggende telefoon: kaart links, zinnen rechts */
@@ -426,10 +430,10 @@
   <button id="menuknop" type="button" aria-label="Menu" title="Menu (Esc)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
-  <button id="liedje" type="button" aria-label="Liedje uit" title="Liedje aan of uit" aria-pressed="false">
+  <button id="liedje" type="button" aria-label="Natuurgeluiden uit" title="Natuurgeluiden aan of uit" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 17V6l10-2v11"/>
-      <circle cx="6.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>
+      <path d="M6 18C5 9 11 4 20 4c0 10-6 15-14 14z"/>
+      <path d="M4 20l9-9"/>
       <path class="streep" d="M3 3l18 18"/>
     </svg>
   </button>

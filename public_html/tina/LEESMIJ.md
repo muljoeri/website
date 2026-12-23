@@ -20,7 +20,7 @@ Elk avontuur duurt een paar minuten. Een gelukt avontuur krijgt een ster in het 
 ## De trailer
 
 Bij het opstarten speelt een filmpje van ruim een halve minuut: de heuvel bij nacht, Tina,
-Balthazar, alle werelden en de titel met vuurwerk, met een vertelstem en eigen muziek.
+Balthazar, alle werelden en de titel met vuurwerk, met een vertelstem en de geluiden van elke plek.
 
 - **Overslaan:** houd een knop, toets of je vinger even ingedrukt, of druk op OPTIONS of Esc.
   Kort rammen is niet genoeg.
@@ -59,7 +59,7 @@ wissel staat onderin even welke knop wat doet.
 ### Het menu
 
 Met OPTIONS (of Esc, of ☰ rechtsboven) staat het spel stil. Je kiest met de pijltjes of de stick en
-✕: verder spelen, wie je speelt, liedje, geluid, pixels (fijn, grof of uit), tekstgrootte (normaal,
+✕: verder spelen, wie je speelt, natuurgeluiden, geluid, pixels (fijn, grof of uit), tekstgrootte (normaal,
 groot of reuze) en stoppen (in het boek: de trailer bekijken). **Stoppen vraagt eerst of je het zeker weet**, met "Nee, verder spelen"
 voorgeselecteerd. ○ sluit het menu. "Volledig scherm" staat er niet bij als je een controller
 gebruikt, omdat een browser dat niet toestaat vanaf een controller.
@@ -139,15 +139,15 @@ Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
 ## Voor de ouder
 
 - Niets kan misgaan: er zijn geen vijanden, levens of tijdsdruk.
-- Rechtsboven: terug naar het boek (vraagt eerst of je het zeker weet), het menu, liedje uit (de
-  muzieknoot; stemmen en geluidjes blijven, en het spel onthoudt dit), al het geluid uit en volledig
+- Rechtsboven: terug naar het boek (vraagt eerst of je het zeker weet), het menu, natuurgeluiden uit (het
+  blaadje; stemmen en geluidjes blijven, en het spel onthoudt dit), al het geluid uit en volledig
   scherm.
 - Vind je de pixels niet mooi, zet ze dan in het menu op "grof" of "uit".
 
 ## Techniek
 
 Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden door de code zelf
-gemaakt; de liedjes zijn eigen wijsjes: rustig, met een gitaar vol galm, een ronde bas en zachte drums. Het spel werkt ook door `index.html` dubbel te klikken.
+gemaakt; er is geen muziek, maar vrolijke, een beetje digitale geluiden van bos, grot, lucht, water en sneeuw. Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
@@ -163,6 +163,6 @@ gemaakt; de liedjes zijn eigen wijsjes: rustig, met een gitaar vol galm, een ron
 - `stijl.js`: de kleurvlakken en schaduwen
 - `pixel.js`: de pixellaag (lage resolutie, vast palet, randjes om de figuren)
 - `teksten.js`: alles wat er gezegd wordt
-- `muziek.js`: de rustige gitaarliedjes; elke wereld en de trailer hebben een eigen nummer
-- `geluid.js`: afspelen van muziek, effecten en stemmen
+- `muziek.js`: de natuurgeluiden op de achtergrond; elke plek heeft zijn eigen geluiden
+- `geluid.js`: afspelen van de achtergrond, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames

@@ -70,7 +70,7 @@ const Menu = (() => {
         }
       },
     });
-    uit.push({ instelling: true, t: `♪ Liedje: ${Geluid.liedje ? 'aan' : 'uit'}`, doe: () => { Geluid.zetLiedje(!Geluid.liedje); toonLiedjeKnop(); } });
+    uit.push({ instelling: true, t: `🌳 Natuurgeluiden: ${Geluid.liedje ? 'aan' : 'uit'}`, doe: () => { Geluid.zetLiedje(!Geluid.liedje); toonLiedjeKnop(); } });
     uit.push({ instelling: true, t: `🔊 Geluid: ${Geluid.aan ? 'aan' : 'uit'}`, doe: () => { Geluid.zetAan(!Geluid.aan); toonLiedjeKnop(); } });
     uit.push({
       instelling: true, t: `▦ Pixels: ${Pixel.stand}`,
