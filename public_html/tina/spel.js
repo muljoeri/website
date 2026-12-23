@@ -237,7 +237,7 @@ function tekenDeeltjes(opScherm) {
       gloed(ctx, d.x, d.y, d.r * 3, '255,250,230', 0.35);
       fonkel(ctx, d.x, d.y, d.r * 1.3, d.kleur, d.hoek);
     } else if (d.soort === 'stof') {
-      ovaal(ctx, d.x, d.y, d.r * (1 + f), d.r * (0.7 + f), 'rgba(253,248,236,.6)', 'rgba(56,38,63,.35)', 0, 1.2);
+      ovaal(ctx, d.x, d.y, d.r * (1 + f), d.r * (0.7 + f), 'rgba(253,248,236,.6)', null);
     } else if (d.soort === 'bubbel') {
       ovaal(ctx, d.x + Math.sin(d.oud * 6 + d.hoek) * 4, d.y, d.r, d.r, 'rgba(225,248,248,.25)', 'rgba(253,248,236,.9)', 0, 1.6);
     } else if (d.soort === 'vlok') {
@@ -335,6 +335,7 @@ function wijsNaar(doel) {
 }
 
 function muziekVoor() {
+  if (s.id === 'mode' && s.wereld === 'heuvel') return 'mode';
   if (s.vrolijk && s.wereld !== 'lucht') return 'feest';
   if (s.id === 'slaap') return 'slaap';
   if (s.id === 'sneeuw' && s.wereld !== 'onder') return 'sneeuw';
@@ -372,6 +373,7 @@ function wisselWereld(naar, soort) {
     t.richting = soort === 'boven' ? 1 : -1;
   }
   for (const v of s.volgers) { v.x = t.x - 30; v.y = t.y - 70; }
+  if (vosActief()) vosBijTina();
   const c = camDoel();
   s.cam.x = c.x;
   s.cam.y = c.y;
@@ -634,6 +636,7 @@ function pak(ding) {
   if (isSter) Geluid.fx.ster(); else Geluid.fx.hap();
   spat(ding.x, ding.y, 10, 'fonkel', 170, { kleur: isSter ? '#f4d476' : '#e8934a' });
   deeltje('getal', ding.x, ding.y - 30, { vx: 0, vy: -70, leven: 1.1, woord: String(n) });
+  if (n <= 10) toonTel(n, isSter ? (g) => ster(g, 0, 0, 26) : (g) => tekenWortel(g, 0, 0, 1.7));
   // Samen hardop tellen, zolang er niemand anders aan het praten is.
   if (!huidig && !rij.length && n <= 10) Geluid.zeg('tel.' + n);
 }
@@ -696,6 +699,7 @@ function stap(dt) {
       else if (Math.random() < dt * 26) deeltje('fonkel', t.x + tussen(-55, 55), t.y - tussen(10, 140), { vy: -40, leven: 0.7 });
     }
   }
+  vosStap(dt);
   t.zwaai += (klem(Math.abs(t.vx) / 1500 + (t.opGrond ? 0 : t.vy / 2500), -0.3, 0.3) - t.zwaai) * Math.min(1, dt * 7);
 
   if (s.wereld !== 'heuvel' && t.x > 700) s.wegGeweest = true;
@@ -855,7 +859,7 @@ function tekenBewoners(spelen) {
   if (s.wereld === 'heuvel') for (const v of s.vlinders) tekenVlinder(ctx, v.x, v.y, s.t + v.f, v.kleur);
   if (spelen) {
     tekenVolgers();
-    if (!s.a.verstopt) tekenTinaInWereld();
+    if (!s.a.verstopt) { vosTeken(); tekenTinaInWereld(); }
     av.teken?.(s, 'voor');
   }
 }
@@ -923,9 +927,11 @@ function tekenScorebord(dt) {
     const y = 56;
     const groot = r * (1 + hudFlits[i] * 0.35 * Math.abs(Math.sin(hudFlits[i] * 14)));
     if (vak.heeft) gloed(ctx, x, y, groot * 1.8, '255,225,120', 0.9);
-    ovaal(ctx, x, y, groot, groot, vak.heeft ? KLEUR.papier : 'rgba(56,38,63,.45)', vak.heeft ? INKT : 'rgba(253,248,236,.8)', 0, 3);
+    // Wat er nu gezocht wordt, klopt zachtjes.
+    if (vak.nu) gloed(ctx, x, y, groot * (1.7 + Math.sin(s.t * 4) * 0.25), '255,255,255', 0.95);
+    ovaal(ctx, x, y, groot, groot, vak.heeft || vak.nu ? KLEUR.papier : 'rgba(90,60,130,.45)', vak.heeft ? null : 'rgba(253,248,236,.8)', 0, 3);
     ctx.save();
-    if (!vak.heeft && !vak.woord) ctx.globalAlpha = 0.45;
+    if (!vak.heeft && !vak.woord && !vak.nu) ctx.globalAlpha = 0.45;
     ctx.translate(x, y);
     ctx.scale(r / 36, r / 36);
     vak.teken();
@@ -1005,7 +1011,7 @@ function teken(dt) {
 
   if (spelen) AV().voorScherm?.(s);
   tekenDeeltjes(true);
-  if (spelen && !s.a.verstopt) tekenScorebord(dt);
+  if (spelen && !s.a.verstopt) { tekenScorebord(dt); tekenLeerkaart(dt); }
 
   // Rond gordijn bij het reizen tussen de werelden.
   const r = s.reis;
@@ -1084,6 +1090,8 @@ function loslaten() {
 function opruimen(id) {
   wisVerhaal();
   loslaten();
+  vosLoslaten();
+  wisLeerkaarten();
   for (const p of [...PADDENSTOELEN.heuvel, ...PADDENSTOELEN.onder]) p.veer = 0;
   s = nieuweToestand(id);
   hudHad.length = hudFlits.length = 0;
@@ -1131,6 +1139,8 @@ function speel(id) {
   s.cam.x = c.x;
   s.cam.y = c.y;
   s.bezocht.heuvel = true;
+  Vos.stil = 99;
+  if (vosActief()) vosBijTina();
   speelMuziek();
   window.focus();
 }
@@ -1138,6 +1148,9 @@ function speel(id) {
 // ───────────────────────── Besturing ─────────────────────────
 
 const TOETSNAMEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'omhoog', ArrowDown: 'omlaag' };
+// Speler twee op hetzelfde toetsenbord: WASD lopen, F draaien, Q kleur, E hoed.
+const VOSLOOP = { KeyA: 'links', KeyD: 'rechts', KeyW: 'omhoog', KeyS: 'omlaag' };
+const VOSKNOP = { KeyF: 'draai', KeyQ: 'kleren', KeyE: 'hoed' };
 
 // Na een avontuur brengt de spatiebalk je terug naar het boek (even wachten,
 // zodat druk meedansen dat niet per ongeluk doet).
@@ -1172,6 +1185,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') { naarBoek(); return; }
+  if (VOSLOOP[e.code]) {
+    vosErbij();
+    Vos.toetsen[VOSLOOP[e.code]] = true;
+    return;
+  }
+  if (VOSKNOP[e.code]) { if (!e.repeat) vosActie(VOSKNOP[e.code]); return; }
   if (e.key === 'Enter' && !$('verder').hidden) { e.preventDefault(); naarBoek(); return; }
   if (!naam) return;
   e.preventDefault();
@@ -1181,11 +1200,12 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (Studio.open) { if (e.code === 'Space') e.preventDefault(); return; }
   const naam = TOETSNAMEN[e.key];
+  if (VOSLOOP[e.code]) Vos.toetsen[VOSLOOP[e.code]] = false;
   if (naam) toetsen[naam] = false;
   if (naam || (e.code === 'Space' && scherm !== 'start')) e.preventDefault();
 });
 
-window.addEventListener('blur', loslaten);
+window.addEventListener('blur', () => { loslaten(); vosLoslaten(); });
 
 // Knoppen voor op een tablet of telefoon.
 for (const knop of document.querySelectorAll('[data-toets]')) {
@@ -1274,6 +1294,7 @@ let vorige = null;
 function lus(nu) {
   const dt = vorige == null ? 0 : Math.min(0.05, (nu - vorige) / 1000);
   vorige = nu;
+  Pad.peil(dt);
   stap(dt);
   // Achter het startscherm en het boek glijdt de heuvel langzaam voorbij.
   if (scherm !== 'spel') {

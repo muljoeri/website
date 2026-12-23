@@ -1,5 +1,5 @@
 'use strict';
-// Tina, haar vriendjes en alle spulletjes. Alles is met de hand op het canvas
+// Tina, Balthazar, hun vriendjes en alle spulletjes. Alles is met de hand op het canvas
 // getekend; (x, y) is meestal de plek waar iets op de grond staat.
 
 // ───────────────────────── Tina ─────────────────────────
@@ -26,7 +26,7 @@ function tekenRok(ctx, y, breedte, hoogte, kleur, t, fase) {
 }
 
 function tekenBeen(ctx, punten, schoen, voetHoek = 0) {
-  lijn(ctx, punten, INKT, 11.5);
+  lijn(ctx, punten, '#d5c3e6', 9.4);
   lijn(ctx, punten, KLEUR.wit, 7);
   const vx = punten[punten.length - 2];
   const vy = punten[punten.length - 1];
@@ -104,7 +104,7 @@ function tekenTina(ctx, x, y, o) {
   for (const [dx, dy] of [[-18, -36], [-4, -33], [15, -35]]) ovaal(ctx, dx, dy, 1.7, 1.7, KLEUR.wit);
 
   const arm = (kant, hx, hy, bx, by) => {
-    for (const [kleur, dik] of [[INKT, 10.5], [KLEUR.wit, 6.4]]) {
+    for (const [kleur, dik] of [['#d5c3e6', 8.8], [KLEUR.wit, 6.4]]) {
       ctx.beginPath();
       ctx.moveTo(kant * 11 + 1, -58);
       ctx.quadraticCurveTo(bx, by, hx, hy);
@@ -619,11 +619,233 @@ function tekenSneeuwkonijn(ctx, x, y, t, o) {
   ctx.restore();
 }
 
+// ───────────────────────── Balthazar ─────────────────────────
+
+const VOSVACHT = '#ec8a48';
+const VOSCREME = '#fdf0d8';
+
+// Het pad van een vorm (ook gebruikt voor brillenglazen en de modeshow).
+function vormPad(ctx, soort, x, y, r) {
+  ctx.beginPath();
+  if (soort === 'vierkant') {
+    const h = r * 0.88;
+    ctx.moveTo(x - h + 4, y - h);
+    ctx.arcTo(x + h, y - h, x + h, y + h, r * 0.2);
+    ctx.arcTo(x + h, y + h, x - h, y + h, r * 0.2);
+    ctx.arcTo(x - h, y + h, x - h, y - h, r * 0.2);
+    ctx.arcTo(x - h, y - h, x + h, y - h, r * 0.2);
+  } else if (soort === 'driehoek') {
+    ctx.moveTo(x, y - r * 1.1);
+    ctx.lineTo(x + r * 1.08, y + r * 0.78);
+    ctx.lineTo(x - r * 1.08, y + r * 0.78);
+  } else if (soort === 'ster') {
+    for (let i = 0; i < 10; i++) {
+      const s = i % 2 ? r * 0.56 : r * 1.2;
+      const a = (i / 10) * TAU - Math.PI / 2;
+      ctx.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s);
+    }
+  } else if (soort === 'hart') {
+    ctx.moveTo(x, y + r);
+    ctx.bezierCurveTo(x - r * 1.7, y - r * 0.15, x - r * 0.7, y - r * 1.4, x, y - r * 0.4);
+    ctx.bezierCurveTo(x + r * 0.7, y - r * 1.4, x + r * 1.7, y - r * 0.15, x, y + r);
+  } else ctx.arc(x, y, r, 0, TAU);
+  ctx.closePath();
+}
+
+function tekenVorm(ctx, soort, x, y, r, kleur) {
+  vormPad(ctx, soort, x, y, r);
+  ctx.fillStyle = verf(ctx, kleur, x - r, y - r, x + r, y + r);
+  ctx.fill();
+}
+
+function tekenHoed(ctx, soort, kleur, x, y) {
+  if (!soort) return;
+  if (soort === 'baret') {
+    ovaal(ctx, x - 4, y - 2, 23, 10, kleur, null, -0.2);
+    ovaal(ctx, x - 6, y - 12, 3.5, 4.5, kleur);
+  } else if (soort === 'rand') {
+    ovaal(ctx, x, y + 3, 39, 8, kleur, null, -0.05);
+    vorm(ctx, [x - 17, y + 2, x - 14, y - 20, x, y - 25, x + 15, y - 20, x + 17, y + 2], kleur, null, 0, 0.5);
+    vlak(ctx, [x - 17, y - 5, x + 17, y - 6, x + 17, y + 1, x - 17, y + 2], mengKleur(kleur, '#fff1d6', 0.55));
+  } else if (soort === 'pet') {
+    vorm(ctx, [x - 21, y + 3, x - 18, y - 14, x, y - 20, x + 18, y - 14, x + 21, y + 3], kleur, null, 0, 0.5);
+    ovaal(ctx, x + 24, y + 2, 17, 5, mengKleur(kleur, '#8a3f9a', 0.25), null, 0.08);
+    ovaal(ctx, x, y - 20, 4, 3.5, mengKleur(kleur, '#fff1d6', 0.5));
+  } else {
+    [[-20, 3, kleur], [-7, -4, VOSCREME], [7, -5, kleur], [20, 1, VOSCREME]].forEach(([dx, dy, k]) => tekenBloempje(ctx, x + dx, y + dy, 8.5, k, KLEUR.mosterd, null));
+  }
+}
+
+/**
+ * Balthazar Frederiks. o: t, richting, loop, lucht, draai, stijl {jas, hoed,
+ * hoedKleur, bril, sjaal, schoen}, parasol, bel, slaapt, schaal
+ */
+function tekenBalthazar(ctx, x, y, o) {
+  const t = o.t || 0;
+  const st = o.stijl;
+  const draait = o.draai != null;
+  const s = o.schaal || 1;
+  let breed = o.richting || 1;
+  if (draait) {
+    const c = Math.cos(o.draai * TAU * 2);
+    breed *= (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c));
+  }
+  const loopt = !!o.loop && !o.lucht && !draait;
+  const wip = loopt ? -Math.abs(Math.sin(o.loop)) * 6 : draait ? -6 : Math.sin(t * 2.5 + 1) * 1.3;
+  const broek = mengKleur(st.jas, '#4a2a6a', 0.46);
+  const licht = mengKleur(st.jas, '#fff1d6', 0.42);
+
+  ctx.save();
+  ctx.translate(x, y + wip * s);
+  ctx.scale(s * breed, s);
+
+  // Parasol om mee te zweven.
+  if (o.parasol) {
+    lijn(ctx, [20, -54, 24, -172], '#b97f55', 4);
+    ctx.save();
+    ctx.translate(20, -172);
+    ctx.rotate(Math.sin(t * 2) * 0.08);
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(4, -26);
+      ctx.arc(4, 8, 56, Math.PI + (i * Math.PI) / 6, Math.PI + ((i + 1) * Math.PI) / 6);
+      ctx.fillStyle = i % 2 ? '#f6b7cd' : '#7fd0c6';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Een dikke, deftige staart.
+  ctx.save();
+  ctx.translate(-12, -34);
+  ctx.rotate(0.42 + Math.sin(t * 3) * 0.14);
+  ovaal(ctx, -30, 0, 34, 18, VOSVACHT);
+  ovaal(ctx, -53, 0, 15, 13, VOSCREME);
+  ctx.restore();
+
+  // Wijde broek en plateauschoenen.
+  const been = (hx, vx, vy) => {
+    vlak(ctx, [hx - 6, -38, hx + 6, -38, vx + 11, vy - 3, vx - 11, vy - 3], broek);
+    ovaal(ctx, vx + 3, vy, 11.5, 6, st.schoen);
+  };
+  if (draait || o.lucht) {
+    been(-8, -20, -12);
+    been(8, 19, -14);
+  } else {
+    const a = loopt ? Math.sin(o.loop) : 0;
+    const b = loopt ? Math.cos(o.loop) : 0;
+    been(-8, -10 + a * 12, -5 - Math.max(0, b) * 7 - wip);
+    been(8, 10 - a * 12, -5 - Math.max(0, -b) * 7 - wip);
+  }
+
+  // Jasje met grote kragen.
+  vorm(ctx, [-17, -69, 0, -73, 18, -69, 17, -52, 21, -33, 0, -29, -21, -33, -16, -52], st.jas, null, 0, 0.5);
+  vlak(ctx, [-7, -70, 9, -70, 1, -47], VOSCREME);
+  vlak(ctx, [-9, -71, -4, -70, 1, -48, -15, -59], licht);
+  vlak(ctx, [11, -71, 6, -70, 1, -48, 17, -59], licht);
+  for (const dy of [-42, -35]) ovaal(ctx, 1.5, dy, 2.6, 2.6, KLEUR.boter);
+
+  const arm = (kant, hx, hy, bx, by) => {
+    ctx.beginPath();
+    ctx.moveTo(kant * 12 + 1, -62);
+    ctx.quadraticCurveTo(bx, by, hx, hy);
+    ctx.strokeStyle = mengKleur(st.jas, '#8a3f9a', 0.14);
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ovaal(ctx, hx, hy, 6, 6, VOSVACHT);
+  };
+  if (o.parasol) { arm(-1, -34, -52, -30, -62); arm(1, 21, -58, 34, -52); }
+  else if (draait) { arm(-1, -40, -96, -40, -60); arm(1, 30, -48, 38, -72); }
+  else if (o.lucht) { arm(-1, -38, -74, -26, -54); arm(1, 40, -74, 28, -54); }
+  else {
+    const a = loopt ? Math.sin(o.loop) * 9 : Math.sin(t * 2.2) * 2;
+    arm(-1, -27 + a, -43, -30, -58);
+    arm(1, 29 + a, -46, 34, -60);
+  }
+
+  if (st.sjaal) {
+    vlak(ctx, [-20, -71, 21, -71, 18, -61, -17, -61], st.sjaal);
+    const w = Math.sin(t * 4) * 5;
+    vlak(ctx, [-13, -63, -34 + w, -52, -40 + w, -40, -6, -60], st.sjaal);
+  }
+
+  // Oren.
+  for (const [a, b, c] of [[-26, -102, -3], [10, -110, 33]]) {
+    const top = a < 0 ? -27 : 31;
+    vlak(ctx, [a, b, top, -142, c, -110], VOSVACHT);
+    vlak(ctx, [a + 6, b - 5, top * 0.93, -131, c - 7, -111], VOSCREME);
+    vlak(ctx, [top - 5, -131, top, -143, top + 4, -129], '#7a4a86');
+  }
+
+  ovaal(ctx, 2, -91, 29, 25, VOSVACHT);
+  vorm(ctx, [-27, -88, -8, -85, 8, -93, 22, -84, 37, -84, 30, -72, 12, -63, -14, -68], VOSCREME, null, 0, 0.5);
+
+  const dicht = draait || o.slaapt || t % 3.9 < 0.13;
+  for (const ox of [-7, 17]) {
+    if (dicht) lijn(ctx, [ox - 4.5, -96, ox, draait ? -100 : -93, ox + 4.5, -96], INKT, 2.6);
+    else {
+      ovaal(ctx, ox, -95, 3.7, 4.6, INKT);
+      ovaal(ctx, ox + 1.3, -97, 1.4, 1.6, KLEUR.wit);
+      // Zwierige wimpers.
+      lijn(ctx, [ox - 5, -101, ox + 4, -102.5, ox + 8, -106], '#9a4a3a', 2);
+    }
+  }
+  ovaal(ctx, -16, -80, 5.5, 3.5, 'rgba(224,90,110,.38)');
+  ovaal(ctx, 27, -82, 5, 3.3, 'rgba(224,90,110,.38)');
+  ovaal(ctx, 14, -82, 5.5, 4.2, INKT);
+  ovaal(ctx, 12.5, -83.5, 1.6, 1.2, KLEUR.wit);
+  lijn(ctx, [6, -73, 13, -71, 22, -76], INKT, 1.9);
+
+  if (st.bril) {
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#2aa5a0';
+    for (const ox of [-8, 17]) {
+      vormPad(ctx, st.bril, ox, -95, st.bril === 'ster' ? 9 : 9.5);
+      ctx.fillStyle = 'rgba(255,214,110,.34)';
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(1, -96);
+    ctx.quadraticCurveTo(4.5, -99, 8, -96);
+    ctx.stroke();
+  }
+
+  tekenHoed(ctx, st.hoed, st.hoedKleur, 3, -116);
+
+  if (o.bel) {
+    ctx.beginPath();
+    ctx.arc(3, -100, 56, 0, TAU);
+    ctx.fillStyle = 'rgba(214,244,245,.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(253,248,236,.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ───────────────────────── Wegwijzers ─────────────────────────
 
 // Zwevende toets die laat zien wat je kunt indrukken.
 function tekenToets(ctx, x, y, soort, t) {
   const d = Math.sin(t * 5) * 5;
+  // Met een controller: de vierkantknop in plaats van de spatiebalk.
+  if (soort === 'spatie' && Pad.actief) {
+    ctx.save();
+    ctx.translate(x, y + d);
+    gloed(ctx, 0, 0, 80, '250,226,140', 0.8);
+    ovaal(ctx, 0, 6, 33, 33, KLEUR.lavendel);
+    ovaal(ctx, 0, 0, 33, 33, KLEUR.wit);
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#d85f9c';
+    ctx.strokeRect(-13, -13, 26, 26);
+    ctx.restore();
+    return;
+  }
   const b = soort === 'spatie' ? 132 : 58;
   const blok = [-b / 2, -27, 0, -29, b / 2, -27, b / 2 + 2, 0, b / 2, 25, 0, 27, -b / 2, 25, -b / 2 - 2, 0];
   ctx.save();

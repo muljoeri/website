@@ -25,6 +25,7 @@ const Geluid = (() => {
   let stand = 'heuvel';
   let metMelodie = true;
   let volgendeTel = 0, tel = 0;
+  let band = null;
   let computerStem = null;
   let stemBron = null, stemTot = 0;
   let muziekStil = false;
@@ -32,41 +33,6 @@ const Geluid = (() => {
   try { liedje = localStorage.getItem('tina-liedje') !== 'uit'; } catch { /* mag */ }
 
   const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
-
-  // Eigen walsjes: drie tellen per maat, acht maten. 0 = rust of aanhouden.
-  const LIEDJES = {
-    heuvel: {
-      duur: 0.46,
-      melodie: [76,79,84, 83,0,79, 81,77,81, 79,0,0, 77,81,86, 84,0,81, 79,76,74, 72,0,0],
-      akkoorden: [[48,64,67],[43,62,67],[41,65,69],[48,64,67],[50,65,69],[41,65,69],[43,62,65],[48,64,67]],
-    },
-    onder: {
-      duur: 0.62,
-      melodie: [69,0,72, 76,0,74, 72,0,69, 67,0,0, 69,72,76, 79,0,76, 74,0,72, 69,0,0],
-      akkoorden: [[45,60,64],[40,59,64],[41,60,65],[43,59,62],[45,60,64],[48,60,64],[43,59,62],[45,60,64]],
-    },
-    lucht: {
-      duur: 0.42,
-      melodie: [81,84,88, 86,84,81, 83,86,89, 88,0,84, 81,84,89, 88,84,81, 79,83,86, 84,0,0],
-      akkoorden: [[53,69,72],[53,69,72],[55,71,74],[48,67,72],[53,69,72],[45,69,72],[43,67,71],[48,67,72]],
-    },
-    water: {
-      duur: 0.66,
-      melodie: [76,0,79, 83,0,0, 81,78,74, 76,0,0, 79,0,83, 86,0,84, 81,0,78, 79,0,0],
-      akkoorden: [[52,64,71],[55,67,71],[50,66,69],[52,64,71],[48,64,67],[55,67,71],[50,66,69],[55,67,71]],
-    },
-    sneeuw: {
-      duur: 0.5,
-      melodie: [84,0,79, 81,0,76, 77,79,81, 79,0,0, 84,0,88, 86,0,83, 84,81,79, 84,0,0],
-      akkoorden: [[48,64,67],[45,64,69],[41,65,69],[43,62,67],[48,64,67],[43,62,67],[41,65,69],[48,64,67]],
-    },
-    slaap: {
-      duur: 0.72,
-      melodie: [69,0,72, 72,0,0, 70,0,69, 67,0,0, 69,0,70, 72,0,74, 72,70,69, 65,0,0],
-      akkoorden: [[41,57,60],[41,57,60],[46,58,62],[48,58,64],[41,57,60],[46,58,62],[48,58,64],[41,57,60]],
-    },
-  };
-  LIEDJES.feest = { duur: 0.33, melodie: LIEDJES.heuvel.melodie, akkoorden: LIEDJES.heuvel.akkoorden };
 
   function start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -78,7 +44,7 @@ const Geluid = (() => {
     const rem = ac.createDynamicsCompressor();
     hoofd.connect(rem);
     rem.connect(ac.destination);
-    muziekBus = ac.createGain(); muziekBus.gain.value = 0.42; muziekBus.connect(hoofd);
+    muziekBus = ac.createGain(); muziekBus.gain.value = 0.5; muziekBus.connect(hoofd);
     fxBus = ac.createGain(); fxBus.gain.value = 0.65; fxBus.connect(hoofd);
     stemBus = ac.createGain(); stemBus.gain.value = 1.15; stemBus.connect(hoofd);
     galm = ac.createDelay(1); galm.delayTime.value = 0.29;
@@ -90,6 +56,7 @@ const Geluid = (() => {
     const d = ruisBuffer.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     volgendeTel = ac.currentTime + 0.1;
+    band = maakBand(ac, muziekBus);
     setInterval(plan, 90);
   }
 
@@ -142,33 +109,20 @@ const Geluid = (() => {
   function plan() {
     if (!ac || ac.state !== 'running') return;
     const geenLiedje = muziekStil || !liedje;
-    muziekBus.gain.setTargetAtTime(geenLiedje ? 0 : praat() ? 0.12 : 0.42, ac.currentTime, 0.2);
+    muziekBus.gain.setTargetAtTime(geenLiedje ? 0 : praat() ? 0.16 : 0.5, ac.currentTime, 0.2);
     if (volgendeTel < ac.currentTime) volgendeTel = ac.currentTime + 0.05;
     if (geenLiedje) return;
-    while (volgendeTel < ac.currentTime + 0.3) {
-      const lied = LIEDJES[stand] || LIEDJES.heuvel;
-      const i = tel % lied.melodie.length;
-      const maat = lied.akkoorden[Math.floor(i / 3)];
+    while (volgendeTel < ac.currentTime + 0.35) {
+      band.stap(stand, tel, volgendeTel, metMelodie || stand === 'feest');
       const w = volgendeTel - ac.currentTime;
-      if (i % 3 === 0) toon(hz(maat[0]), w, lied.duur * 2.2, { type: 'triangle', vol: 0.16, bus: muziekBus });
-      else {
-        toon(hz(maat[1]), w, lied.duur * 0.8, { vol: 0.055, bus: muziekBus });
-        toon(hz(maat[2]), w, lied.duur * 0.8, { vol: 0.055, bus: muziekBus });
-      }
-      const noot = lied.melodie[i];
-      if (noot && (metMelodie || stand === 'feest')) {
-        const echo = stand === 'onder' || stand === 'water' ? 0.7 : 0.35;
-        bel(noot, w, lied.duur * 2.4, stand === 'slaap' ? 0.12 : 0.16, muziekBus, echo);
-        if (stand === 'feest') bel(noot - 12, w, lied.duur * 1.5, 0.09, muziekBus, 0);
-      }
-      if (stand === 'feest') ruis(w, 0.07, 7000, 5000, i % 3 === 0 ? 0.11 : 0.055, muziekBus);
-      if (stand === 'water' && Math.random() < 0.12) toon(300 + Math.random() * 300, w, 0.12, { naar: 900, vol: 0.03, bus: muziekBus });
-      if (stand === 'heuvel' && Math.random() < 0.05) {
+      // Vogeltjes op de heuvel, belletjes onder water.
+      if (stand === 'heuvel' && Math.random() < 0.012) {
         const f = 2200 + Math.random() * 900;
         toon(f, w, 0.09, { naar: f * 1.35, vol: 0.03, bus: muziekBus });
         toon(f * 1.1, w + 0.12, 0.09, { naar: f * 0.9, vol: 0.025, bus: muziekBus });
       }
-      volgendeTel += lied.duur;
+      if (stand === 'water' && Math.random() < 0.04) toon(300 + Math.random() * 300, w, 0.12, { naar: 900, vol: 0.04, bus: muziekBus });
+      volgendeTel += band.duur(stand);
       tel++;
     }
   }
@@ -208,6 +162,8 @@ const Geluid = (() => {
     roer() { [0, 0.18, 0.36].forEach((w) => toon(240, w, 0.14, { naar: 420, vol: 0.1 })); },
     wieg() { [81, 77, 72, 77].forEach((n, i) => bel(n, i * 0.4, 1.1, 0.12, null, 0.6)); },
     blad() { bel(willekeurig(), 0, 0.3, 0.1, null, 0.5); },
+    // Balthazars knoppen: samen een klein xylofoontje.
+    noot(i) { bel(PENTA[(i * 3) % PENTA.length], 0, 0.45, 0.15, null, 0.4); },
   };
 
   function kiesStem() {
@@ -276,14 +232,14 @@ const Geluid = (() => {
     // Uit tijdens het inspreken, anders neemt de microfoon het liedje mee.
     muziekAan(waarde) {
       muziekStil = !waarde;
-      if (muziekBus) muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.42;
+      if (muziekBus) muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.5;
     },
     zetLiedje(waarde) {
       liedje = waarde;
       try { localStorage.setItem('tina-liedje', waarde ? 'aan' : 'uit'); } catch { /* dan niet */ }
       if (muziekBus) {
         muziekBus.gain.cancelScheduledValues(ac.currentTime);
-        muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.42;
+        muziekBus.gain.value = muziekStil || !liedje ? 0 : 0.5;
       }
     },
     get liedje() { return liedje; },

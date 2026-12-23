@@ -100,8 +100,8 @@ function tekenWolk(ctx, x, y, s, kleur, gezicht, t = 0, rand = INKT) {
   vorm(ctx, WOLKVORM, SCHADUW, null, 0, 1);
   ctx.translate(-5, -9);
   vorm(ctx, WOLKVORM, kleur, rand, 2.6, 1);
-  lijn(ctx, [-56, 18, -36, 24, -18, 18], 'rgba(56,38,63,.2)', 2.5);
-  lijn(ctx, [34, -14, 52, -18, 60, -8], 'rgba(56,38,63,.2)', 2.5);
+  gloed(ctx, -30, 20, 46, '150,120,210', 0.16);
+  gloed(ctx, 40, -10, 40, '255,170,190', 0.2);
   if (gezicht) {
     ogen(ctx, -14, 20, -4, 4.6, t % 5 < 0.16);
     ovaal(ctx, -30, 9, 8, 5, 'rgba(224,109,87,.45)');
@@ -177,13 +177,6 @@ function tekenRegenboog(ctx, x, y, straal, dik, boog, sterkte) {
     ctx.lineWidth = dik + 1;
     ctx.stroke();
   }
-  ctx.strokeStyle = INKT;
-  ctx.lineWidth = 2.5;
-  for (const r of [straal + dik / 2, straal - 5.5 * dik]) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, Math.PI, 0);
-    ctx.stroke();
-  }
   ctx.globalAlpha = 1;
 }
 
@@ -194,6 +187,15 @@ function tekenHemel(ctx, B, cam, s) {
   const boven = winter ? mengKleur('#a9c1d6', '#1f2048', nacht) : dagKleur(s.dag, 0);
   const onder = winter ? mengKleur('#eef0f2', '#575887', nacht) : dagKleur(s.dag, 1);
   verloop(ctx, B, boven, onder, 0, 600);
+
+  // Grote zachte kleurwolken die langzaam door elkaar drijven.
+  if (!winter) {
+    [['255,150,190', 0.18, 190, 0.05], ['120,215,215', 0.52, 130, 0.037], ['255,185,110', 0.8, 280, 0.043], ['180,140,240', 0.35, 330, 0.03]]
+      .forEach(([rgb, px, py, v], i) => {
+        const x = B * px + Math.sin(s.t * v * 4 + i * 2) * 170 - (cam.x - 1300) * 0.05;
+        gloed(ctx, x, py + Math.cos(s.t * v * 5 + i) * 40, 290, rgb, 0.36 * (1 - nacht * 0.6));
+      });
+  }
 
   if (nacht > 0) {
     for (const st of STERRENHEMEL) {
@@ -241,7 +243,7 @@ function tekenHemel(ctx, B, cam, s) {
   ctx.globalAlpha = 0.95 - nacht * 0.65;
   for (let i = 0; i < 5; i++) {
     const x = ((i * 430 + s.t * (7 + i * 2) - cam.x * 0.08) % (B + 300) + B + 300) % (B + 300) - 150;
-    tekenWolk(ctx, x, 110 + ((i * 97) % 150), 0.5 + (i % 3) * 0.16, KLEUR.wit, false, 0, 'rgba(56,38,63,.45)');
+    tekenWolk(ctx, x, 110 + ((i * 97) % 150), 0.5 + (i % 3) * 0.16, KLEUR.wit, false, 0, null);
   }
   ctx.globalAlpha = 1;
 
@@ -304,9 +306,6 @@ function tekenToverbloem(ctx, x, y, open, t) {
   ctx.moveTo(x, y + 4);
   ctx.quadraticCurveTo(x - 26, y - 50, x + w, y - 92);
   ctx.lineCap = 'round';
-  ctx.strokeStyle = INKT;
-  ctx.lineWidth = 15;
-  ctx.stroke();
   ctx.strokeStyle = KLEUR.mos;
   ctx.lineWidth = 10;
   ctx.stroke();
@@ -343,7 +342,7 @@ function tekenHuisje(ctx, x, y, s) {
   for (let i = 0; i < 3; i++) {
     const f = (s.t * 0.25 + i / 3) % 1;
     ctx.globalAlpha = 1 - f;
-    ovaal(ctx, x + 46 + Math.sin(f * 5) * 10, y - 218 - f * 70, 8 + f * 13, 7 + f * 10, 'rgba(253,248,236,.8)', 'rgba(56,38,63,.4)', 0, 1.5);
+    ovaal(ctx, x + 46 + Math.sin(f * 5) * 10, y - 218 - f * 70, 8 + f * 13, 7 + f * 10, 'rgba(253,248,236,.8)', null);
   }
   ctx.globalAlpha = 1;
   vorm(ctx, [x - 68, y + 4, x - 57, y - 58, x - 61, y - 120, x, y - 124, x + 61, y - 120, x + 57, y - 58, x + 68, y + 4, x, y + 8], KLEUR.papier, INKT, 3, 1);
@@ -451,10 +450,6 @@ function tekenBallon(ctx, x, y, t) {
   arceer(ctx, 52, cy + 30, 34, 60, 'rgba(56,38,63,.2)', 8);
   ovaal(ctx, -40, cy - 45, 18, 32, 'rgba(253,248,236,.3)', null, 0.5);
   ctx.restore();
-  vormen();
-  ctx.strokeStyle = INKT;
-  ctx.lineWidth = 3.4;
-  ctx.stroke();
   hart(ctx, 0, cy - 8, 17, KLEUR.koraal, INKT);
   vlak(ctx, [-29, -44, 29, -44, 27, 0, -27, 0], '#bd8a58', INKT, 3);
   for (let i = 0; i < 3; i++) lijn(ctx, [-28, -32 + i * 11, 28, -32 + i * 11], INKT, 1.6);
@@ -480,8 +475,8 @@ function tekenHeuvelGrond(ctx, B, cam, s) {
   v.addColorStop(1, winter ? '#b9c7da' : '#4f7a58');
   ctx.fillStyle = v;
   ctx.fill();
-  ctx.strokeStyle = INKT;
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = winter ? '#ffffff' : '#c6db8e';
+  ctx.lineWidth = 7;
   ctx.stroke();
 
   // Zandpaadje
@@ -489,11 +484,6 @@ function tekenHeuvelGrond(ctx, B, cam, s) {
   ctx.strokeStyle = winter ? '#cdd8e6' : '#e3cb97';
   ctx.lineWidth = 15;
   ctx.stroke();
-  ctx.setLineDash([2, 14]);
-  ctx.strokeStyle = 'rgba(56,38,63,.35)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.setLineDash([]);
 
   // Getekende plukjes, steentjes en krulletjes
   for (const p of PLUKJES) {
@@ -615,8 +605,8 @@ function tekenPan(ctx, x, y, t, vol) {
 }
 
 function tekenTafel(ctx, x, y) {
-  lijn(ctx, [x - 34, y + 4, x - 30, y - 34], INKT, 10);
-  lijn(ctx, [x + 34, y + 4, x + 30, y - 34], INKT, 10);
+  lijn(ctx, [x - 34, y + 4, x - 30, y - 34], KLEUR.hout, 9);
+  lijn(ctx, [x + 34, y + 4, x + 30, y - 34], KLEUR.hout, 9);
   vlak(ctx, [x - 58, y - 44, x + 58, y - 44, x + 56, y - 32, x - 56, y - 32], KLEUR.hout, INKT, 2.8);
   vlak(ctx, [x - 40, y - 45, x + 40, y - 45, x + 28, y - 24, x, y - 30, x - 28, y - 24], KLEUR.water, INKT, 2);
 }
@@ -644,7 +634,7 @@ function tekenOnderAchter(ctx, B, cam, s) {
     const soort = r();
     if (x < -100 || x > B + 100) continue;
     ovaal(ctx, x + 4, y - 4, g, g * 0.7, 'rgba(20,8,30,.25)');
-    ovaal(ctx, x, y, g, g * 0.7, 'rgba(137,86,100,.34)', 'rgba(30,14,36,.35)', 0, 2);
+    ovaal(ctx, x, y, g, g * 0.7, 'rgba(150,90,130,.34)', null);
     if (soort < 0.2) {
       gloed(ctx, x, y, 22, i % 2 ? '140,220,225' : '236,150,190', 0.5 + Math.sin(s.t * 2 + i) * 0.4);
       fonkel(ctx, x, y, 6, KLEUR.wit);
@@ -717,7 +707,7 @@ function tekenOnderGrond(ctx, B, cam, s) {
   inkt(ctx, v, INKT, 3.5);
   for (let i = 0; i < 80; i++) {
     const x = (i * 131) % 2600;
-    if (zichtbaar(x, 30)) ovaal(ctx, x, 648 + ((i * 47) % 62), 5 + (i % 4) * 3, 4 + (i % 3) * 2, 'rgba(205,160,135,.45)', 'rgba(40,20,36,.45)', 0, 1.4);
+    if (zichtbaar(x, 30)) ovaal(ctx, x, 648 + ((i * 47) % 62), 5 + (i % 4) * 3, 4 + (i % 3) * 2, 'rgba(215,160,150,.45)', null);
   }
   zetKader((s.t * 6 | 0) % 3);
 
@@ -770,7 +760,7 @@ function tekenOnderGrond(ctx, B, cam, s) {
     ovaal(ctx, x + 30, y + 14, 190, 24, '#b9637a', INKT, 0, 3);
     ovaal(ctx, x + 30, y + 14, 150, 17, null, '#e8c48a', 0, 3);
     gloed(ctx, x - 118, y - 118, 170, '250,200,120', 0.6 + Math.sin(s.t * 5) * 0.05);
-    lijn(ctx, [x - 118, y + 2, x - 118, y - 100], INKT, 9);
+    lijn(ctx, [x - 118, y + 2, x - 118, y - 100], KLEUR.hout, 7);
     vlak(ctx, [x - 146, y - 100, x - 90, y - 100, x - 103, y - 138, x - 133, y - 138], '#ecc065', INKT, 2.6);
     vlak(ctx, [x - 80, y - 78, x - 64, y - 76, x - 64, y + 2, x - 80, y + 2], KLEUR.hout, INKT, 2.4);
     vlak(ctx, [x + 70, y - 48, x + 86, y - 46, x + 86, y + 2, x + 70, y + 2], KLEUR.hout, INKT, 2.4);
@@ -819,7 +809,7 @@ function tekenLuchtAchter(ctx, B, cam, s) {
   for (let i = 0; i < 16; i++) {
     const schuif = cam.x * 0.35 + s.t * 6;
     const x = i * 190 - (schuif % 190) - 190;
-    tekenWolk(ctx, x, 722 + Math.sin((i + Math.floor(schuif / 190)) * 2.1) * 18, 1.35, 'rgba(253,248,236,.6)', false, 0, 'rgba(56,38,63,.25)');
+    tekenWolk(ctx, x, 722 + Math.sin((i + Math.floor(schuif / 190)) * 2.1) * 18, 1.35, 'rgba(253,248,236,.6)', false, 0, null);
   }
 }
 
@@ -923,7 +913,7 @@ function tekenWaterGrond(ctx, B, cam, s) {
   inkt(ctx, '#d5bb8c', INKT, 3.5);
   for (let i = 0; i < 70; i++) {
     const x = (i * 139) % 2400;
-    if (zichtbaar(x, 20)) ovaal(ctx, x, 690 + ((i * 29) % 30), 4 + (i % 3) * 2, 3 + (i % 2) * 2, '#b99a72', 'rgba(56,38,63,.4)', 0, 1.2);
+    if (zichtbaar(x, 20)) ovaal(ctx, x, 690 + ((i * 29) % 30), 4 + (i % 3) * 2, 3 + (i % 2) * 2, '#b99a72', null);
   }
   zetKader((s.t * 6 | 0) % 3);
   for (const [x, h, kl] of [[180, 130, '#6f9a63'], [620, 190, '#4f8a78'], [1050, 110, '#8aa65f'], [1500, 170, '#6f9a63'], [1920, 120, '#4f8a78'], [2330, 200, '#8aa65f']]) {

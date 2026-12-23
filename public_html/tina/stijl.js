@@ -1,9 +1,11 @@
 'use strict';
-// De tekenstijl: gekleurd papier, inktlijnen die een beetje trillen (alsof elk
-// plaatje opnieuw getekend wordt) en papierkorrel over alles heen.
+// De tekenstijl: zachte kleurvlakken die in elkaar overlopen, zonder zwarte
+// lijnen eromheen. De randen trillen een beetje (alsof elk plaatje opnieuw
+// geknipt wordt) en er ligt een fijne korrel over alles heen.
 
 const TAU = Math.PI * 2;
-const INKT = '#38263f';
+const INKT = '#4b3358';   // zachte pruimkleur voor oogjes en mondjes, geen zwart
+const ZOOM = 'rgba(150,112,190,.34)';   // lila schaduwrandje om heel lichte vlakken
 const HAND = "'Shantell Sans', 'Comic Sans MS', ui-rounded, cursive";
 
 const KLEUR = {
@@ -63,8 +65,29 @@ function vormZaad(a, b, kleur) {
   return h;
 }
 
-function inkt(ctx, vul, rand, dikte) {
-  if (vul) { ctx.fillStyle = vul; ctx.fill(); }
+const isHex = (k) => typeof k === 'string' && k.length === 7 && k[0] === '#';
+
+// Licht van linksboven: een vlak loopt zacht van warm licht naar iets paars.
+function verf(ctx, kleur, x0, y0, x1, y1) {
+  if (!isHex(kleur) || (x1 - x0 < 26 && y1 - y0 < 26)) return kleur;
+  const g = ctx.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.4, y1);
+  g.addColorStop(0, mengKleur(kleur, '#fff1d6', 0.26));
+  g.addColorStop(0.55, kleur);
+  g.addColorStop(1, mengKleur(kleur, '#8a3f9a', 0.19));
+  return g;
+}
+
+function inkt(ctx, vul, rand, dikte, vak) {
+  if (vul) {
+    ctx.fillStyle = vak ? verf(ctx, vul, vak[0], vak[1], vak[2], vak[3]) : vul;
+    ctx.fill();
+    // Geen donkere lijnen om vlakken. Alleen wit krijgt een lila zoompje.
+    if (rand === INKT) {
+      if ((vul !== KLEUR.wit && vul !== KLEUR.sneeuw) || !vak || vak[2] - vak[0] < 13) return;
+      rand = ZOOM;
+      dikte = 2.2;
+    }
+  }
   if (rand) {
     ctx.strokeStyle = rand;
     ctx.lineWidth = dikte;
@@ -72,6 +95,16 @@ function inkt(ctx, vul, rand, dikte) {
     ctx.lineCap = 'round';
     ctx.stroke();
   }
+}
+
+// De rechthoek om een rij punten [x, y, x, y, ...].
+function omtrek(p) {
+  let x0 = p[0], y0 = p[1], x1 = p[0], y1 = p[1];
+  for (let i = 2; i < p.length; i += 2) {
+    if (p[i] < x0) x0 = p[i]; else if (p[i] > x1) x1 = p[i];
+    if (p[i + 1] < y0) y0 = p[i + 1]; else if (p[i + 1] > y1) y1 = p[i + 1];
+  }
+  return [x0, y0, x1, y1];
 }
 
 // Vloeiende gesloten vorm door punten [x, y, x, y, ...].
@@ -89,7 +122,7 @@ function ovaal(ctx, x, y, rx, ry, vul, rand, hoek = 0, dikte = 2.4) {
   if (rx <= 0 || ry <= 0) return;
   const r = (rx + ry) / 2;
   const n = r < 6 ? 7 : r < 20 ? 11 : r < 55 ? 16 : 26;
-  const amp = Math.min(2, 0.2 + r * 0.032);
+  const amp = Math.min(1.5, 0.15 + r * 0.024);
   const z = vormZaad(rx, ry, vul);
   const ruim = 2 / (1 + Math.cos(Math.PI / n));
   const c = Math.cos(hoek);
@@ -103,14 +136,17 @@ function ovaal(ctx, x, y, rx, ry, vul, rand, hoek = 0, dikte = 2.4) {
     p.push(x + px * c - py * s, y + px * s + py * c);
   }
   padRond(ctx, p);
-  inkt(ctx, vul, rand, dikte);
+  const half = Math.max(rx, ry);
+  const hy = hoek ? half : ry;
+  const hx = hoek ? half : rx;
+  inkt(ctx, vul, rand, dikte, [x - hx, y - hy, x + hx, y + hy]);
 }
 
 // Vrije vorm met ronde hoeken, met een beetje trilling op elk punt.
 function vorm(ctx, punten, vul, rand, dikte = 2.4, amp = 1.1) {
   const z = vormZaad(punten.length, punten[2] - punten[0], vul);
   padRond(ctx, punten.map((v, i) => v + ruisje(z, i) * amp));
-  inkt(ctx, vul, rand, dikte);
+  inkt(ctx, vul, rand, dikte, omtrek(punten));
 }
 
 // Vorm met scherpe hoeken en zijden die niet helemaal recht zijn.
@@ -127,10 +163,14 @@ function vlak(ctx, punten, vul, rand, dikte = 2.4) {
     ctx.quadraticCurveTo(mx, my, px(i + 2), py(i + 2));
   }
   ctx.closePath();
-  inkt(ctx, vul, rand, dikte);
+  inkt(ctx, vul, rand, dikte, omtrek(punten));
 }
 
 function lijn(ctx, punten, kleur, dikte) {
+  if (kleur === INKT) {
+    if (dikte >= 6) return;                 // dat was een donkere rand onder een gekleurde lijn
+    kleur = 'rgba(75,51,88,.66)';
+  }
   const z = vormZaad(punten.length, dikte, kleur);
   ctx.beginPath();
   ctx.moveTo(punten[0], punten[1]);
@@ -146,21 +186,9 @@ function lijn(ctx, punten, kleur, dikte) {
   ctx.stroke();
 }
 
-// Potloodstreepjes voor schaduw, binnen een ovaal.
-function arceer(ctx, x, y, rx, ry, kleur = 'rgba(56,38,63,.22)', stap = 6) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
-  ctx.clip();
-  ctx.beginPath();
-  for (let d = -rx - ry; d < rx + ry; d += stap) {
-    ctx.moveTo(x + d, y + ry);
-    ctx.lineTo(x + d + ry * 1.2, y - ry);
-  }
-  ctx.strokeStyle = kleur;
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  ctx.restore();
+// Een zachte schaduwvlek.
+function arceer(ctx, x, y, rx, ry) {
+  gloed(ctx, x, y, Math.max(rx, ry) * 1.15, '110,55,135', 0.2);
 }
 
 // Zachte lichtgloed. Elke kleur wordt één keer voorgetekend en daarna hergebruikt.
@@ -223,7 +251,7 @@ function tekst(ctx, woorden, x, y, maat, kleur = KLEUR.wit, rand = INKT) {
   ctx.lineJoin = 'round';
   if (rand) {
     ctx.lineWidth = maat * 0.18;
-    ctx.strokeStyle = rand;
+    ctx.strokeStyle = rand === INKT ? '#8d5aa8' : rand;
     ctx.strokeText(woorden, x, y);
   }
   ctx.fillStyle = kleur;
@@ -239,22 +267,12 @@ function maakKorrel() {
   const beeld = g.createImageData(256, 256);
   const r = zaad(99);
   for (let i = 0; i < beeld.data.length; i += 4) {
-    const v = 255 - r() * r() * 58;
+    const v = 255 - r() * r() * 36;
     beeld.data[i] = v;
     beeld.data[i + 1] = v - 3;
     beeld.data[i + 2] = v - 9;
     beeld.data[i + 3] = 255;
   }
   g.putImageData(beeld, 0, 0);
-  g.lineWidth = 1;
-  for (let i = 0; i < 240; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    g.strokeStyle = `rgba(120,88,62,${0.06 + r() * 0.14})`;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + r() * 8 - 4, y + r() * 8 - 4, x + r() * 14 - 7, y + r() * 14 - 7);
-    g.stroke();
-  }
   return c.toDataURL();
 }

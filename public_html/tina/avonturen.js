@@ -1,5 +1,5 @@
 'use strict';
-// De zes avonturen. Elk avontuur vertelt de spelmotor:
+// De avonturen (de modeshow staat in modeshow.js). Elk avontuur vertelt de spelmotor:
 //   begin     wat er klaargezet en gezegd wordt
 //   opdracht  welke zin zegt wat de bedoeling is
 //   volgende  waar de wijspijl heen wijst { wereld, x, y, toets, bereik }
@@ -16,7 +16,8 @@ const opHeuvel = (x, hoog = 210, extra = {}) => ({ wereld: 'heuvel', x, y: vloer
 
 // Iets kleins oprapen: een hapgeluid en samen tellen. Praat er al iemand, dan
 // verschijnt alleen het cijfer, zodat de uitleg niet wegvalt.
-function raap(x, y, n) {
+function raap(x, y, n, teken) {
+  if (teken) toonTel(n, teken);
   Geluid.fx.hap();
   spat(x, y, 16, 'fonkel', 190);
   deeltje('getal', x, y - 40, { vx: 0, vy: -70, leven: 1.3, woord: String(n) });
@@ -95,6 +96,7 @@ AVONTUREN.feest = {
     if (ding === 'kroon') s.kroon = true;
     if (ding === 'doos') { s.melodie = true; speelMuziek(); }
     zegNu(`feest.${ding}_ja`);
+    leerLetter(ding);
     zeg(this.opdracht());
   },
 
@@ -245,6 +247,7 @@ AVONTUREN.taart = {
       straks(1.6, () => haal((c, x, y) => tekenHoning(c, x, y, 1.6), PLEK.bijen - 24, vloerOp(PLEK.bijen) - 110, () => {
         a.honing = true;
         zegNu(this.opdracht());
+        leerLetter('honing');
       }));
       return true;
     }
@@ -253,6 +256,7 @@ AVONTUREN.taart = {
       haal((c, x, y) => tekenRoom(c, x, y, 1.6), PLEK.room.x, PLEK.room.y - 20, () => {
         a.room = true;
         zegNu('taart.room_ja');
+        leerLetter('room');
         this.klaarMet();
       });
       return true;
@@ -268,6 +272,7 @@ AVONTUREN.taart = {
         straks(1, () => haal((c, x, y) => tekenTaart(c, x, y, 1.1, s.t), PLEK.pan, py, () => {
           a.taart = true;
           zegNu('taart.klaar');
+          leerLetter('taart');
         }));
       }
       return true;
@@ -283,7 +288,8 @@ AVONTUREN.taart = {
         if (!a.struik[i] || !dichtbij(x, aardbeiHoogte(x), 72)) return;
         a.struik[i] = false;
         a.n++;
-        raap(x, aardbeiHoogte(x), a.n);
+        raap(x, aardbeiHoogte(x), a.n, (g) => tekenAardbei(g, 0, 0, 1.8));
+        if (a.n === 1) leerLetter('aardbei');
         if (a.n === 3) { zeg('taart.aardbei_ja'); zeg(this.opdracht()); }
       });
       if (this.alles() && !a.inPan && !s.vliegend.length && t.opGrond && bij(PLEK.pan, 130)) {
@@ -408,6 +414,7 @@ AVONTUREN.regenboog = {
     haal((c, px, py) => tekenDruppel(c, px, py, 1.7, REGENBOOG[i]), x, y, () => {
       a.kleuren[i] = true;
       zegNu(`kleur.${KLEURNAMEN[i]}`);
+      toonKleur(REGENBOOG[i], KLEURNAMEN[i]);
       if (this.alles()) { s.glijbaan = true; a.compleet = s.t; }
       zeg(this.opdracht());
     });
@@ -606,7 +613,8 @@ AVONTUREN.water = {
         spat(p.x, p.y, 14, 'bubbel', 160, { g: -80 });
         deeltje('getal', p.x, p.y - 40, { vx: 0, vy: -70, leven: 1.3, woord: String(a.n) });
         telMee(a.n);
-        if (a.n === 1) zeg('water.ja');
+        toonTel(a.n, (g) => tekenVisje(g, 2, 0, 0, 1, 1.4));
+        if (a.n === 1) { zeg('water.ja'); leerLetter('vis'); }
         if (a.n === 5) zeg('water.alle');
       });
     } else if (s.wereld === 'heuvel' && a.n >= 5) {
@@ -614,6 +622,7 @@ AVONTUREN.water = {
         a.thuis = 0;
         s.volgers.forEach((v, i) => { v.naar = { x: PLEK.kikker - 70 + i * 36, y: vloerOp(PLEK.kikker) + 34 }; });
         zegNu('water.einde');
+        leerLetter('kikker');
         einde();
       }
       const was = a.thuis;
@@ -740,6 +749,7 @@ AVONTUREN.sneeuw = {
         haal((c, x, y) => tekenSjaal(c, x, y, 1.5), PLEK.egel, vloerOp(PLEK.egel) - 40, () => {
           a.sjaal = true;
           zegNu(this.opdracht());
+          leerLetter('sjaal');
         });
       });
       return true;
@@ -752,6 +762,7 @@ AVONTUREN.sneeuw = {
         haal((c, x, y) => tekenMuts(c, x, y, 1.6), PLEK.uilZit.x, PLEK.uilZit.y - 80, () => {
           a.muts = true;
           zegNu(this.opdracht());
+          leerLetter('muts');
         });
       });
       return true;
@@ -778,6 +789,7 @@ AVONTUREN.sneeuw = {
         haal((c, x, y) => tekenWortel(c, x, y, 1.8), NEUS.x, neusY(), () => {
           a.neus = true;
           zegNu(this.opdracht());
+          leerLetter('wortel');
         });
       }
       return;
@@ -908,7 +920,7 @@ AVONTUREN.slaap = {
   startDag: 2,
 
   icoon(c) {
-    vorm(c, [6, 18, 110, 6, 214, 18, 210, 132, 110, 138, 10, 132], '#3a356a', INKT, 3);
+    vorm(c, [6, 18, 110, 6, 214, 18, 210, 132, 110, 138, 10, 132], '#3a356a', null);
     for (const [x, y] of [[36, 36], [70, 22], [186, 40], [164, 108], [30, 100]]) fonkel(c, x, y, 8, KLEUR.boter);
     tekenMaan(c, 126, 82, 34, 0.5, true, false);
     tekenVuurvlieg(c, 182, 80, 0.3, 1.2);
@@ -963,6 +975,7 @@ AVONTUREN.slaap = {
     Geluid.fx.wieg();
     spat(p.x, p.y + 40, 10, 'hart', 90, { g: -30, leven: 1.6 });
     zegNu(`slaap.${wie}_dag`);
+    leerLetter(wie);
     zeg(this.opdracht());
   },
 
@@ -1013,7 +1026,8 @@ AVONTUREN.slaap = {
       a.weg[i] = true;
       a.n++;
       s.volgers.push({ soort: 'vlieg', x: p.x, y: p.y });
-      raap(p.x, p.y, a.n);
+      raap(p.x, p.y, a.n, (g) => tekenVuurvlieg(g, 0, 0, 0.3, 1.7));
+      if (a.n === 1) leerLetter('vuurvlieg');
       if (a.n === 5) zeg(this.opdracht());
     });
     tip('bed', a.n >= 5 && !this.wakker() && bij(PLEK.huis, 170), 'slaap.bed');
