@@ -62,7 +62,6 @@ AVONTUREN.feest = {
   begin() {
     s.a = { doos: false, schoen: false, kroon: false };
     s.schoenen = false;
-    s.melodie = false;
     s.vriend.maan = 'slaapt';
     s.maanKroon = true;
     zeg('feest.start');
@@ -94,7 +93,7 @@ AVONTUREN.feest = {
     a[ding] = true;
     if (ding === 'schoen') s.schoenen = true;
     if (ding === 'kroon') s.kroon = true;
-    if (ding === 'doos') { s.melodie = true; speelMuziek(); }
+    if (ding === 'doos') Geluid.fx.speeldoos();
     zegNu(`feest.${ding}_ja`);
     leerLetter(ding);
     zeg(this.opdracht());

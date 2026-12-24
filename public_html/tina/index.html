@@ -145,7 +145,7 @@
   h2 { font-size: min(2.6rem, 9vw); color: var(--boter); text-shadow: .05em .05em 0 #c4567a, .1em .1em 0 #453d73; }
   .onder-titel { font-size: 1.15rem; text-wrap: balance; }
   .knop.groot, #start .knop { color: var(--inkt); }
-  #stemmen, #trailer { font-size: .85rem; }
+  #stemmen, #trailer, #afsluiten { font-size: .85rem; }
   .uitleg { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1em; font-size: .9rem; }
   .uitleg span { display: flex; align-items: center; gap: 6px; }
   kbd {
@@ -320,6 +320,25 @@
   .menu-knop.gekozen { background: var(--boter); box-shadow: 0 0 0 4px #ee86b0; transform: scale(1.03); }
   #menu-hulp { width: 16rem; max-width: 100%; height: auto; }
 
+  /* Afgesloten, voor als het venster zichzelf niet mag sluiten */
+  #weg {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2vmin;
+    padding: 16px;
+    background: linear-gradient(#0e0a1c, #2b2150);
+    color: var(--wit);
+    text-align: center;
+  }
+  #weg-plaatje { width: min(66vmin, 88vw); height: auto; aspect-ratio: 52 / 33; }
+  #weg p { font-size: 1.3rem; text-wrap: balance; }
+  #weg-hulp { max-width: 24rem; font-size: 1rem; color: #ddd0f2; }
+
   /* Knoppen op een aanraakscherm */
   #aanraak { display: none; }
   @media (pointer: coarse) {
@@ -371,6 +390,10 @@
     #aanraak [data-toets="spatie"] { width: 74px; height: 74px; right: calc(84px + env(safe-area-inset-right)); font-size: 38px; }
     #boek { gap: 14px; }
     #boek .uitleg { display: none; }
+    .menu-vak { gap: .35rem; padding: .5rem 1.2rem .7rem; }
+    .menu-vak h2 { font-size: 1.6rem; }
+    #menu-knoppen { gap: .25rem; }
+    .menu-knop { font-size: 1.02rem; }
   }
 
   /* Inspreken op een liggende telefoon: kaart links, zinnen rechts */
@@ -407,10 +430,10 @@
   <button id="menuknop" type="button" aria-label="Menu" title="Menu (Esc)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
-  <button id="liedje" type="button" aria-label="Liedje uit" title="Liedje aan of uit" aria-pressed="false">
+  <button id="liedje" type="button" aria-label="Natuurgeluiden uit" title="Natuurgeluiden aan of uit" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 17V6l10-2v11"/>
-      <circle cx="6.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>
+      <path d="M6 18C5 9 11 4 20 4c0 10-6 15-14 14z"/>
+      <path d="M4 20l9-9"/>
       <path class="streep" d="M3 3l18 18"/>
     </svg>
   </button>
@@ -448,6 +471,13 @@
   </div>
 </div>
 
+<section id="weg" hidden>
+  <canvas id="weg-plaatje" width="520" height="330" aria-hidden="true"></canvas>
+  <h2>Welterusten!</h2>
+  <p>Tot de volgende keer.</p>
+  <p id="weg-hulp" hidden>Dit venster sluit niet vanzelf, dus sluit het zelf. Toch nog spelen? Druk op een knop.</p>
+</section>
+
 <section id="start">
   <canvas id="held" width="440" height="440" aria-hidden="true"></canvas>
   <div class="tekstblok">
@@ -473,6 +503,7 @@
     <p class="uitleg">
       <button id="trailer" class="knop" type="button">🎬 Trailer</button>
       <button id="stemmen" class="knop" type="button">🎤 Stemmen inspreken</button>
+      <button id="afsluiten" class="knop" type="button">🚪 Afsluiten</button>
     </p>
   </div>
 </section>

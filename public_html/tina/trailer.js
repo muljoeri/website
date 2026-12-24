@@ -50,7 +50,7 @@ const Trailer = (() => {
 
   const SCENES = [
     { // Nacht boven het bos
-      duur: 5, muziek: 'film1', zin: 'trailer.bos', wachtOpStem: true,
+      duur: 5, muziek: 'nacht', zin: 'trailer.bos', wachtOpStem: true,
       decor() { decor('feest', 'heuvel'); s.dag = 3; },
       camera(f) { kijk(1880, meng(40, 330, glad(0, 1, f)), meng(0.92, 1.1, f)); },
       elke(dt) {
@@ -61,7 +61,7 @@ const Trailer = (() => {
       },
     },
     { // De zon komt op boven de heuvel
-      duur: 5, muziek: 'film2', zin: 'trailer.heuvel', wachtOpStem: true,
+      duur: 5, muziek: 'heuvel', zin: 'trailer.heuvel', wachtOpStem: true,
       decor() { decor('taart', 'heuvel'); s.dag = 2.2; },
       camera(f) {
         const g = glad(0, 1, f);
@@ -71,7 +71,7 @@ const Trailer = (() => {
       elke(dt) { weerStap(dt); },
     },
     { // Tina rent het beeld in en draait twee pirouettes
-      duur: 5, muziek: 'film2', zin: 'trailer.tina', wachtOpStem: true,
+      duur: 5, muziek: 'heuvel', zin: 'trailer.tina', wachtOpStem: true,
       decor() { decor('feest', 'heuvel'); s.dag = 0.3; },
       camera(f) {
         const g = glad(0.15, 1, f);
@@ -95,7 +95,7 @@ const Trailer = (() => {
       },
     },
     { // Balthazar in de schijnwerper, telkens iets anders aan
-      duur: 4.6, muziek: 'film2', zin: 'trailer.balt', wachtOpStem: true, schijnwerper: 1776,
+      duur: 4.6, muziek: 'mode', zin: 'trailer.balt', wachtOpStem: true, schijnwerper: 1776,
       decor() { decor('mode', 'heuvel'); s.dag = 2.8; },
       camera(f) { kijk(1776, vloer(1776) - 92, meng(2.4, 1.95, glad(0, 1, f))); },
       momenten: [0, 1, 2, 3, 4, 5].map((i) => [0.15 + i * 0.75, () => { Geluid.fx.noot(i); fonkels(1776, vloer(1776) - 80, 16, 260); }]),
@@ -110,7 +110,7 @@ const Trailer = (() => {
       },
     },
     { // Onder de grond
-      duur: 2.2, muziek: 'film3', zin: 'trailer.reis', kop: 'Onder de grond!', flits: true,
+      duur: 2.2, muziek: 'onder', zin: 'trailer.reis', kop: 'Onder de grond!', flits: true,
       decor() { decor('feest', 'onder'); },
       camera(f) { kijk(meng(1720, 1360, f), 480, meng(1.22, 1.4, f)); },
       plek: () => meng(1790, 1390, st / SCENES[nr].duur),
@@ -122,7 +122,7 @@ const Trailer = (() => {
       },
     },
     { // Hoog in de lucht, met de walvis
-      duur: 2.2, kop: 'Hoog in de lucht!', flits: true,
+      duur: 2.2, muziek: 'lucht', kop: 'Hoog in de lucht!', flits: true,
       decor() { decor('feest', 'lucht'); s.t = 15; s.dag = 0.5; },
       camera(f) { kijk(meng(1340, 1560, f), 400, meng(1.18, 1.02, f)); },
       teken() {
@@ -134,7 +134,7 @@ const Trailer = (() => {
       },
     },
     { // Diep onder water
-      duur: 2.4, kop: 'En diep onder water!', flits: true, wachtOpStem: true,
+      duur: 2.4, muziek: 'water', kop: 'En diep onder water!', flits: true, wachtOpStem: true,
       decor() { decor('water', 'water'); s.t = 36; },
       camera(f) { kijk(meng(1130, 1360, f), 470, meng(1.14, 1.26, f)); },
       elke(dt) {
@@ -148,7 +148,7 @@ const Trailer = (() => {
       },
     },
     { // Sneeuw, noorderlicht en een dansend sneeuwkonijn
-      duur: 2.8, flits: true,
+      duur: 2.8, muziek: 'sneeuw', flits: true,
       decor() { decor('sneeuw', 'heuvel'); s.sneeuw = true; s.dag = 3; s.noorderlicht = 1; },
       camera(f) { kijk(meng(720, 860, f), vloer(800) - 120, meng(1.65, 1.3, f)); },
       momenten: [[1.4, () => Geluid.fx.aanloop()]],
@@ -163,7 +163,7 @@ const Trailer = (() => {
       },
     },
     { // Iedereen op de heuvel, vuurwerk en de titel
-      duur: 7.4, muziek: 'film3', zin: 'trailer.titel', titel: true, flits: true, wachtOpStem: true,
+      duur: 7.4, muziek: 'feest', zin: 'trailer.titel', titel: true, flits: true, wachtOpStem: true,
       decor() {
         decor('feest', 'heuvel');
         s.dag = 3;
@@ -228,7 +228,7 @@ const Trailer = (() => {
     document.body.classList.remove('speelt');
     for (const id of ['start', 'boek', 'knoppen']) $(id).hidden = true;
     s = nieuweToestand('feest');
-    Geluid.muziek('film1', true);
+    Geluid.muziek('nacht', true);
     Geluid.start();
   }
 
@@ -236,7 +236,7 @@ const Trailer = (() => {
     fase = null;
     ingedrukt.clear();
     Geluid.stil();
-    Geluid.muziek('heuvel', true);
+    Geluid.muziek('heuvel');
     s = nieuweToestand('feest');
     Camera.spring();
     const door = klaar;
