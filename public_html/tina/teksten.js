@@ -30,8 +30,10 @@ const GROEPEN = [
     ['trailer.bos', 'verteller', 'Diep in het grote bos…'],
     ['trailer.heuvel', 'verteller', '…staat een hele hoge heuvel.'],
     ['trailer.tina', 'verteller', 'Daar woont Tina Ballarina!'],
-    ['trailer.balt', 'verteller', 'En Balthazar Frederiks, met heel veel stijl!'],
-    ['trailer.reis', 'verteller', 'Onder de grond, hoog in de lucht, en diep onder water!'],
+    ['trailer.balt', 'balt', 'En ik ben Balthazar Frederiks, met heel veel stijl!'],
+    ['trailer.onder', 'verteller', 'Onder de grond!'],
+    ['trailer.lucht', 'verteller', 'Hoog in de lucht!'],
+    ['trailer.water', 'verteller', 'En diep onder water!'],
     ['trailer.titel', 'verteller', 'Tina Ballarina. Een magisch avontuur!'],
   ] },
   { id: 'alg', titel: 'In alle avonturen', regels: [

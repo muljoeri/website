@@ -1,8 +1,9 @@
 'use strict';
-// De achtergrond is geen muziek maar vrolijke, een beetje digitale
+// De achtergrond in het spel is geen muziek maar vrolijke, een beetje digitale
 // natuurgeluiden: vogeltjes op de heuvel, druppels in de grot, wind en twinkels
 // in de lucht. Niets komt op een vaste maat of vormt een wijsje. Alles wordt ter
 // plekke gemaakt met WebAudio; maakBand() werkt ook in een OfflineAudioContext.
+// Onderaan staat het deuntje van de trailer.
 
 // bed: het doorlopende geluid [filter, laagste Hz, hoogste Hz, sterkte, scherpte]
 // geluiden: [naam, gemiddeld om de hoeveel seconden]; de eerste twee hoor je
@@ -334,6 +335,148 @@ function maakBand(ac, uit) {
         if (n === 0 && i < 2) GELUIDEN[geluid](t + 0.15 + i * 0.6);
         else if (n > 4 && Math.random() < TEL / om) GELUIDEN[geluid](t + tussenin(0, TEL));
       });
+    },
+  };
+}
+
+// ───────────────────────── Het trailerdeuntje ─────────────────────────
+// Alleen in de trailer zit een echt wijsje: een huppelend speelgoedliedje in C,
+// dat doorloopt en per beeld voller wordt, met een slotje bij de titel.
+// Per maat acht noten (MIDI): 0 is rust, -1 houdt de vorige noot aan.
+
+const DEUN_WIJS = [
+  [76, 79, 84, -1, 83, 79, 81, -1], [76, -1, 72, 76, 81, -1, 79, -1],
+  [77, 81, 84, -1, 81, 77, 81, -1], [79, -1, 74, 79, 83, -1, 86, -1],
+  [88, -1, 86, 84, 79, -1, 84, -1], [84, -1, 83, 81, 76, -1, 81, -1],
+  [81, 79, 77, 81, 84, -1, 86, -1], [83, -1, 79, 83, 86, -1, -1, 0],
+];
+const DEUN_C = [48, 52, 55], DEUN_AM = [45, 48, 52], DEUN_F = [41, 45, 48], DEUN_G = [43, 47, 50];
+const DEUN_AKKOORD = [DEUN_C, DEUN_AM, DEUN_F, DEUN_G];
+const DEUN_SLOT = [
+  [72, 76, 79, 84, -1, -1, -1, -1], [88, -1, 86, 84, 86, -1, 88, -1],
+  [89, -1, 88, 86, 83, -1, 86, -1], [84, -1, -1, -1, -1, -1, -1, -1],
+];
+const DEUN_SLOT_AKKOORD = [DEUN_C, DEUN_C, DEUN_F, DEUN_C];
+const DEUN_TEL = 60 / 126 / 2;   // een achtste bij 126 tellen per minuut
+
+function maakDeuntje(ac, uit) {
+  const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const ruisBuffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  {
+    const d = ruisBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  function omhulsel(t, duur, volume, aanzet, hou) {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(volume, t + aanzet);
+    g.gain.linearRampToValueAtTime(volume * hou, t + Math.max(aanzet + 0.01, duur * 0.6));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duur);
+    g.connect(uit);
+    return g;
+  }
+
+  function toon(t, noot, duur, volume, soort = 'square', { aanzet = 0.008, hou = 0.7, dof = 3200, naar } = {}) {
+    const o = ac.createOscillator();
+    o.type = soort;
+    o.frequency.setValueAtTime(typeof noot === 'number' ? hz(noot) : noot.hz, t);
+    if (naar) o.frequency.exponentialRampToValueAtTime(naar, t + duur);
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = dof;
+    o.connect(f);
+    f.connect(omhulsel(t, duur, volume, aanzet, hou));
+    o.start(t);
+    o.stop(t + duur + 0.02);
+  }
+
+  function ruis(t, duur, hoogte, soort, volume) {
+    const bron = ac.createBufferSource();
+    bron.buffer = ruisBuffer;
+    const f = ac.createBiquadFilter();
+    f.type = soort;
+    f.frequency.value = hoogte;
+    bron.connect(f);
+    f.connect(omhulsel(t, duur, volume, 0.002, 0.4));
+    bron.start(t, Math.random() * 0.5);
+    bron.stop(t + duur + 0.02);
+  }
+
+  // Een speeldoosbelletje.
+  const bel = (t, noot, volume) => {
+    toon(t, noot, 0.9, volume, 'sine', { aanzet: 0.004, hou: 0.25, dof: 9000 });
+    toon(t, noot + 12, 0.45, volume * 0.3, 'sine', { aanzet: 0.004, hou: 0.2, dof: 9000 });
+  };
+  const bas = (t, noot, tellen) => toon(t, noot, DEUN_TEL * tellen * 0.95, 0.3, 'triangle', { dof: 900 });
+  const trom = (t) => toon(t, { hz: 150 }, 0.16, 0.45, 'sine', { naar: 45, aanzet: 0.003, hou: 0.6 });
+  const klap = (t) => ruis(t, 0.1, 1700, 'bandpass', 0.22);
+  const tik = (t, volume = 0.07) => ruis(t, 0.035, 7500, 'highpass', volume);
+  const zacht = (t, akkoord) => {
+    for (const n of akkoord) toon(t, n + 12, DEUN_TEL * 8, 0.045, 'triangle', { aanzet: 0.25, hou: 0.8, dof: 1800 });
+  };
+
+  // Hoe lang klinkt de noot op plek i? Tel de streepjes erna mee.
+  const lengte = (maat, i) => {
+    let n = 1;
+    while (maat[i + n] === -1) n++;
+    return n * DEUN_TEL;
+  };
+
+  return {
+    tel: DEUN_TEL,
+
+    // deel: welk beeld (droom, op, thema, mode, reis, slot); n: de hoeveelste achtste.
+    speel(deel, n, t) {
+      const slot = deel === 'slot';
+      if (slot && n >= DEUN_SLOT.length * 8) return;
+      const m = Math.floor(n / 8), i = n % 8;
+      const maat = slot ? DEUN_SLOT[m] : DEUN_WIJS[m % DEUN_WIJS.length];
+      const akkoord = slot ? DEUN_SLOT_AKKOORD[m] : DEUN_AKKOORD[m % DEUN_AKKOORD.length];
+      const noot = maat[i];
+      const duur = noot > 0 ? lengte(maat, i) : 0;
+
+      if (slot) {
+        if (noot > 0) {
+          toon(t, noot, m === 3 ? 2.6 : duur * 0.95, 0.13, 'square');
+          bel(t, noot + (m === 3 ? 12 : 0), 0.12);
+        }
+        if (i === 0) {
+          zacht(t, akkoord);
+          bas(t, akkoord[0], m === 3 ? 8 : 4);
+          trom(t);
+          klap(t);
+        }
+        if (m === 3) { if (i < 6) bel(t, [72, 76, 79, 84, 88, 91][i] + 12, 0.07); return; }
+        if (i === 4) { bas(t, akkoord[2], 4); trom(t); }
+        if (m > 0 && i % 2 === 1) tik(t);
+        return;
+      }
+
+      if (i === 0 && (deel === 'droom' || deel === 'op')) zacht(t, akkoord);
+      if (noot > 0) {
+        if (deel === 'droom') bel(t, noot, 0.13);
+        else if (deel === 'op') { bel(t, noot, 0.12); toon(t, noot - 12, duur * 0.95, 0.11, 'triangle'); }
+        else if (deel === 'mode') toon(t, noot - 12, duur * 0.7, 0.14, 'sawtooth', { dof: 2200 });
+        else toon(t, noot, duur * 0.9, 0.11, 'square');
+        if (deel === 'reis') bel(t, noot + 12, 0.05);
+      }
+      if (deel === 'op' && i === 0) bas(t, akkoord[0], 8);
+      if (deel === 'thema' || deel === 'reis') {
+        if (i === 0) { bas(t, akkoord[0], 3); trom(t); }
+        if (i === 4) { bas(t, akkoord[2], 3); trom(t); }
+        if (i === 2 || i === 6) klap(t);
+        if (i % 2 === 1) {
+          tik(t);
+          for (const k of akkoord) toon(t, k + 12, 0.11, 0.035, 'triangle', { hou: 0.4 });
+        }
+        if (deel === 'reis') toon(t, akkoord[i % 3] + 24, DEUN_TEL * 0.8, 0.035, 'square', { hou: 0.5 });
+      }
+      if (deel === 'mode') {
+        if (i % 2 === 0) bas(t, [akkoord[0], akkoord[1], akkoord[2], akkoord[2] + 2][i / 2], 1.8);
+        if (i === 2 || i === 6) klap(t);
+        tik(t, i % 2 ? 0.05 : 0.025);
+      }
     },
   };
 }

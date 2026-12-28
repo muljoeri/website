@@ -242,7 +242,7 @@ function tekenMoment(c, m, plaatDoek, vriendDoek) {
   [[cx - zij, 1, 'tina'], [cx + zij, -1, 'balt']].forEach(([x, richting, wie], i) => {
     const doek = vriendDoek[i];
     Pixel.plaatje(doek, 160, 200, 0.7, (k) => {
-      const draai = m.fase === 'goed' && m.ft % 2.4 < 0.95 ? (m.ft % 2.4) / 0.95 : null;
+      const draai = m.fase === 'goed' && m.ft % 2.4 < 1.15 ? (m.ft % 2.4) / 1.15 : null;
       const opties = { t: m.t + i * 2, richting, draai };
       if (wie === 'tina') tekenTina(k, 80, 186, { ...opties, schoenen: true });
       else tekenBalthazar(k, 80, 186, { ...opties, stijl: Vos.stijl });

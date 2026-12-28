@@ -28,11 +28,12 @@ from pathlib import Path
 SPEL = Path(__file__).resolve().parents[2] / 'public_html' / 'tina'
 UIT = SPEL / 'stemmen-ai.js'
 STEM = 'nl-NL-Chirp3-HD-Leda'
+EIGEN_STEM = {'balt': 'nl-NL-Chirp3-HD-Puck'}   # wie niet als Leda praat
 VERSIE = 1   # ophogen om alles opnieuw te maken
 
-# Eén stem voor iedereen: (halve tonen hoger of lager, spreeksnelheid).
+# Per spreker: (halve tonen hoger of lager, spreeksnelheid).
 SPREKERS = {
-    'tina': (0, 0.95), 'verteller': (0, 0.92), 'balt': (-3, 0.95), 'egel': (2, 0.95),
+    'tina': (0, 0.95), 'verteller': (0, 0.92), 'balt': (0, 0.95), 'egel': (2, 0.95),
     'kikker': (-2.5, 0.95), 'mol': (-4, 0.92), 'maan': (-5, 0.85), 'uil': (-3.5, 0.85),
     'bijen': (5, 1.05),
 }
@@ -78,7 +79,7 @@ def opdracht(zin_id, zin):
         }
     vraag = {
         'input': invoer,
-        'voice': {'languageCode': 'nl-NL', 'name': STEM},
+        'voice': {'languageCode': 'nl-NL', 'name': EIGEN_STEM.get(zin['wie'], STEM)},
         'audioConfig': {'audioEncoding': 'LINEAR16', 'speakingRate': snelheid},
     }
     kenmerk = hashlib.sha1(json.dumps([VERSIE, vraag, tonen], sort_keys=True).encode()).hexdigest()[:10]
