@@ -17,7 +17,7 @@ const SPREKERS = {
 
 const GROEPEN = [
   { id: 'boek', titel: 'Het sprookjesboek', regels: [
-    ['boek.hallo', 'tina', 'Hoi! Ik ben Tina Ballarina. Kies maar een avontuur!'],
+    ['boek.hallo', 'tina', 'Hoi! Ik ben Tina Ballerina. Kies maar een avontuur!'],
     ['boek.feest', 'verteller', 'Het dansfeest'],
     ['boek.taart', 'verteller', 'De taart voor Mol'],
     ['boek.regenboog', 'verteller', 'De kleuren van de regenboog'],
@@ -29,12 +29,12 @@ const GROEPEN = [
   { id: 'trailer', titel: 'De trailer (met je mooiste filmstem!)', regels: [
     ['trailer.bos', 'verteller', 'Diep in het grote bos…'],
     ['trailer.heuvel', 'verteller', '…staat een hele hoge heuvel.'],
-    ['trailer.tina', 'verteller', 'Daar woont Tina Ballarina!'],
+    ['trailer.tina', 'verteller', 'Daar woont Tina Ballerina!'],
     ['trailer.balt', 'balt', 'En ik ben Balthazar Frederiks, met heel veel stijl!'],
     ['trailer.onder', 'verteller', 'Onder de grond!'],
     ['trailer.lucht', 'verteller', 'Hoog in de lucht!'],
     ['trailer.water', 'verteller', 'En diep onder water!'],
-    ['trailer.titel', 'verteller', 'Tina Ballarina. Een magisch avontuur!'],
+    ['trailer.titel', 'verteller', 'Tina Ballerina. Een magisch avontuur!'],
   ] },
   { id: 'alg', titel: 'In alle avonturen', regels: [
     ['alg.hol', 'tina', 'Het konijnenhol! Druk op het pijltje naar beneden.'],

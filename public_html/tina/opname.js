@@ -106,7 +106,7 @@ const Stemmen = (() => {
     haal: (id) => opnames.get(id),
     aantal: () => opnames.size,
     bijWijziging: (f) => luisteraars.push(f),
-    bestand: () => JSON.stringify({ spel: 'tina-ballarina', versie: 1, stemmen: Object.fromEntries(opnames) }),
+    bestand: () => JSON.stringify({ spel: 'tina-ballerina', versie: 1, stemmen: Object.fromEntries(opnames) }),
     async lees(tekst) {
       const data = JSON.parse(tekst);
       let n = 0;

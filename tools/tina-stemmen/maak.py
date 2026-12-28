@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maakt de stemmen van Tina Ballarina met Google Text-to-Speech.
+"""Maakt de stemmen van Tina Ballerina met Google Text-to-Speech.
 
     python3 tools/tina-stemmen/maak.py
 
