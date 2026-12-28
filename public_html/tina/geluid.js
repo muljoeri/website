@@ -1,7 +1,7 @@
 'use strict';
-// Geluid: muziek en effecten worden ter plekke gemaakt met WebAudio. Stemmen
-// komen uit je eigen opnames; is er voor een zin geen opname, dan leest de
-// Nederlandse computerstem hem voor (als de browser die heeft).
+// Geluid: achtergrond en effecten worden ter plekke gemaakt met WebAudio.
+// Stemmen komen uit je eigen opnames; is er voor een zin geen opname, dan klinkt
+// de stem uit stemmen-ai.js, en anders die van de browser (als die er is).
 
 // G.711 mu-law: opnames zijn zo klein genoeg om te bewaren en spelen overal af.
 function mulawMaak(monster) {
@@ -28,6 +28,8 @@ const Geluid = (() => {
   let band = null;
   let computerStem = null;
   let stemBron = null, stemTot = 0;
+  let beurt = 0;                 // telt op zodra een zin wordt afgebroken
+  const uitgepakt = new Map();   // zin → uitgepakt geluid
   let muziekStil = false;
   let liedje = true;    // de natuurgeluiden kunnen apart uit; stemmen en geluidjes blijven dan
   try { liedje = localStorage.getItem('tina-liedje') !== 'uit'; } catch { /* mag */ }
@@ -185,6 +187,7 @@ const Geluid = (() => {
   }
 
   function stil() {
+    beurt++;
     window.speechSynthesis?.cancel();
     if (stemBron) { try { stemBron.stop(); } catch { /* al klaar */ } stemBron = null; }
     stemTot = 0;
@@ -207,11 +210,38 @@ const Geluid = (() => {
     return buffer.duration;
   }
 
-  // Zegt een zin uit TEKSTEN: met jouw opname als die er is.
+  // De stemmen die bij het spel horen (stemmen-ai.js). Uitpakken kost even,
+  // dus praat() rekent meteen met de lengte uit het bestand.
+  function speelVast(id, [duur, , mp3]) {
+    start();
+    if (!ac) return false;
+    stil();
+    const mijn = beurt;
+    stemTot = ac.currentTime + duur;
+    let klank = uitgepakt.get(id);
+    if (!klank) {
+      klank = ac.decodeAudioData(Uint8Array.from(atob(mp3), (c) => c.charCodeAt(0)).buffer);
+      uitgepakt.set(id, klank);
+    }
+    klank.then((buffer) => {
+      if (mijn !== beurt) return;   // intussen is er al iets anders gezegd
+      stemBron = ac.createBufferSource();
+      stemBron.buffer = buffer;
+      stemBron.connect(stemBus);
+      stemBron.start();
+      stemTot = ac.currentTime + buffer.duration;
+    }).catch(() => { uitgepakt.delete(id); if (mijn === beurt) stemTot = 0; });
+    return true;
+  }
+
+  // Zegt een zin uit TEKSTEN: met jouw opname als die er is, anders met de
+  // stem die bij het spel hoort.
   function zeg(id) {
     if (!aan) return;
     const opname = window.Stemmen?.haal(id);
     if (opname) { speelOpname(opname); return; }
+    const vast = window.AI_STEMMEN?.[id];
+    if (vast && speelVast(id, vast)) return;
     // Zonder Nederlandse stem blijft het stil: een Engelse stem is onverstaanbaar.
     if (!window.speechSynthesis || !computerStem || !TEKSTEN[id]) return;
     stil();
