@@ -124,9 +124,26 @@ een map als `--user-data-dir="/Users/Shared/TinaBallarina"`), maar dat is niet u
 
 Klik op het startscherm op **Stemmen inspreken**. Je ziet alle zinnen, per avontuur, met wie het
 zegt (Balthazar mag best bekakt klinken). Opnemen en stoppen met de knop of de spatiebalk, Enter
-gaat naar de volgende zin. Je hoeft niet alles in te spreken: zinnen zonder opname leest de
-Nederlandse computerstem voor (als de browser die heeft), en de tekst staat altijd in het wolkje.
-Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
+gaat naar de volgende zin. Je hoeft niet alles in te spreken: zinnen zonder opname zegt de
+ingebouwde stem, en de tekst staat altijd in het wolkje. Zeg bij de letters de klank ("mmm van
+muziekdoos"), niet de letternaam. Wil je toch overal de ingebouwde stem, wis dan je opname in de
+studio.
+
+## De ingebouwde stem
+
+Alle zinnen zijn vooraf gemaakt met Google Text-to-Speech, stem **Leda** (`nl-NL-Chirp3-HD-Leda`).
+Elk personage krijgt een iets andere toonhoogte. Ze staan in `stemmen-ai.js`; het spel zelf praat
+niet met Google en heeft geen sleutel nodig.
+
+Verander je een tekst in `teksten.js`, maak de stemmen dan bij (alleen wat veranderde wordt opnieuw
+gemaakt):
+
+```
+python3 tools/tina-stemmen/maak.py
+```
+
+Daarvoor zijn `node`, `ffmpeg` en een sleutel voor Google Text-to-Speech nodig, in de omgevings-
+variabele `GOOGLE_TTS_KEY` of toegevoegd door de cloudomgeving. Zet de sleutel nooit in de code.
 
 - Opnames worden bewaard in de browser waarin je ze maakt. Op de Claude-pagina ook in je eigen
   account.
@@ -147,7 +164,8 @@ Zeg bij de letters de klank ("mmm van muziekdoos"), niet de letternaam.
 ## Techniek
 
 Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden door de code zelf
-gemaakt; er is geen muziek, maar vrolijke, een beetje digitale geluiden van bos, grot, lucht, water en sneeuw. Het spel werkt ook door `index.html` dubbel te klikken.
+gemaakt, behalve de stemmen; er is geen muziek, maar vrolijke, een beetje digitale geluiden van bos,
+grot, lucht, water en sneeuw. Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
@@ -166,3 +184,4 @@ gemaakt; er is geen muziek, maar vrolijke, een beetje digitale geluiden van bos,
 - `muziek.js`: de natuurgeluiden op de achtergrond; elke plek heeft zijn eigen geluiden
 - `geluid.js`: afspelen van de achtergrond, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames
+- `stemmen-ai.js`: de ingebouwde stem (gemaakt door `tools/tina-stemmen/maak.py`)
