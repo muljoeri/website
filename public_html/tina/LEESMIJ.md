@@ -1,4 +1,4 @@
-# Tina Ballarina
+# Tina Ballerina
 
 Een avonturenspel voor een kind van vier, met een tweede rol voor een kleiner broertje of zusje.
 Tina, een konijntje in een balletpakje, woont op een grote heuvel in het diepe bos. Balthazar
@@ -100,7 +100,7 @@ testen; de besturing is getest met nagebootste controllers.
 1. Open Steam, ga naar de bibliotheek en kies linksonder **Spel toevoegen → Niet-Steam-spel
    toevoegen**. Blader naar Google Chrome
    (`C:\Program Files\Google\Chrome\Application\chrome.exe`) en voeg het toe.
-2. Rechtsklik erop → **Eigenschappen**. Noem het "Tina Ballarina" en zet bij **Opstartopties**:
+2. Rechtsklik erop → **Eigenschappen**. Noem het "Tina Ballerina" en zet bij **Opstartopties**:
 
    ```
    --kiosk --autoplay-policy=no-user-gesture-required --user-data-dir="C:\TinaBallarina" https://muljoeri.github.io/website/public_html/tina/
@@ -109,12 +109,12 @@ testen; de besturing is getest met nagebootste controllers.
    `--kiosk` geeft volledig scherm, `--autoplay-policy` zorgt dat er geluid is zonder eerst te
    klikken, en `--user-data-dir` zorgt dat dit een los Chrome-venster is, ook als Chrome al openstaat.
 3. Koppel de PS4-controllers aan de Steam Link (of aan de computer). Kies bij de
-   controller-indeling van "Tina Ballarina" het sjabloon **Gamepad** (niet "Toetsenbord" of
+   controller-indeling van "Tina Ballerina" het sjabloon **Gamepad** (niet "Toetsenbord" of
    "Desktop"), anders ziet het spel de twee controllers niet apart.
-4. Start op de tv via Steam Link "Tina Ballarina". Stoppen: zie hieronder.
+4. Start op de tv via Steam Link "Tina Ballerina". Stoppen: zie hieronder.
 
 Heb je zelf stemmen ingesproken? Dit venster heeft een eigen opslag. Bewaar ze in je gewone
-browser als `stemmen.json`, start "Tina Ballarina" één keer op de computer zelf, en kies daar
+browser als `stemmen.json`, start "Tina Ballerina" één keer op de computer zelf, en kies daar
 **Stemmen inspreken → Open bestand**.
 
 Op een Mac werkt het in principe ook (Google Chrome als niet-Steam-spel met dezelfde opties, en

@@ -179,7 +179,7 @@ function tekenTinaDraai(ctx, x, y, o) {
 }
 
 /**
- * Tina Ballarina. o: richting, t, loop (loopfase), lucht, draai (0..1 of null),
+ * Tina Ballerina. o: richting, t, loop (loopfase), lucht, draai (0..1 of null),
  * schoenen, kroon, vleugels, bel (duikbel), sjaal, zwaai, schaal, slaapt,
  * rust {naam, f}: wat ze doet als ze stilstaat
  */

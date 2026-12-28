@@ -335,7 +335,7 @@ const Trailer = (() => {
     const groot = meng(2.6, 1, in_) + Math.sin(st * 2) * 0.012;
     c.scale(groot, groot);
     c.globalAlpha = in_;
-    schrijf(c, 'TINA BALLARINA', 0, 0, 124, '#f4d476', [[14, '#2b2150'], [8, '#453d73'], [4, '#c4567a']]);
+    schrijf(c, 'TINA BALLERINA', 0, 0, 124, '#f4d476', [[14, '#2b2150'], [8, '#453d73'], [4, '#c4567a']]);
     c.restore();
     const onder = glad(0, 0.4, st - 2.0);   // als de stem het zegt
     if (onder > 0) {
@@ -364,7 +364,7 @@ const Trailer = (() => {
       fonkel(c, x, y, 3 + (i % 4) * 2, '#fbf0cc');
     }
     c.globalAlpha = 1;
-    schrijf(c, 'Tina Ballarina', B / 2, HOOG * 0.4, 118, '#f4d476', [[10, '#453d73'], [5, '#c4567a']]);
+    schrijf(c, 'Tina Ballerina', B / 2, HOOG * 0.4, 118, '#f4d476', [[10, '#453d73'], [5, '#c4567a']]);
     c.save();
     c.globalAlpha = 0.65 + Math.sin(tt * 4) * 0.35;
     schrijf(c, '▶ Druk op een knop', B / 2, HOOG * 0.64, 52, '#fdf8ec', [[4, '#2b2150']]);
