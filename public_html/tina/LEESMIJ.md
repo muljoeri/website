@@ -20,14 +20,14 @@ Elk avontuur duurt een paar minuten. Een gelukt avontuur krijgt een ster in het 
 ## De trailer
 
 Bij het opstarten speelt een filmpje van ruim een halve minuut: de heuvel bij nacht, Tina,
-Balthazar, alle werelden en de titel met vuurwerk, met een vertelstem en de geluiden van elke plek.
+Balthazar, alle werelden en de titel met vuurwerk, met een vertelstem en een vrolijk deuntje.
 
 - **Overslaan:** houd een knop, toets of je vinger even ingedrukt, of druk op OPTIONS of Esc.
   Kort rammen is niet genoeg.
 - **Geluid:** een browser speelt meestal niets af voordat er op een knop is gedrukt. Dan staat er
   eerst "Druk op een knop". Met de Steam-instelling hieronder begint de trailer meteen.
 - **Nog eens kijken:** met de knop "Trailer" op het beginscherm, of in het boek via het menu.
-- **Eigen filmstem:** bij "Stemmen inspreken" staan de zes zinnen onder "De trailer".
+- **Eigen filmstem:** bij "Stemmen inspreken" staan de acht zinnen onder "De trailer".
 
 ## Wat ze ervan leren
 
@@ -132,8 +132,8 @@ studio.
 ## De ingebouwde stem
 
 Alle zinnen zijn vooraf gemaakt met Google Text-to-Speech, stem **Leda** (`nl-NL-Chirp3-HD-Leda`).
-Elk personage krijgt een iets andere toonhoogte. Ze staan in `stemmen-ai.js`; het spel zelf praat
-niet met Google en heeft geen sleutel nodig.
+Balthazar heeft een eigen mannenstem (**Puck**), de anderen zijn Leda op een iets andere toonhoogte.
+Ze staan in `stemmen-ai.js`; het spel zelf praat niet met Google en heeft geen sleutel nodig.
 
 Verander je een tekst in `teksten.js`, maak de stemmen dan bij (alleen wat veranderde wordt opnieuw
 gemaakt):
@@ -164,8 +164,8 @@ variabele `GOOGLE_TTS_KEY` of toegevoegd door de cloudomgeving. Zet de sleutel n
 ## Techniek
 
 Gewone HTML en JavaScript, zonder bouwstap. Alle tekeningen en geluiden worden door de code zelf
-gemaakt, behalve de stemmen; er is geen muziek, maar vrolijke, een beetje digitale geluiden van bos,
-grot, lucht, water en sneeuw. Het spel werkt ook door `index.html` dubbel te klikken.
+gemaakt, behalve de stemmen. In het spel is geen muziek, maar vrolijke, een beetje digitale geluiden
+van bos, grot, lucht, water en sneeuw; alleen de trailer heeft een deuntje. Het spel werkt ook door `index.html` dubbel te klikken.
 
 - `spel.js`: besturing, reizen, vertellen, het boek
 - `menu.js`: het menu en de vraag om te stoppen
@@ -181,7 +181,8 @@ grot, lucht, water en sneeuw. Het spel werkt ook door `index.html` dubbel te kli
 - `stijl.js`: de kleurvlakken en schaduwen
 - `pixel.js`: de pixellaag (lage resolutie, vast palet, randjes om de figuren)
 - `teksten.js`: alles wat er gezegd wordt
-- `muziek.js`: de natuurgeluiden op de achtergrond; elke plek heeft zijn eigen geluiden
+- `muziek.js`: de natuurgeluiden op de achtergrond (elke plek heeft zijn eigen geluiden) en het
+  deuntje van de trailer
 - `geluid.js`: afspelen van de achtergrond, effecten en stemmen
 - `opname.js`: inspreken en bewaren van opnames
 - `stemmen-ai.js`: de ingebouwde stem (gemaakt door `tools/tina-stemmen/maak.py`)

@@ -193,7 +193,7 @@ function vosStap(dt) {
   }
 
   if (v.draai != null) {
-    v.draai += dt / 0.95;
+    v.draai += dt / 1.15;
     if (v.draai >= 1) v.draai = null;
   }
 

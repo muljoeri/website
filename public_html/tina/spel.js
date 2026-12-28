@@ -707,7 +707,7 @@ function stap(dt) {
       if (Math.abs(s.schuif - t.x) < 4) { s.schuif = null; t.loop = 0; }
     } else if (!s.vast) beweeg(dt);
     if (t.draai != null) {
-      t.draai += dt / 0.95;
+      t.draai += dt / 1.15;
       if (t.draai >= 1) t.draai = null;
       else if (Math.random() < dt * 26) deeltje('fonkel', t.x + tussen(-55, 55), t.y - tussen(10, 140), { vy: -40, leven: 0.7 });
     }

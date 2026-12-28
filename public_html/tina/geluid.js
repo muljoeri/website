@@ -31,6 +31,7 @@ const Geluid = (() => {
   let beurt = 0;                 // telt op zodra een zin wordt afgebroken
   const uitgepakt = new Map();   // zin → uitgepakt geluid
   let muziekStil = false;
+  let deuntje = null;            // het wijsje van de trailer, zolang die loopt
   let liedje = true;    // de natuurgeluiden kunnen apart uit; stemmen en geluidjes blijven dan
   try { liedje = localStorage.getItem('tina-liedje') !== 'uit'; } catch { /* mag */ }
 
@@ -108,12 +109,35 @@ const Geluid = (() => {
     return (ac && ac.currentTime < stemTot) || !!(window.speechSynthesis && speechSynthesis.speaking);
   }
 
+  // Het trailerdeuntje heeft een eigen volume: het hoort bij de film, ook als
+  // de natuurgeluiden in het spel uit staan.
+  function planDeuntje() {
+    const d = deuntje;
+    d.bus.gain.setTargetAtTime(praat() ? 0.3 : 0.6, ac.currentTime, 0.12);
+    if (d.t < ac.currentTime) d.t = ac.currentTime + 0.05;
+    while (d.t < ac.currentTime + 0.35) {
+      d.maker.speel(d.deel, d.n++, d.t);
+      d.t += d.maker.tel;
+    }
+  }
+
+  function stopDeuntje() {
+    if (!deuntje) return;
+    const { bus } = deuntje;
+    deuntje = null;
+    bus.gain.cancelScheduledValues(ac.currentTime);
+    bus.gain.setTargetAtTime(0, ac.currentTime, 0.12);
+    setTimeout(() => bus.disconnect(), 1500);
+  }
+
   function plan() {
     if (!ac || ac.state !== 'running') return;
+    if (deuntje) planDeuntje();
     const stilte = muziekStil || !liedje;
     // Onder een stem zakt de achtergrond weg; in de trailer minder, want daar praat die bijna steeds.
     const onderStem = inFilm ? 0.34 : 0.2;
-    muziekBus.gain.setTargetAtTime(stilte ? 0 : praat() ? onderStem : 0.5, ac.currentTime, 0.2);
+    // Onder het deuntje zijn de natuurgeluiden maar half zo hard.
+    muziekBus.gain.setTargetAtTime(stilte ? 0 : (praat() ? onderStem : 0.5) * (deuntje ? 0.5 : 1), ac.currentTime, 0.2);
     if (volgendeTel < ac.currentTime) volgendeTel = ac.currentTime + 0.05;
     if (stilte) return;
     while (volgendeTel < ac.currentTime + 0.35) {
@@ -283,6 +307,20 @@ const Geluid = (() => {
       }
     },
     get liedje() { return liedje; },
+    // Het wijsje van de trailer (zie maakDeuntje in muziek.js); null stopt het.
+    deun(deel) {
+      if (!ac) return;
+      // Het slotje begint altijd bij het begin.
+      if (!deel || (deel === 'slot' && deuntje?.deel !== 'slot')) stopDeuntje();
+      if (!deel) return;
+      if (!deuntje) {
+        const bus = ac.createGain();
+        bus.gain.value = 0.6;
+        bus.connect(hoofd);
+        deuntje = { bus, maker: maakDeuntje(ac, bus), n: 0, t: ac.currentTime + 0.05, deel };
+      }
+      deuntje.deel = deel;
+    },
     // Welke plek je hoort (zie PLEKKEN in muziek.js).
     muziek(welke, film = false) {
       if (welke !== stand) tel = 0;

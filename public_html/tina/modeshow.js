@@ -180,7 +180,7 @@ AVONTUREN.mode = {
         v.vx = v.vy = 0;
         if (v.draai == null && Math.abs(a.show % 3.9 - 2) < dt) v.draai = 0;
         // De draai van de meeloper loopt hier; die van speler één doet de spelmotor.
-        if (v === Vos && v.draai != null) { v.draai += dt / 0.95; if (v.draai >= 1) v.draai = null; }
+        if (v === Vos && v.draai != null) { v.draai += dt / 1.15; if (v.draai >= 1) v.draai = null; }
         if (Math.random() < dt * 3) spat(v.x + tussen(-200, 200), v.y - tussen(40, 220), 6, 'fonkel', 90, { g: 0, kleur: '#ffffff', leven: 0.35, r: 12 });
       }
       return;
